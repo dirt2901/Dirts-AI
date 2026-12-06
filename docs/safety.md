@@ -1,0 +1,129 @@
+# Guarantees, and how they are enforced
+
+Each row below is a promise the scripts make, where it is implemented, and how it
+was checked. "Windows" means `enter-prompt-models-spreadsheet-safe.ps1`; "Unix"
+means `ollama-bench.py`. Both were tested against a fake Ollama server that can
+fail on demand, plus real runs against a local server.
+
+## 1. No shell ever re-parses your text
+
+The original `.bat` scripts built command lines out of the prompt and the model
+list, so `&`, `|`, `%`, `^` and quotes in typed text could break a run or execute
+a command.
+
+- Launchers pass **only** a list-file path. They accept no arguments and forward
+  none (`$@` is never used in the shell launchers).
+- The prompt is typed into the runner (`Read-Host` / `input()`) or passed as a
+  parameter, and travels to Ollama inside a JSON body.
+- Checked: prompts containing shell metacharacters run unchanged; the launchers
+  contain no argument forwarding.
+
+## 2. One explicit endpoint
+
+- The endpoint must be a full `http`/`https` base URL with no path, query or
+  fragment; it is normalised to `scheme://host:port`.
+- Non-loopback is refused unless `-AllowRemote` / `--allow-remote` is given.
+- **Proxies are disabled** for the run (Windows: `DefaultWebProxy = $null`; Unix:
+  an empty `ProxyHandler`), so `http_proxy`/`https_proxy` cannot reroute it.
+- **Redirects are refused** (Windows: `-MaximumRedirection 0`; Unix: a redirect
+  handler that raises). A 302 becomes a failed row, not a follow.
+- The Ollama CLI is never invoked, so `OLLAMA_HOST` cannot move a run; if it is
+  set, the runner says so and keeps using your endpoint.
+- The endpoint is printed, stored in every row (`api_endpoint`) and repeated in
+  `.done`.
+- Checked: non-loopback refused with no files created; dead endpoint stops;
+  a fake server answering `/api/chat` with a 302 produces an `error` row whose
+  notes say the redirect was refused, and exit 1.
+
+## 3. Inventory first, and nothing is pulled
+
+- `GET /api/tags` is read before any prompt is sent. A failed read, or an empty
+  inventory, exits non-zero immediately — the installed set is never guessed.
+- Names are matched exactly, then `:latest`-insensitively. Unresolved names become
+  `not_installed` rows and are skipped.
+- No pull, no `ollama run`, no CLI: `/api/chat` and `/api/generate` return 404 for
+  an unknown model rather than fetching it.
+- Checked: `/api/tags` answering 500 stops the run with no artifacts; an unknown
+  name produces a `not_installed` row and does not change the exit code.
+
+## 4. Measurements come from numbers, not from text
+
+- One non-streaming request per model. Timing columns are computed only from
+  `load_duration`, `total_duration`, `prompt_eval_duration`, `eval_duration`,
+  `prompt_eval_count`, `eval_count`.
+- `done` must be `true`. Each field must be a non-negative number; a missing,
+  text-valued, boolean or negative field makes the row `error` with
+  `metrics rejected: …` and empty timing cells.
+- Reply text is written to the outputs folder and never scanned for numbers, so a
+  model that prints something shaped like `eval_count: 999` cannot fake a result.
+- Checked: a fake response with `"total_duration": "about 2 seconds"` is rejected;
+  a response with `eval_count` removed is rejected; both exit 1.
+
+## 5. A row that did not land is not a success
+
+- Every append is followed by a file-size check (Unix also `fsync`s first). If the
+  file did not grow, the row counts as `Rows not written`, the run stops, and the
+  exit code is 1.
+- Checked: with the CSV path forced to an unwritable target, the run reports
+  `Rows not written: 1`, creates no CSV, and exits 1. The write helper was also
+  exercised directly against a directory and a read-only file.
+
+## 6. An unverified unload stops the run
+
+- After each row, the model is unloaded with `keep_alive: 0` and `/api/ps` is
+  polled for up to 20 s.
+- Three consecutive unreadable residency responses mean `unknown`, not "unloaded".
+- `resident_after = yes` or `unknown` ends the run **before the next model**, so no
+  later row is measured while the previous model still occupies memory. The last
+  row is still written, with the truth recorded, and `.done` names the cause.
+- Checked: `/api/ps` answering 500 → one row, `Residency unverified: 1`, exit 1;
+  `/api/ps` always listing the model → one row, `Still resident: 1`, exit 1.
+
+## 7. The prompt stays out of files and names
+
+- The CSV holds `prompt_chars` and `run_id`, never the text.
+- `.done` holds the length and a 16-character SHA-256 fingerprint, so identical
+  prompts can be matched without storing them. `-LogPrompt` / `--log-prompt` is
+  the deliberate opt-in.
+- File names use the run id, not a prompt slug, and are collision-checked.
+- Checked: `.done` contains `Prompt chars:` and `Prompt sha256:` and no prompt
+  text; with the opt-in flag the text is present.
+
+## 8. The CSV cannot execute in a spreadsheet
+
+- Cells starting with `=`, `+`, `-`, `@`, tab, newline or carriage return get a
+  leading `'` (CWE-1236 / OWASP CSV injection). Quoting alone does not stop Excel,
+  LibreOffice or Google Sheets from evaluating a quoted `=…` cell.
+- Checked: a model named `=EVIL()+1` is written as `'=EVIL()+1`.
+
+## 9. The exit code means what it says
+
+`0` only when every model was reached, every row was written and every unload was
+verified. `1` for any failure or early stop, including refusals before the first
+request. `.done` distinguishes `ALL MODELS COMPLETE` from `RUN STOPPED EARLY` and
+reports each problem class separately.
+
+## What is not promised
+
+- **Cloud models.** If the Ollama server has cloud features enabled, `/api/tags`
+  can list cloud-hosted models and running one sends the prompt off this machine.
+  That is server configuration, not something a client script can undo. Disable
+  it before local-only runs: in `~/.ollama/server.json`,
+  `{ "disable_ollama_cloud": true }`, or `OLLAMA_NO_CLOUD=1` for the server
+  process, then restart. The log should show `Ollama cloud disabled: true`.
+- **Comparable numbers across machines.** Timings are hardware-specific. Compare
+  rows from the same machine, prompt, context length, mode and endpoint.
+- **Statistical rigour.** One run per model is indicative. Repeated list entries
+  give a second, warm-cache sample.
+- **A license.** None is included; add one if you want others to reuse this.
+
+## Test inventory
+
+| Suite | Cases | Result |
+| --- | --- | --- |
+| Windows runner (`scratch/test-suite.ps1`, fake PowerShell server) | 12 | all pass |
+| Unix runner and launchers (`scratch/test_unix.py`, fake Python server) | 16 | all pass |
+| Redirect refusal, Windows runner against the Python fake | 1 | pass |
+
+The fake servers and harnesses live in the Chief's working folder, not in this
+repository; they are development scaffolding, not part of the shipped set.

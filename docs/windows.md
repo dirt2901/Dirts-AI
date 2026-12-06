@@ -1,0 +1,125 @@
+# Windows files
+
+Four launchers and one runner. The launchers are `cmd.exe` batch files; all
+benchmark logic lives in the PowerShell runner.
+
+## 1. `enter-prompt-tiny-models-spreadsheet-unload.bat`
+
+Runs the **tiny** tier: 38 list entries, models under 9B.
+
+Step by step, what the file does:
+
+1. `@echo off` — do not echo each command.
+2. `setlocal` — keep variables local to this script.
+3. `set "SCRIPT=%~dp0enter-prompt-models-spreadsheet-safe.ps1"` — the runner next
+   to this file (`%~dp0` is this file's directory, with a trailing backslash).
+4. `set "LIST=%~dp0models-tiny.txt"` — this tier's list.
+5. If the runner is missing: print `Missing script: …`, set `CODE=1`, jump to the
+   end. Same for a missing list.
+6. `powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -ListFile "%LIST%"`
+   — start PowerShell with **only** the list path. No prompt, no model names and
+   no user text is passed on this command line.
+7. `set "CODE=%ERRORLEVEL%"` — keep the runner's exit code.
+8. Print `Finished.` or `Exit code: N`, then `pause` so a double-click window stays
+   open, and `exit /b %CODE%`.
+
+What it deliberately does **not** do: accept, forward or expand arguments. The
+prompt is typed into PowerShell (`Read-Host`) and sent as a JSON body, so nothing
+typed can be re-parsed as a Windows command.
+
+Run it:
+
+```bat
+enter-prompt-tiny-models-spreadsheet-unload.bat
+```
+
+For a scripted run, call the runner instead:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\enter-prompt-models-spreadsheet-safe.ps1 `
+    -ListFile models-tiny.txt -Prompt "Say ok" -Yes
+```
+
+## 2. `enter-prompt-small-models-spreadsheet-unload.bat`
+
+Identical to the tiny launcher except for step 4: `LIST` points at
+`models-small.txt` (46 entries, the tiny list plus the 12B–16B additions).
+
+## 3. `enter-prompt-large-models-spreadsheet-unload.bat`
+
+Identical again, with `models-large.txt` (96 entries, everything). On a CPU-only
+machine this is hours of work; the run writes each row as it goes, so a partial
+CSV is still usable, and `.done` says how far it got.
+
+## 4. `enter-prompt-models-spreadsheet-safe.bat`
+
+The launcher with **no tier**. Steps 1–2 and 5–8 are the same; it checks only for
+the runner and starts it with no `-ListFile`:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%"
+```
+
+The runner then uses `models.txt` if that file exists next to it, otherwise every
+installed model, after a `Run against all N installed models? [Y/n]` confirmation.
+
+## 5. `enter-prompt-models-spreadsheet-safe.ps1`
+
+The Windows runner. PowerShell 5.1 or later, no modules to install. Read it top to
+bottom in this order:
+
+1. **Comment-based help** (`Get-Help .\enter-prompt-models-spreadsheet-safe.ps1 -Full`)
+   describing the contract, including "a run is only called complete if it really
+   was".
+2. **`param(...)`** — `Prompt`, `Model`, `ListFile`, `NumCtx`, `Api`, `Mode`
+   (`Chat` default, or `Generate`), `AllowRemote`, `LogPrompt`, `Yes`.
+3. **Helpers**
+   - `Format-Num` — invariant-culture two-decimal formatting, so a comma-decimal
+     locale cannot corrupt the CSV.
+   - `Get-Metric` — accepts only a non-negative number from the response; a
+     missing or text value throws, which becomes `metrics rejected: …`.
+   - `ConvertTo-Seconds` — nanoseconds to seconds.
+   - `Resolve-Endpoint` — validates the URL and refuses non-loopback unless
+     allowed.
+   - `Get-RequestErrorText` — turns a refused redirect into a readable message
+     instead of a generic .NET error.
+   - `Get-InstalledModel` / `Resolve-InstalledModel` — inventory read and name
+     matching.
+   - `Read-Residency` / `Find-Loaded` / `Unload-Model` — `/api/ps` handling and the
+     `gone | still | unknown` unload result.
+   - `Protect-Cell` — prefixes `'` to cells a spreadsheet would read as a formula.
+   - `Read-ModelList` — reads a list file, stripping `#` comments.
+   - `Write-Row` — appends a row and verifies the file grew.
+   - `Get-ProcessorLabel` — `100% GPU`, `100% CPU`, `62% GPU / 38% CPU`,
+     `not loaded` or `unknown`.
+4. **Endpoint and inventory** — proxies disabled for the process, every request
+   uses `-MaximumRedirection 0`, `OLLAMA_HOST` warning, `/api/version`, then
+   `/api/tags`. Any failure here exits before a prompt is sent.
+5. **Prompt and plan** — `Read-Host` if no prompt was given; precedence
+   `-Model` → `MODELS_OVERRIDE` → `-ListFile` → `models.txt` → all installed;
+   each name resolved against the inventory.
+6. **Run id and files** — `New-RunId` (millisecond stamp + 4 random hex), a
+   collision loop, the `-outputs` directory, and the prompt's SHA-256 fingerprint.
+7. **The loop** — per model: build the JSON body, one `Invoke-RestMethod` POST,
+   read residency, unload, save the reply, validate metrics, `Write-Row`, count
+   failures, and `break` if the unload was not verified.
+8. **Finish** — write `.done`, print the summary, `exit 1` if anything failed or
+   the run stopped, otherwise `exit 0`.
+
+Parameters:
+
+| Parameter | Meaning |
+| --- | --- |
+| `-Prompt "text"` | prompt; asked for when omitted |
+| `-Model a,b` | names; wins over `MODELS_OVERRIDE` and `-ListFile` |
+| `-ListFile path` | list file, one name per line |
+| `-Mode Chat\|Generate` | `/api/chat` (default) or `/api/generate` |
+| `-NumCtx 8192` | `num_ctx` sent with the request |
+| `-Api URL` | endpoint, default `http://127.0.0.1:11434` |
+| `-AllowRemote` | permit a non-loopback endpoint |
+| `-LogPrompt` | store the prompt text in `.done` |
+| `-Yes` | skip the all-installed confirmation |
+
+Line endings matter: `.bat` files must stay CRLF. The repository's
+`.gitattributes` enforces that (`*.bat text eol=crlf`), so a clone on any platform
+checks them out correctly.

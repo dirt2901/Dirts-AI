@@ -1,0 +1,731 @@
+#!/usr/bin/env python3
+# ===========================================================================
+#  ollama-bench.py  --  one runner for the Linux (.sh) and macOS (.mac) tiers
+#
+#  This is the Unix port of enter-prompt-models-spreadsheet-safe.ps1. It has the
+#  same contract, the same columns and the same exit codes:
+#
+#    * one explicit endpoint, loopback by default, refusing redirects and
+#      environment proxies so a run cannot be silently moved to another host;
+#    * the installed inventory is read first and a failed read stops the run
+#      before any prompt is sent; nothing is ever pulled;
+#    * timing values come only from the API response's numeric fields, never
+#      from the model's text;
+#    * every CSV append is verified, and a model that stays resident stops the
+#      run before the next one is measured;
+#    * exit 0 only when every model was reached, every row was written and
+#      every unload was verified.
+#
+#  Needs Python 3.7+ and nothing else (standard library only).
+# ===========================================================================
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import ipaddress
+import json
+import os
+import secrets
+import socket
+import sys
+import time
+from pathlib import Path
+from urllib import error, parse, request
+
+# Column order is fixed: the CSV is what people open in a spreadsheet, and a
+# shifted column is worse than a missing row.
+HEADER = [
+    "run_id", "run_index", "timestamp", "model", "requested_as", "status",
+    "request_mode", "api_endpoint", "prompt_chars", "load_s", "total_s",
+    "wall_s", "prompt_eval_count", "prompt_eval_rate", "eval_count",
+    "eval_rate", "size_gib", "vram_gib", "processor", "context_length",
+    "parameter_size", "quantization", "response_chars", "thinking_chars",
+    "resident_after", "output_path", "notes",
+]
+
+GB = 1024.0 ** 3
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+class RunError(Exception):
+    """A problem that must stop the run with a readable message."""
+
+
+# ---------------------------------------------------------------------------
+# HTTP: one endpoint, direct, no proxy, no redirect
+# ---------------------------------------------------------------------------
+
+class _NoRedirect(request.HTTPRedirectHandler):
+    # "One explicit endpoint" would be a lie if a 302 could move the traffic.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise error.HTTPError(req.full_url, code,
+                              "redirect to %s refused" % newurl, headers, fp)
+
+
+# Empty ProxyHandler: http_proxy/https_proxy in the environment cannot reroute a
+# benchmark, and no_proxy mistakes cannot send a loopback run off-machine.
+OPENER = request.build_opener(request.ProxyHandler({}), _NoRedirect())
+
+
+def http_json(url: str, *, method: str = "GET", body=None, timeout: float):
+    data = None
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with OPENER.open(req, timeout=timeout) as response:
+            raw = response.read()
+    except error.HTTPError as exc:
+        detail = ""
+        try:
+            text = exc.read().decode("utf-8", "replace").strip()
+        except Exception:
+            text = ""
+        if text:
+            try:
+                detail = str(json.loads(text).get("error") or text)
+            except Exception:
+                detail = text
+            detail = " ".join(detail.split())[:300]
+        message = "HTTP %s %s" % (exc.code, exc.reason)
+        raise RunError(message + (": " + detail if detail else "")) from None
+    except (error.URLError, socket.timeout, TimeoutError, OSError) as exc:
+        raise RunError(str(getattr(exc, "reason", exc))) from None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        raise RunError("the response was not JSON") from None
+
+
+# ---------------------------------------------------------------------------
+# small helpers
+# ---------------------------------------------------------------------------
+
+def resolve_endpoint(text: str, allow_remote: bool) -> str:
+    uri = parse.urlsplit(text)
+    if not uri.scheme or not uri.netloc:
+        raise RunError("Invalid --api value '%s'. Expected a full URL such as "
+                       "http://127.0.0.1:11434" % text)
+    scheme = uri.scheme.lower()
+    if scheme not in ("http", "https"):
+        raise RunError("Invalid --api scheme '%s'. Only http and https are "
+                       "supported." % uri.scheme)
+    if uri.path not in ("", "/") or uri.query or uri.fragment:
+        raise RunError("Invalid --api value '%s'. Give only the base URL, for "
+                       "example http://127.0.0.1:11434" % text)
+
+    host = uri.hostname or ""
+    loopback = host.lower() == "localhost"
+    if not loopback:
+        try:
+            loopback = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            loopback = False
+    if not loopback and not allow_remote:
+        raise RunError(
+            "Refusing to run against non-loopback endpoint '%s'. Measurements "
+            "from another host are not this machine's numbers. Pass "
+            "--allow-remote to override deliberately." % text)
+
+    shown = "[%s]" % host if ":" in host else host
+    netloc = shown if uri.port is None else "%s:%d" % (shown, uri.port)
+    return "%s://%s" % (scheme, netloc)
+
+
+def protect_cell(value) -> str:
+    # Spreadsheets treat a cell starting with = + - @ (or a leading tab or line
+    # break) as a formula, even when the CSV is quoted. A leading single quote
+    # keeps it text. CWE-1236 / OWASP CSV injection.
+    if value is None:
+        return ""
+    text = str(value)
+    if text and (text[0] in "=+-@" or text[0] in "\t\n\r"):
+        return "'" + text
+    return text
+
+
+def fmt_num(value: float) -> str:
+    return "%.2f" % round(value, 2)
+
+
+def get_metric(value, name: str) -> float:
+    # Timing data comes only from the response's numeric fields. A missing or
+    # non-numeric value is a failed measurement, not a zero, and text in the
+    # model's reply can never be mistaken for one.
+    if value is None:
+        raise ValueError("no %s in the response" % name)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("%s is not a number ('%s')" % (name, value))
+    number = float(value)
+    if number != number or number in (float("inf"), float("-inf")):
+        raise ValueError("%s is not a finite number" % name)
+    if number < 0:
+        raise ValueError("%s is negative (%s)" % (name, number))
+    return number
+
+
+def read_model_list(path_text: str) -> list:
+    path = Path(path_text)
+    if not path.is_absolute():
+        path = SCRIPT_DIR / path
+    if not path.is_file():
+        raise RunError("Model list not found: %s" % path)
+    names = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name:
+            names.append(name)
+    return names
+
+
+def resolve_installed(candidate: str, installed: list):
+    # Exact match, then :latest-insensitive match. Anything else is not there.
+    want = candidate.strip()
+    if not want:
+        return None
+    for name in installed:
+        if name.lower() == want.lower():
+            return name
+    want_base = want[:-len(":latest")] if want.endswith(":latest") else want
+    for name in installed:
+        base = name[:-len(":latest")] if name.endswith(":latest") else name
+        if base.lower() == want_base.lower():
+            return name
+    return None
+
+
+def split_names(values) -> list:
+    out = []
+    for value in values or []:
+        for piece in value.replace(";", " ").replace(",", " ").split():
+            out.append(piece)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# CSV writing: verified
+# ---------------------------------------------------------------------------
+
+def write_row(path: Path, row: dict) -> None:
+    # A row that never reaches the CSV must not be counted as done: the file
+    # would look complete with a model silently missing. Verify the append.
+    missing = [name for name in HEADER if name not in row]
+    if missing:
+        raise RunError("internal error: row is missing %s" % ", ".join(missing))
+    before = path.stat().st_size if path.exists() else 0
+    try:
+        with path.open("a", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle, lineterminator="\r\n")
+            if before == 0:
+                writer.writerow(HEADER)
+            writer.writerow([row[name] for name in HEADER])
+            handle.flush()
+            os.fsync(handle.fileno())
+    except OSError as exc:
+        raise RunError("CSV write failed: %s" % exc) from None
+    after = path.stat().st_size if path.exists() else 0
+    if after <= before:
+        raise RunError("CSV write failed: the file did not grow")
+
+
+# ---------------------------------------------------------------------------
+# Ollama state
+# ---------------------------------------------------------------------------
+
+def installed_models(api: str) -> list:
+    # A failed inventory read stops the run. Without it, a name that is not
+    # installed would be sent to the server instead of skipped.
+    try:
+        payload = http_json(api + "/api/tags", timeout=20)
+    except RunError as exc:
+        raise RunError("Inventory lookup failed at %s/api/tags: %s" % (api, exc)) from None
+    return [str(model.get("name", "")) for model in payload.get("models") or []]
+
+
+def read_residency(api: str):
+    # ok=False means the list could not be read at all. That is not the same as
+    # "nothing is loaded", and must never be reported as a successful unload.
+    try:
+        payload = http_json(api + "/api/ps", timeout=10)
+        return True, list(payload.get("models") or []), ""
+    except RunError as exc:
+        return False, [], str(exc)
+
+
+def find_loaded(name: str, loaded: list):
+    base = name[:-len(":latest")] if name.endswith(":latest") else name
+    for entry in loaded:
+        entry_name = str(entry.get("name", ""))
+        entry_base = (entry_name[:-len(":latest")]
+                      if entry_name.endswith(":latest") else entry_name)
+        if entry_base.lower() == base.lower():
+            return entry
+    return None
+
+
+def unload_model(api: str, name: str, wait_seconds: float = 20.0):
+    # Documented unload form: POST the model with keep_alive 0, then confirm via
+    # /api/ps. State is gone | still | unknown; 'unknown' means the residency
+    # list itself could not be read, so the unload is unproven.
+    post_error = ""
+    try:
+        http_json(api + "/api/generate", method="POST",
+                  body={"model": name, "keep_alive": 0}, timeout=120)
+    except RunError as exc:
+        post_error = str(exc)
+
+    deadline = time.monotonic() + wait_seconds
+    last_error = ""
+    failures = 0
+    while time.monotonic() < deadline:
+        ok, loaded, err = read_residency(api)
+        if not ok:
+            # A single blip should not turn a verified unload into 'unknown'.
+            last_error = err
+            failures += 1
+            if failures >= 3:
+                break
+            time.sleep(0.6)
+            continue
+        failures = 0
+        if not find_loaded(name, loaded):
+            return "gone", post_error
+        time.sleep(0.4)
+    if failures >= 3:
+        return "unknown", last_error
+    return "still", post_error
+
+
+def processor_label(entry) -> str:
+    if not entry:
+        return "not loaded"
+    try:
+        size = float(entry.get("size") or 0)
+        vram = float(entry.get("size_vram") or 0)
+    except (TypeError, ValueError):
+        return "unknown"
+    if size <= 0:
+        return "unknown"
+    pct = int(round(100.0 * vram / size))
+    if pct == 100:
+        return "100% GPU"
+    if pct == 0:
+        return "100% CPU"
+    return "%d%% GPU / %d%% CPU" % (pct, 100 - pct)
+
+
+# ---------------------------------------------------------------------------
+# arguments
+# ---------------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ollama-bench.py",
+        description="Run one prompt across a list of local Ollama models, one at "
+                    "a time, and write one verified CSV row per model.",
+        epilog="Exit 0 only when every model was reached, every row was written "
+               "and every unload was verified; 1 otherwise; 2 for a usage error.")
+    parser.add_argument("--prompt", help="Prompt text. Asked for on stdin when omitted.")
+    parser.add_argument("--model", action="append", metavar="NAMES",
+                        help="Comma/space separated model names. Wins over "
+                             "MODELS_OVERRIDE, --list-file and models.txt.")
+    parser.add_argument("--list-file", metavar="PATH",
+                        help="Model list file, one name per line (# comments). "
+                             "Relative paths resolve next to this script.")
+    parser.add_argument("--num-ctx", type=int, default=0, metavar="N",
+                        help="Pass num_ctx=N to the request (0 = model default).")
+    parser.add_argument("--mode", type=str.lower, choices=("chat", "generate"),
+                        default="chat",
+                        help="chat (default) posts one user message to /api/chat; "
+                             "generate posts the raw prompt to /api/generate.")
+    parser.add_argument("--api", default="http://127.0.0.1:11434",
+                        help="Base URL of the Ollama server (default: %(default)s).")
+    parser.add_argument("--allow-remote", action="store_true",
+                        help="Permit a non-loopback --api. Off by default: a "
+                             "benchmark is only meaningful on this machine.")
+    parser.add_argument("--log-prompt", action="store_true",
+                        help="Store the prompt text in the .done file. Off by "
+                             "default: only its length and a fingerprint are kept.")
+    parser.add_argument("--yes", action="store_true",
+                        help="Skip the 'run against all installed models' confirmation.")
+    return parser
+
+
+def ask(prompt: str) -> str:
+    try:
+        return input(prompt)
+    except EOFError:
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# main
+# ---------------------------------------------------------------------------
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+
+    # endpoint, then inventory
+    try:
+        api = resolve_endpoint(args.api, args.allow_remote)
+    except RunError as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 1
+
+    for variable in ("OLLAMA_HOST", "OLLAMA_BASE_URL"):
+        # Informational only: this script never calls the Ollama CLI and never
+        # lets an environment variable move its traffic.
+        if os.environ.get(variable):
+            print("warning: %s is set, but every request goes to %s. Pass --api "
+                  "to target that host." % (variable, api), file=sys.stderr)
+
+    try:
+        http_json(api + "/api/version", timeout=5)
+    except RunError:
+        print("error: Ollama is not answering on %s. Start it with 'ollama serve' "
+              "and try again." % api, file=sys.stderr)
+        return 1
+
+    try:
+        installed = installed_models(api)
+    except RunError as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        print("Stopping: the model inventory must be readable before any prompt "
+              "is sent.", file=sys.stderr)
+        return 1
+    if not installed:
+        print("error: Ollama at %s reported no installed models. Stopping: there "
+              "is nothing to run." % api, file=sys.stderr)
+        return 1
+
+    prompt = args.prompt
+    if prompt is None:
+        prompt = ask("Prompt: ")
+    if not prompt:
+        print("error: No prompt given.", file=sys.stderr)
+        return 1
+
+    requested = []
+    if args.model:
+        requested = split_names(args.model)
+    elif os.environ.get("MODELS_OVERRIDE"):
+        requested = split_names([os.environ["MODELS_OVERRIDE"]])
+    elif args.list_file:
+        try:
+            requested = read_model_list(args.list_file)
+        except RunError as exc:
+            print("error: %s" % exc, file=sys.stderr)
+            return 1
+    else:
+        default_list = SCRIPT_DIR / "models.txt"
+        if default_list.is_file():
+            requested = read_model_list("models.txt")
+        else:
+            requested = list(installed)
+            if not args.yes:
+                answer = ask("Run against all %d installed models? [Y/n] " % len(installed))
+                if answer.strip().lower() in ("n", "no"):
+                    return 0
+
+    plan = []
+    for item in requested:
+        resolved = resolve_installed(item, installed)
+        plan.append({"requested": item, "name": resolved or item,
+                     "installed": bool(resolved)})
+    if not plan:
+        print("error: The model list is empty.", file=sys.stderr)
+        return 1
+
+    # A run id, not the prompt, names the files: no prompt text in paths, and
+    # millisecond stamp plus random suffix so two runs cannot collide.
+    while True:
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        millis = int(time.time() * 1000) % 1000
+        run_id = "%s%03d-%s" % (stamp, millis, secrets.token_hex(2))
+        csv_file = SCRIPT_DIR / ("ollama-run-%s.csv" % run_id)
+        failed_file = SCRIPT_DIR / ("ollama-run-%s-failed.txt" % run_id)
+        out_dir = SCRIPT_DIR / ("ollama-run-%s-outputs" % run_id)
+        done_file = SCRIPT_DIR / ("ollama-run-%s.done" % run_id)
+        if not csv_file.exists() and not out_dir.exists():
+            break
+    out_dir.mkdir(parents=True, exist_ok=False)
+
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
+    mode = "Chat" if args.mode == "chat" else "Generate"
+
+    print("")
+    print("Run     : %s" % run_id)
+    print("Prompt  : %s" % prompt)
+    print("Mode    : %s" % mode)
+    print("Endpoint: %s" % api)
+    print("Models  : %d  (installed: %d)"
+          % (len(plan), sum(1 for item in plan if item["installed"])))
+    print("CSV     : %s" % csv_file)
+    print("Outputs : %s" % out_dir)
+    print("")
+
+    index = 0
+    failed_runs = skipped = retained = unverified = write_failures = 0
+    stop_reason = ""
+
+    def add_failure(text: str) -> None:
+        # The failed list is a convenience; a write error there must not end the run.
+        try:
+            with failed_file.open("a", encoding="utf-8") as handle:
+                handle.write(text + "\n")
+        except OSError as exc:
+            print("warning: Could not append to %s : %s" % (failed_file, exc),
+                  file=sys.stderr)
+
+    for item in plan:
+        index += 1
+        model_name = item["name"]
+        label = "[%d/%d] %s" % (index, len(plan), model_name)
+
+        if not item["installed"]:
+            skipped += 1
+            print("%s ... NOT_INSTALLED" % label)
+            add_failure("%s  [not installed]" % model_name)
+            try:
+                write_row(csv_file, {
+                    "run_id": run_id, "run_index": index,
+                    "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                    "model": protect_cell(model_name),
+                    "requested_as": protect_cell(item["requested"]),
+                    "status": "not_installed", "request_mode": mode,
+                    "api_endpoint": protect_cell(api),
+                    "prompt_chars": len(prompt),
+                    "load_s": "", "total_s": "", "wall_s": "",
+                    "prompt_eval_count": "", "prompt_eval_rate": "",
+                    "eval_count": "", "eval_rate": "",
+                    "size_gib": "", "vram_gib": "", "processor": "",
+                    "context_length": "", "parameter_size": "",
+                    "quantization": "", "response_chars": "",
+                    "thinking_chars": "", "resident_after": "",
+                    "output_path": "", "notes": "model not installed",
+                })
+            except RunError as exc:
+                write_failures += 1
+                add_failure("%s  [row not written] %s" % (model_name, exc))
+                stop_reason = "the row for %s could not be written (%s)" % (model_name, exc)
+                break
+            continue
+
+        body = {
+            "model": model_name,
+            "stream": False,
+            # long enough to read /api/ps, short enough to never linger
+            "keep_alive": 300,
+        }
+        if args.mode == "chat":
+            body["messages"] = [{"role": "user", "content": prompt}]
+            request_uri = api + "/api/chat"
+        else:
+            body["prompt"] = prompt
+            request_uri = api + "/api/generate"
+        if args.num_ctx > 0:
+            body["options"] = {"num_ctx": args.num_ctx}
+
+        started = time.monotonic()
+        response = None
+        error_text = ""
+        try:
+            response = http_json(request_uri, method="POST", body=body,
+                                 timeout=86400)
+        except RunError as exc:
+            error_text = str(exc)
+        wall = time.monotonic() - started
+
+        residency_ok, loaded, _ = read_residency(api)
+        entry = find_loaded(model_name, loaded) if residency_ok else None
+        processor = "unknown" if not residency_ok else processor_label(entry)
+        size_gib = vram_gib = context_length = param_size = quant = ""
+        if entry:
+            try:
+                size_gib = fmt_num(float(entry.get("size") or 0) / GB)
+                vram_gib = fmt_num(float(entry.get("size_vram") or 0) / GB)
+            except (TypeError, ValueError):
+                size_gib = vram_gib = ""
+            context_length = str(entry.get("context_length", ""))
+            details = entry.get("details") or {}
+            param_size = str(details.get("parameter_size", ""))
+            quant = str(details.get("quantization_level", ""))
+
+        unload_state, unload_error = unload_model(api, model_name)
+        resident_value = {"gone": "no", "still": "yes"}.get(unload_state, "unknown")
+
+        output_path = out_dir / ("%d-%s.txt" % (
+            index, model_name.replace(":", "_").replace("/", "_").replace("\\", "_")))
+        response_chars = thinking_chars = 0
+        if response is not None:
+            if args.mode == "chat":
+                message = response.get("message") or {}
+                text = str(message.get("content") or "")
+                thinking = str(message.get("thinking") or "")
+            else:
+                text = str(response.get("response") or "")
+                thinking = str(response.get("thinking") or "")
+            response_chars = len(text)
+            thinking_chars = len(thinking)
+            lines = []
+            if thinking:
+                lines += ["--- thinking ---", thinking, ""]
+            if text:
+                lines += ["--- response ---", text]
+            output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        status = "ok" if response is not None else "error"
+        load_s = total_s = prompt_count = prompt_rate = eval_count = eval_rate = ""
+        if response is not None and status == "ok":
+            try:
+                if response.get("done") is not True:
+                    raise ValueError("the server did not report done=true (got '%s')"
+                                     % response.get("done"))
+                load_ns = get_metric(response.get("load_duration"), "load_duration")
+                total_ns = get_metric(response.get("total_duration"), "total_duration")
+                prompt_ns = get_metric(response.get("prompt_eval_duration"),
+                                       "prompt_eval_duration")
+                eval_ns = get_metric(response.get("eval_duration"), "eval_duration")
+                prompt_tokens = get_metric(response.get("prompt_eval_count"),
+                                           "prompt_eval_count")
+                eval_tokens = get_metric(response.get("eval_count"), "eval_count")
+                load_s = fmt_num(load_ns / 1e9)
+                total_s = fmt_num(total_ns / 1e9)
+                prompt_count = str(int(prompt_tokens))
+                eval_count = str(int(eval_tokens))
+                if prompt_ns > 0:
+                    prompt_rate = fmt_num(prompt_tokens / (prompt_ns / 1e9))
+                if eval_ns > 0:
+                    eval_rate = fmt_num(eval_tokens / (eval_ns / 1e9))
+            except ValueError as exc:
+                # No number is invented to fill the gap: the row says it failed.
+                status = "error"
+                error_text = "metrics rejected: %s" % exc
+
+        note = ""
+        if status != "ok":
+            note = error_text
+        if unload_state == "still":
+            note = (note + " still resident after unload").strip()
+        elif unload_state == "unknown":
+            note = (note + " residency could not be verified: " + unload_error).strip()
+        elif unload_error:
+            note = (note + " unload request error: " + unload_error).strip()
+
+        print("%s ... %s  load %ss  total %ss  %s tok/s  %s  resident_after=%s"
+              % (label, status, load_s, total_s, eval_rate, processor, resident_value))
+
+        try:
+            write_row(csv_file, {
+                "run_id": run_id, "run_index": index,
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "model": protect_cell(model_name),
+                "requested_as": protect_cell(item["requested"]),
+                "status": status, "request_mode": mode,
+                "api_endpoint": protect_cell(api),
+                "prompt_chars": len(prompt),
+                "load_s": load_s, "total_s": total_s, "wall_s": fmt_num(wall),
+                "prompt_eval_count": prompt_count, "prompt_eval_rate": prompt_rate,
+                "eval_count": eval_count, "eval_rate": eval_rate,
+                "size_gib": size_gib, "vram_gib": vram_gib,
+                "processor": protect_cell(processor),
+                "context_length": context_length,
+                "parameter_size": protect_cell(param_size),
+                "quantization": protect_cell(quant),
+                "response_chars": response_chars, "thinking_chars": thinking_chars,
+                "resident_after": resident_value,
+                "output_path": protect_cell(output_path),
+                "notes": protect_cell(note),
+            })
+        except RunError as exc:
+            # A missing row would make a truncated run look complete. Stop here.
+            write_failures += 1
+            add_failure("%s  [row not written] %s" % (model_name, exc))
+            stop_reason = "the row for %s could not be written (%s)" % (model_name, exc)
+            break
+
+        if status != "ok":
+            failed_runs += 1
+            add_failure("%s  [error] %s" % (model_name, error_text))
+        if unload_state == "still":
+            retained += 1
+            add_failure("%s  [still resident after unload]" % model_name)
+        if unload_state == "unknown":
+            unverified += 1
+            add_failure("%s  [residency unverified] %s" % (model_name, unload_error))
+
+        # A model still in memory would share the machine with the next one, so
+        # every following row would be measuring the wrong thing. Stop instead.
+        if unload_state != "gone":
+            stop_reason = ("%s stayed resident after unload" % model_name
+                           if unload_state == "still"
+                           else "the unload of %s could not be verified: %s"
+                                % (model_name, unload_error))
+            break
+
+    stopped = bool(stop_reason)
+    rows_written = index - write_failures
+    problems = failed_runs + retained + unverified + write_failures
+
+    summary = [
+        "RUN STOPPED EARLY" if stopped else "ALL MODELS COMPLETE",
+        "Run: %s" % run_id,
+        "Endpoint: %s" % api,
+        "Request mode: %s" % mode,
+        "Prompt chars: %d" % len(prompt),
+        "Prompt sha256: %s" % prompt_hash,
+        "Spreadsheet: %s" % csv_file,
+        "Models in list: %d" % len(plan),
+        "Models reached: %d" % index,
+        "Rows written: %d" % rows_written,
+        "Failed runs: %d" % failed_runs,
+        "Still resident: %d" % retained,
+        "Residency unverified: %d" % unverified,
+        "Rows not written: %d" % write_failures,
+        "Skipped, not installed: %d" % skipped,
+        "Output folder: %s" % out_dir,
+    ]
+    if stopped:
+        summary.append("Stop reason: %s" % stop_reason)
+    if args.log_prompt:
+        summary.append("Prompt: %s" % prompt)
+    done_file.write_text("\n".join(summary) + "\n", encoding="utf-8")
+
+    print("")
+    print("STOPPED_EARLY" if stopped else "ALL_DONE")
+    print("Run         : %s" % run_id)
+    print("Mode        : %s" % mode)
+    print("Endpoint    : %s" % api)
+    print("Spreadsheet : %s" % csv_file)
+    print("Done marker : %s" % done_file)
+    print("Reached     : %d of %d" % (index, len(plan)))
+    print("Rows written: %d" % rows_written)
+    print("Failed runs : %d" % failed_runs)
+    print("Resident    : %d" % retained)
+    print("Unverified  : %d" % unverified)
+    print("Not written : %d" % write_failures)
+    print("Skipped     : %d" % skipped)
+    if stopped:
+        print("Stopped     : %s" % stop_reason)
+    if not args.log_prompt:
+        print("Prompt text : not stored (use --log-prompt to archive it)")
+    if failed_file.exists():
+        print("Failed list : %s" % failed_file)
+
+    # 1 = anything other than a complete, verified run: an inference error, a
+    # model still resident, an unverifiable unload, a row that did not reach the
+    # CSV, or a run cut short for one of those reasons.
+    return 1 if (problems > 0 or stopped) else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nInterrupted. Partial results are on disk; the .done file was not "
+              "written, so the run is not complete.", file=sys.stderr)
+        sys.exit(130)
