@@ -102,8 +102,10 @@ Rules that keep the numbers honest:
   `metrics rejected: …` and **empty** timing cells — never a zero.
 - `prompt_eval_rate` is empty when `prompt_eval_duration` is 0 (a cached prompt),
   rather than dividing by zero. Empty means "not measurable", not "instant".
-- `resident_after = unknown` means `/api/ps` could not be read, so the unload is
-  unproven. Both `yes` and `unknown` stop the run.
+- `resident_after = unknown` means `/api/ps` could not be read, or its answer was
+  not a valid list of named entries (missing `models`, `null`, a string, an object,
+  or an entry without a name). The unload is unproven. Both `yes` and `unknown`
+  stop the run. Only an explicit `{"models": []}` counts as verified empty.
 - Any cell that a spreadsheet would read as a formula (`=`, `+`, `-`, `@`, leading
   tab or line break) is written with a leading `'`. Quoting alone is not enough:
   Excel, LibreOffice and Google Sheets all evaluate a quoted `=…` cell.

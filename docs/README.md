@@ -52,8 +52,9 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
    never called, so those variables cannot redirect the run.
 5. **`GET /api/version`** (5 s timeout). No answer → exit 1 with "Ollama is not
    answering on …". Nothing else happens.
-6. **`GET /api/tags`** (20 s timeout). A failed read, or an empty inventory, stops
-   the run *before any prompt is sent*. The installed set is never guessed.
+6. **`GET /api/tags`** (20 s timeout). A failed read, an answer whose `models`
+   field is missing, `null` or not a list of named entries, or an empty inventory,
+   stops the run *before any prompt is sent*. The installed set is never guessed.
 7. **Get the prompt.** From `-Prompt`/`--prompt`, or typed at the `Prompt:`
    question. An empty prompt is an error.
 8. **Choose the model list**, in this precedence:
@@ -73,8 +74,9 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
 12. **`GET /api/ps`** to record where the model actually ran: size, VRAM share,
     processor label, context length, parameter size, quantisation.
 13. **Unload**: `POST /api/generate` with `keep_alive: 0`, then poll `/api/ps` for
-    up to 20 s. Three consecutive unreadable residency responses mean `unknown`,
-    not "unloaded".
+    up to 20 s. Only an explicit `{"models": []}` proves the model is gone. Three
+    consecutive unreadable **or malformed** answers (missing `models`, `null`, not
+    a list, an entry without a name) mean `unknown`, not "unloaded".
 14. **Save the reply** to `-outputs/<index>-<model>.txt`, with thinking text kept
     separate from the answer.
 15. **Validate the metrics.** `done` must be `true`, and `load_duration`,

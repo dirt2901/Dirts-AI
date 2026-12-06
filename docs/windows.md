@@ -83,10 +83,16 @@ bottom in this order:
      allowed.
    - `Get-RequestErrorText` — turns a refused redirect into a readable message
      instead of a generic .NET error.
-   - `Get-InstalledModel` / `Resolve-InstalledModel` — inventory read and name
-     matching.
+   - `Read-ModelListPayload` — the shape gate for `/api/tags` and `/api/ps`. The
+     raw JSON must contain `"models": [ … ]` and every entry must have a non-empty
+     `name`; missing, `null`, a string, an object or a nameless entry throws. The
+     raw-text check is needed because `ConvertFrom-Json` unrolls a one-element
+     array, which would otherwise look like `"models": { … }`.
+   - `Get-InstalledModel` / `Resolve-InstalledModel` — inventory read (via
+     `Invoke-WebRequest`, so the raw shape can be checked) and name matching.
    - `Read-Residency` / `Find-Loaded` / `Unload-Model` — `/api/ps` handling and the
-     `gone | still | unknown` unload result.
+     `gone | still | unknown` unload result. Only an explicit empty list is
+     `gone`; an unreadable or malformed answer is retried, then `unknown`.
    - `Protect-Cell` — prefixes `'` to cells a spreadsheet would read as a formula.
    - `Read-ModelList` — reads a list file, stripping `#` comments.
    - `Write-Row` — appends a row and verifies the file grew.

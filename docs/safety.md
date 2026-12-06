@@ -72,12 +72,27 @@ a command.
 
 - After each row, the model is unloaded with `keep_alive: 0` and `/api/ps` is
   polled for up to 20 s.
-- Three consecutive unreadable residency responses mean `unknown`, not "unloaded".
+- **Only an explicit empty list proves an unload.** The answer must be a JSON
+  object whose `models` field is a list, and every entry must be an object with a
+  non-empty `name`. `{}`, `{"models": null}`, `{"models": "none"}`,
+  `{"models": {}}` and `{"models": [{"size": 1}]}` are all *unknown* answers, not
+  empty ones, and are never accepted as proof.
+- An invalid or unreadable answer is retried; three consecutive failures mean
+  `unknown`, not "unloaded". One malformed answer followed by a good one recovers
+  and the run continues.
 - `resident_after = yes` or `unknown` ends the run **before the next model**, so no
   later row is measured while the previous model still occupies memory. The last
   row is still written, with the truth recorded, and `.done` names the cause.
+- The same shape validation guards `/api/tags`: a missing or null `models` field
+  stops the run before any prompt is sent, rather than being read as "no models
+  installed".
 - Checked: `/api/ps` answering 500 → one row, `Residency unverified: 1`, exit 1;
-  `/api/ps` always listing the model → one row, `Still resident: 1`, exit 1.
+  `/api/ps` always listing the model → one row, `Still resident: 1`, exit 1;
+  `{}`, `null`, a string, an object and a nameless entry each → one row,
+  `resident_after = unknown`, exit 1, with the specific shape problem in `notes`;
+  `{"models": []}` → both models run, exit 0; one malformed answer then a good one
+  → both models run, exit 0. Both runners were tested against the same fake
+  server (24 cases).
 
 ## 7. The prompt stays out of files and names
 
@@ -123,6 +138,7 @@ reports each problem class separately.
 | --- | --- | --- |
 | Windows runner (`scratch/test-suite.ps1`, fake PowerShell server) | 12 | all pass |
 | Unix runner and launchers (`scratch/test_unix.py`, fake Python server) | 16 | all pass |
+| Residency/inventory shape, **both** runners against one fake server (`scratch/test_residency_shape.py`) | 24 | all pass |
 | Redirect refusal, Windows runner against the Python fake | 1 | pass |
 
 The fake servers and harnesses live in the Chief's working folder, not in this

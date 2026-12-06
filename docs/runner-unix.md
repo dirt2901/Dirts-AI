@@ -57,22 +57,29 @@ working directory, so a launcher and a manual call behave the same.
 11. **`write_row`** — appends the header if the file is new, writes the row,
     `flush()` + `os.fsync()`, then compares the file size before and after. If it
     did not grow, it raises `CSV write failed: the file did not grow`.
-12. **`installed_models`** — `GET /api/tags`, 20 s. A failure becomes
-    `Inventory lookup failed at …` and stops the run.
-13. **`read_residency`** — `GET /api/ps`, 10 s. Returns `(ok, models, error)`;
-    `ok=False` is *not* "nothing loaded".
-14. **`find_loaded`** — `:latest`-insensitive lookup in the residency list.
-15. **`unload_model`** — `POST /api/generate` with `keep_alive: 0`, then poll
+12. **`validated_model_list`** — the shape gate for `/api/tags` and `/api/ps`.
+    The payload must be a JSON object whose `models` field is a **list**, and
+    every entry must be an object with a non-empty string `name`. Missing,
+    `null`, a string, an object or a nameless entry raises, so the caller retries
+    and then reports `unknown`. An explicit `[]` passes as a verified empty list.
+13. **`installed_models`** — `GET /api/tags`, 20 s, then the shape gate. A failure
+    becomes `Inventory lookup failed at …` and stops the run before any prompt.
+14. **`read_residency`** — `GET /api/ps`, 10 s, then the shape gate. Returns
+    `(ok, models, error)`; `ok=False` means unreadable *or* malformed, and is
+    never "nothing loaded".
+15. **`find_loaded`** — `:latest`-insensitive lookup in the residency list.
+16. **`unload_model`** — `POST /api/generate` with `keep_alive: 0`, then poll
     `/api/ps` for up to 20 s. Returns `gone`, `still`, or `unknown` after three
-    consecutive unreadable residency responses.
-16. **`processor_label`** — `100% GPU`, `100% CPU`, `N% GPU / M% CPU`,
+    consecutive unreadable or malformed residency responses. Only an explicit
+    empty list yields `gone`.
+17. **`processor_label`** — `100% GPU`, `100% CPU`, `N% GPU / M% CPU`,
     `not loaded`, or `unknown` when the size is missing.
-17. **`build_parser` / `ask`** — argument definitions and the stdin prompt.
-18. **`main`** — the sequence described in [README.md](README.md#what-a-run-does-in-order):
+18. **`build_parser` / `ask`** — argument definitions and the stdin prompt.
+19. **`main`** — the sequence described in [README.md](README.md#what-a-run-does-in-order):
     endpoint → proxies/redirects → version → inventory → prompt → plan → run id →
     per-model request, residency, unload, reply file, metric validation, verified
     row write, stop-on-unverified-unload → `.done` → exit code.
-19. **`KeyboardInterrupt` handler** — Ctrl-C prints that partial results are on
+20. **`KeyboardInterrupt` handler** — Ctrl-C prints that partial results are on
     disk and that no `.done` was written, then exits 130. An interrupted run is
     never marked complete.
 
@@ -83,6 +90,7 @@ Only in mechanism, never in result:
 | Concern | PowerShell | Python |
 | --- | --- | --- |
 | HTTP | `Invoke-RestMethod -MaximumRedirection 0`, `DefaultWebProxy = $null` | `urllib` opener with empty `ProxyHandler` and a refusing redirect handler |
+| Residency/inventory shape | `Read-ModelListPayload` checks the raw JSON for `"models": [` before `ConvertFrom-Json`, because PowerShell unrolls a one-element array | `validated_model_list` checks `isinstance` on the parsed payload |
 | CSV append | `Export-Csv -Append` | `csv.writer` + `flush` + `fsync` |
 | Row verification | file size before/after | file size before/after |
 | Prompt input | `Read-Host` | `input()` |
@@ -98,3 +106,9 @@ The runner is exercised by a fake Ollama server (`--tags`, `--ps`, `--metrics`,
 generate metrics, text-valued timing field, missing timing field, formula-leading
 model name, `not_installed` row, prompt privacy, row-write failure, and two real
 runs through the `.sh` and `.mac` launchers. Sixteen cases, all passing.
+
+A second suite runs **both** runners against the same fake server to check the
+residency contract: explicit `[]`, `{}`, `{"models": null}`, a string, an object,
+a nameless entry, one malformed answer followed by a good one, `/api/ps` 500,
+a model that stays resident, and `/api/tags` with a missing or null `models`
+field. Twenty-four cases (twelve per runner), all passing.

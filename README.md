@@ -79,9 +79,9 @@ server configuration:
   `not_installed` and skipped. `/api/chat` and `/api/generate` return 404 for an
   unknown model rather than fetching it — pulling is a CLI behaviour this script
   does not use.
-- **Inventory failure stops the run.** If `/api/tags` cannot be read, or reports
-  no models, the script exits non-zero before sending a prompt. It never guesses
-  at the installed set.
+- **Inventory failure stops the run.** If `/api/tags` cannot be read, reports no
+  models, or answers with a missing/`null`/non-list `models` field, the script
+  exits non-zero before sending a prompt. It never guesses at the installed set.
 - **Cloud features are the server's business.** If the Ollama server has cloud
   features enabled, cloud-hosted models can be listed by `/api/tags` and running
   one sends the prompt off this machine. Disable them before local-only runs.
@@ -289,11 +289,14 @@ model that stayed loaded for the next one.
   again. If it did not grow, the row is treated as missing, the run stops, and the
   count appears as `Rows not written`.
 - **A failed unload stops the run before the next model.** If `/api/ps` still
-  lists the model after the unload window, or the residency list cannot be read,
-  the run stops there. A resident model shares RAM/VRAM with the next one, so
-  every later row would silently measure the wrong thing. The last row is still
-  written with `resident_after = yes` or `unknown`, and the `.done` file names
-  the model that caused the stop.
+  lists the model after the unload window, or the residency list cannot be read
+  **or cannot be understood**, the run stops there. Only an explicit
+  `{"models": []}` proves an unload: `{}`, `{"models": null}`, a non-list value or
+  an entry without a name is an unknown answer, retried and then reported as
+  `unknown`. A resident model shares RAM/VRAM with the next one, so every later
+  row would silently measure the wrong thing. The last row is still written with
+  `resident_after = yes` or `unknown`, and the `.done` file names the model that
+  caused the stop.
 
 Exit codes: `0` every model reached, every row written, every unload verified;
 `1` anything else — a run failed, a model stayed resident, an unload could not be
@@ -313,9 +316,10 @@ verified, a row did not reach the CSV, or the run stopped before starting
 from `/api/tags`. `request_mode` is `Chat` or `Generate`. Durations are converted
 to seconds from the response's nanosecond fields; rates stay in tokens/second.
 `resident_after` is `no`, `yes`, or `unknown` — `unknown` means `/api/ps` could
-not be read, so the unload is not proven; both `yes` and `unknown` stop the run
-and force exit 1. Rows with `metrics rejected:` in `notes` are runs whose numeric
-fields were missing or malformed; their timing columns are empty by design.
+not be read, or its answer was not a valid list of named entries, so the unload is
+not proven; both `yes` and `unknown` stop the run and force exit 1. Rows with
+`metrics rejected:` in `notes` are runs whose numeric fields were missing or
+malformed; their timing columns are empty by design.
 
 ## Reading the results
 

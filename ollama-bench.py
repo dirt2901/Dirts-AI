@@ -236,6 +236,33 @@ def write_row(path: Path, row: dict) -> None:
 # Ollama state
 # ---------------------------------------------------------------------------
 
+def validated_model_list(payload, label: str) -> list:
+    """Only an explicit list of named entries is evidence about residency.
+
+    A missing or null "models" field is an *unknown* answer, not an empty one:
+    treating it as empty would let the next model start without the isolation
+    this tool promises. Invalid shape raises, so the caller retries and then
+    reports 'unknown'. An explicit [] stays a verified empty list.
+    """
+    if not isinstance(payload, dict):
+        raise RunError("%s: the response is not a JSON object" % label)
+    if "models" not in payload:
+        raise RunError("%s: no 'models' field in the response" % label)
+    models = payload["models"]
+    if models is None:
+        raise RunError("%s: 'models' is null" % label)
+    if not isinstance(models, list):
+        raise RunError("%s: 'models' is not a list (%s)"
+                       % (label, type(models).__name__))
+    for position, entry in enumerate(models, start=1):
+        if not isinstance(entry, dict):
+            raise RunError("%s: entry %d is not an object" % (label, position))
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise RunError("%s: entry %d has no name" % (label, position))
+    return models
+
+
 def installed_models(api: str) -> list:
     # A failed inventory read stops the run. Without it, a name that is not
     # installed would be sent to the server instead of skipped.
@@ -243,15 +270,20 @@ def installed_models(api: str) -> list:
         payload = http_json(api + "/api/tags", timeout=20)
     except RunError as exc:
         raise RunError("Inventory lookup failed at %s/api/tags: %s" % (api, exc)) from None
-    return [str(model.get("name", "")) for model in payload.get("models") or []]
+    try:
+        models = validated_model_list(payload, "inventory")
+    except RunError as exc:
+        raise RunError("Inventory lookup failed at %s/api/tags: %s" % (api, exc)) from None
+    return [str(model["name"]) for model in models]
 
 
 def read_residency(api: str):
-    # ok=False means the list could not be read at all. That is not the same as
-    # "nothing is loaded", and must never be reported as a successful unload.
+    # ok=False means the list could not be read *or could not be understood*.
+    # Neither is the same as "nothing is loaded", and neither may be reported as
+    # a successful unload.
     try:
         payload = http_json(api + "/api/ps", timeout=10)
-        return True, list(payload.get("models") or []), ""
+        return True, validated_model_list(payload, "residency list"), ""
     except RunError as exc:
         return False, [], str(exc)
 
@@ -270,7 +302,8 @@ def find_loaded(name: str, loaded: list):
 def unload_model(api: str, name: str, wait_seconds: float = 20.0):
     # Documented unload form: POST the model with keep_alive 0, then confirm via
     # /api/ps. State is gone | still | unknown; 'unknown' means the residency
-    # list itself could not be read, so the unload is unproven.
+    # list could not be read, or was not a valid list of named entries, so the
+    # unload is unproven. Only an explicit empty list proves 'gone'.
     post_error = ""
     try:
         http_json(api + "/api/generate", method="POST",
@@ -284,7 +317,8 @@ def unload_model(api: str, name: str, wait_seconds: float = 20.0):
     while time.monotonic() < deadline:
         ok, loaded, err = read_residency(api)
         if not ok:
-            # A single blip should not turn a verified unload into 'unknown'.
+            # A single blip or malformed answer should not turn a verified
+            # unload into 'unknown'; three in a row means it cannot be proven.
             last_error = err
             failures += 1
             if failures >= 3:

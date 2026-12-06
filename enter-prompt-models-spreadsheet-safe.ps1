@@ -226,15 +226,47 @@ function Get-RequestErrorText([object]$errorRecord) {
     return $errorRecord.Exception.Message
 }
 
+function Read-ModelListPayload([string]$raw, [string]$label) {
+    # Only an explicit JSON array of named entries is evidence about residency.
+    # A missing or null "models" field is an unknown answer, not an empty one:
+    # reading it as empty would let the next model start without the isolation
+    # this tool promises. An explicit [] stays a verified empty list.
+    #
+    # Array-ness is checked on the raw text because ConvertFrom-Json unrolls a
+    # one-element array, which would otherwise be indistinguishable from
+    # "models": { ... }.
+    if ($raw -notmatch '"models"\s*:\s*\[') {
+        if ($raw -notmatch '"models"\s*:') { throw "${label}: no 'models' field in the response" }
+        if ($raw -match '"models"\s*:\s*null') { throw "${label}: 'models' is null" }
+        throw "${label}: 'models' is not a list"
+    }
+    $parsed = $raw | ConvertFrom-Json
+    $entries = @($parsed.models)
+    $position = 0
+    foreach ($entry in $entries) {
+        $position++
+        if ($null -eq $entry) { throw "${label}: entry $position is null" }
+        $name = [string]$entry.name
+        if (-not $name.Trim()) { throw "${label}: entry $position has no name" }
+    }
+    return , $entries
+}
+
 function Get-InstalledModel {
     # A failed inventory read stops the run. Without the inventory, a name that
     # is not installed would be sent to the server instead of skipped.
     try {
-        $tags = Invoke-RestMethod -Uri "$Api/api/tags" -TimeoutSec 20 -MaximumRedirection 0
+        $response = Invoke-WebRequest -Uri "$Api/api/tags" -TimeoutSec 20 `
+            -MaximumRedirection 0 -UseBasicParsing
     } catch {
         throw "Inventory lookup failed at $Api/api/tags: $(Get-RequestErrorText $_)"
     }
-    return @($tags.models | ForEach-Object { [string]$_.name })
+    try {
+        $models = Read-ModelListPayload ([string]$response.Content) 'inventory'
+    } catch {
+        throw "Inventory lookup failed at $Api/api/tags: $($_.Exception.Message)"
+    }
+    return @($models | ForEach-Object { [string]$_.name })
 }
 
 function Resolve-InstalledModel([string]$candidate, [string[]]$installed) {
@@ -252,12 +284,14 @@ function Resolve-InstalledModel([string]$candidate, [string[]]$installed) {
 }
 
 function Read-Residency {
-    # Ok=$false means the residency list could not be read at all. That is not
-    # the same as "nothing is loaded", and it must never be reported as a
-    # successful unload.
+    # Ok=$false means the residency list could not be read *or could not be
+    # understood*. Neither is the same as "nothing is loaded", and neither may
+    # be reported as a successful unload.
     try {
-        $ps = Invoke-RestMethod -Uri "$Api/api/ps" -TimeoutSec 10 -MaximumRedirection 0
-        return [pscustomobject]@{ Ok = $true; Models = @($ps.models); Error = '' }
+        $response = Invoke-WebRequest -Uri "$Api/api/ps" -TimeoutSec 10 `
+            -MaximumRedirection 0 -UseBasicParsing
+        $models = Read-ModelListPayload ([string]$response.Content) 'residency list'
+        return [pscustomobject]@{ Ok = $true; Models = @($models); Error = '' }
     } catch {
         return [pscustomobject]@{ Ok = $false; Models = @(); Error = (Get-RequestErrorText $_) }
     }
@@ -275,7 +309,8 @@ function Find-Loaded([string]$name, [object[]]$loaded) {
 function Unload-Model([string]$name, [int]$waitSeconds = 20) {
     # Documented unload form: POST the model with keep_alive 0, then confirm via
     # /api/ps. Returns State = gone | still | unknown. 'unknown' means the
-    # residency list itself could not be read, so unload is unproven.
+    # residency list could not be read, or was not a valid list of named
+    # entries, so unload is unproven. Only an explicit empty list proves 'gone'.
     $postError = ''
     try {
         $body = @{ model = $name; keep_alive = 0 } | ConvertTo-Json -Compress
@@ -291,7 +326,8 @@ function Unload-Model([string]$name, [int]$waitSeconds = 20) {
     while ((Get-Date) -lt $deadline) {
         $res = Read-Residency
         if (-not $res.Ok) {
-            # A single blip should not turn a verified unload into 'unknown'.
+            # A single blip or malformed answer should not turn a verified
+            # unload into 'unknown'; three in a row means it cannot be proven.
             $lastError = $res.Error
             $consecutiveFailures++
             if ($consecutiveFailures -ge 3) { break }
