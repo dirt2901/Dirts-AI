@@ -111,12 +111,39 @@ a command.
   LibreOffice or Google Sheets from evaluating a quoted `=…` cell.
 - Checked: a model named `=EVIL()+1` is written as `'=EVIL()+1`.
 
-## 9. The exit code means what it says
+## 9. The verdict and the exit code mean what they say
 
 `0` only when every model was reached, every row was written and every unload was
 verified. `1` for any failure or early stop, including refusals before the first
-request. `.done` distinguishes `ALL MODELS COMPLETE` from `RUN STOPPED EARLY` and
-reports each problem class separately.
+request.
+
+Reaching every model is not the same as every model succeeding, so there are
+**three** verdicts, not two:
+
+| Verdict | When | Exit |
+| --- | --- | --- |
+| `ALL MODELS COMPLETE` | nothing failed, nothing skipped as a failure | 0 |
+| `FINISHED WITH ERRORS` | every model reached, at least one run failed | 1 |
+| `RUN STOPPED EARLY` | the loop broke before the end of the list | 1 |
+
+The headline leads with the counts — `2 succeeded, 1 failed, 0 skipped - FINISHED
+WITH ERRORS` — and the **same line** is printed to the console and written as the
+first line of `.done`, with `Verdict:` and `Succeeded:` recorded beneath it. A
+failed console row prints the server's error (flattened, truncated at 110
+characters) instead of a line of empty `load s total s tok/s` placeholders.
+
+Both runners write the marker and the CSV as UTF-8 without a BOM, on Windows
+PowerShell 5.1, PowerShell 7 and Python alike, so the headline and the first
+column name are byte-identical across platforms.
+
+- Checked: three models with one 404 → `2 succeeded, 1 failed, 0 skipped -
+  FINISHED WITH ERRORS`, exit 1, console and marker identical, failed row shows
+  the Ollama message; a one-model control with zero successes → `0 succeeded, 1
+  failed, 0 skipped - FINISHED WITH ERRORS`, exit 1 (it used to print `ALL_DONE`);
+  all ok → `ALL MODELS COMPLETE`, exit 0; a skipped name counts as skipped, not
+  failed; rejected metrics → `0 succeeded, 2 failed, 0 skipped`; an early stop
+  keeps its counts and says `RUN STOPPED EARLY`. Thirteen cases across both
+  runners, including a byte-level headline/CSV-header parity check.
 
 ## What is not promised
 
@@ -139,6 +166,7 @@ reports each problem class separately.
 | Windows runner (`scratch/test-suite.ps1`, fake PowerShell server) | 12 | all pass |
 | Unix runner and launchers (`scratch/test_unix.py`, fake Python server) | 16 | all pass |
 | Residency/inventory shape, **both** runners against one fake server (`scratch/test_residency_shape.py`) | 24 | all pass |
+| Verdict headline, console/marker agreement, failed-row error text, cross-runner byte parity (`scratch/test_verdict.py`) | 13 | all pass |
 | Redirect refusal, Windows runner against the Python fake | 1 | pass |
 
 The fake servers and harnesses live in the Chief's working folder, not in this

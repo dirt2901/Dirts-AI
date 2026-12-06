@@ -13,6 +13,9 @@
 #      from the model's text;
 #    * every CSV append is verified, and a model that stays resident stops the
 #      run before the next one is measured;
+#    * the headline leads with counts and names one of three verdicts -
+#      ALL MODELS COMPLETE, FINISHED WITH ERRORS, RUN STOPPED EARLY - and the
+#      console and the .done marker print the same line;
 #    * exit 0 only when every model was reached, every row was written and
 #      every unload was verified.
 #
@@ -150,6 +153,14 @@ def protect_cell(value) -> str:
 
 def fmt_num(value: float) -> str:
     return "%.2f" % round(value, 2)
+
+
+def short_error(text: str, limit: int = 110) -> str:
+    """One readable line for a failed console row, instead of empty timings."""
+    flat = " ".join(str(text or "").split())
+    if not flat:
+        return "no error text returned"
+    return flat if len(flat) <= limit else flat[:limit - 3].rstrip() + "..."
 
 
 def get_metric(value, name: str) -> float:
@@ -503,6 +514,7 @@ def main(argv=None) -> int:
     print("")
 
     index = 0
+    succeeded = 0
     failed_runs = skipped = retained = unverified = write_failures = 0
     stop_reason = ""
 
@@ -650,8 +662,13 @@ def main(argv=None) -> int:
         elif unload_error:
             note = (note + " unload request error: " + unload_error).strip()
 
-        print("%s ... %s  load %ss  total %ss  %s tok/s  %s  resident_after=%s"
-              % (label, status, load_s, total_s, eval_rate, processor, resident_value))
+        if status == "ok":
+            print("%s ... ok  load %ss  total %ss  %s tok/s  %s  resident_after=%s"
+                  % (label, load_s, total_s, eval_rate, processor, resident_value))
+        else:
+            # A failed row shows why it failed, not a line of empty measurements.
+            print("%s ... %s  %s  resident_after=%s"
+                  % (label, status, short_error(error_text), resident_value))
 
         try:
             write_row(csv_file, {
@@ -682,7 +699,9 @@ def main(argv=None) -> int:
             stop_reason = "the row for %s could not be written (%s)" % (model_name, exc)
             break
 
-        if status != "ok":
+        if status == "ok":
+            succeeded += 1
+        else:
             failed_runs += 1
             add_failure("%s  [error] %s" % (model_name, error_text))
         if unload_state == "still":
@@ -705,8 +724,21 @@ def main(argv=None) -> int:
     rows_written = index - write_failures
     problems = failed_runs + retained + unverified + write_failures
 
+    # Three verdicts, not two. Reaching every model is not the same as every
+    # model succeeding, so "finished with errors" gets its own headline. The
+    # counts lead, and the same line goes to the console and the .done marker.
+    if stopped:
+        verdict = "RUN STOPPED EARLY"
+    elif problems:
+        verdict = "FINISHED WITH ERRORS"
+    else:
+        verdict = "ALL MODELS COMPLETE"
+    headline = "%d succeeded, %d failed, %d skipped - %s" % (
+        succeeded, failed_runs, skipped, verdict)
+
     summary = [
-        "RUN STOPPED EARLY" if stopped else "ALL MODELS COMPLETE",
+        headline,
+        "Verdict: %s" % verdict,
         "Run: %s" % run_id,
         "Endpoint: %s" % api,
         "Request mode: %s" % mode,
@@ -716,6 +748,7 @@ def main(argv=None) -> int:
         "Models in list: %d" % len(plan),
         "Models reached: %d" % index,
         "Rows written: %d" % rows_written,
+        "Succeeded: %d" % succeeded,
         "Failed runs: %d" % failed_runs,
         "Still resident: %d" % retained,
         "Residency unverified: %d" % unverified,
@@ -730,7 +763,7 @@ def main(argv=None) -> int:
     done_file.write_text("\n".join(summary) + "\n", encoding="utf-8")
 
     print("")
-    print("STOPPED_EARLY" if stopped else "ALL_DONE")
+    print(headline)
     print("Run         : %s" % run_id)
     print("Mode        : %s" % mode)
     print("Endpoint    : %s" % api)
@@ -738,6 +771,7 @@ def main(argv=None) -> int:
     print("Done marker : %s" % done_file)
     print("Reached     : %d of %d" % (index, len(plan)))
     print("Rows written: %d" % rows_written)
+    print("Succeeded   : %d" % succeeded)
     print("Failed runs : %d" % failed_runs)
     print("Resident    : %d" % retained)
     print("Unverified  : %d" % unverified)

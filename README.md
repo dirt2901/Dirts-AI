@@ -264,19 +264,44 @@ Written next to the script:
 | `ollama-run-<runid>-failed.txt` | failed runs, models still resident, unverified unloads, rows not written |
 | `ollama-run-<runid>-outputs/` | response text per model |
 
-The `.done` file starts with either `ALL MODELS COMPLETE` or
-`RUN STOPPED EARLY`. When it stopped early it names the reason, and the counts
-below say exactly how far it got:
+The `.done` file starts with a counts headline, and the console prints the
+identical line:
+
+```
+2 succeeded, 1 failed, 0 skipped - FINISHED WITH ERRORS
+```
+
+Three verdicts, because reaching every model is not the same as every model
+succeeding:
+
+| Verdict | Meaning | Exit |
+| --- | --- | --- |
+| `ALL MODELS COMPLETE` | every model reached, nothing failed | 0 |
+| `FINISHED WITH ERRORS` | every model reached, at least one run failed | 1 |
+| `RUN STOPPED EARLY` | stopped before the end of the list | 1 |
+
+A skipped `not_installed` name counts as skipped, not failed. Beneath the headline
+the marker records `Verdict:`, the endpoint, the prompt fingerprint and the counts:
 
 ```
 Models in list: 96
 Models reached: 37
 Rows written: 37
+Succeeded: 36
 Failed runs: 0
 Still resident: 1
 Residency unverified: 0
 Rows not written: 0
+Skipped, not installed: 0
 Stop reason: qwen3:32b stayed resident after unload
+```
+
+On the console, a successful row shows its measurements; a failed row shows the
+server's error instead of empty timings:
+
+```
+[1/3] qwen3:8b ... ok  load 1.06s  total 1.20s  124.39 tok/s  100% CPU  resident_after=no
+[2/3] other:2b ... error  HTTP 404 Not Found: model "other:2b" not found  resident_after=no
 ```
 
 ## A run only reports success if it was one

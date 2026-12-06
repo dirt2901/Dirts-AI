@@ -17,50 +17,82 @@ path, a listing or a backup.
 
 ## The `.done` file
 
-First line is the verdict:
+The first line leads with the counts and names the verdict. The console prints the
+identical line, so a log and a marker can never disagree:
 
 ```
-ALL MODELS COMPLETE
+2 succeeded, 1 failed, 0 skipped - FINISHED WITH ERRORS
 ```
 
-or
+Three verdicts, because reaching every model is not the same as every model
+succeeding:
 
-```
-RUN STOPPED EARLY
-```
+| Verdict | Meaning | Exit |
+| --- | --- | --- |
+| `ALL MODELS COMPLETE` | every model reached, nothing failed, every unload verified | 0 |
+| `FINISHED WITH ERRORS` | every model reached, but at least one run failed | 1 |
+| `RUN STOPPED EARLY` | the loop broke before reaching every model | 1 |
+
+A skipped `not_installed` name is counted in `skipped` and is not a failure, so
+`2 succeeded, 0 failed, 1 skipped - ALL MODELS COMPLETE` still exits 0.
 
 Then the facts:
 
 ```
+Verdict: FINISHED WITH ERRORS
 Run: 20261206-054040676-8f4b
 Endpoint: http://127.0.0.1:11434
 Request mode: Chat
 Prompt chars: 6
 Prompt sha256: 908810d980c242e7
 Spreadsheet: /path/to/ollama-run-20261206-054040676-8f4b.csv
-Models in list: 96
-Models reached: 37
-Rows written: 37
-Failed runs: 0
-Still resident: 1
+Models in list: 3
+Models reached: 3
+Rows written: 3
+Succeeded: 2
+Failed runs: 1
+Still resident: 0
 Residency unverified: 0
 Rows not written: 0
 Skipped, not installed: 0
 Output folder: /path/to/ollama-run-20261206-054040676-8f4b-outputs
-Stop reason: qwen3:32b stayed resident after unload
 ```
 
+`Stop reason: …` is appended only when the run stopped early.
+
 - `Models in list` is what you asked for; `Models reached` is how far it got.
+- `Succeeded` counts rows written with `status = ok`; `Failed runs` counts model
+  runs that errored. The headline's three numbers are these plus `Skipped`.
 - `Rows written` counts rows that actually landed in the CSV.
 - The four problem counters are separate on purpose: an inference error, a model
   that stayed loaded, an unload that could not be verified, and a row that never
   reached disk are different problems with different fixes.
-- `Stop reason` appears only when the run stopped early.
 - The prompt itself is **not** stored. `Prompt chars` plus a 16-character SHA-256
   fingerprint let you match two runs of the same prompt without keeping the text.
   Add `-LogPrompt` / `--log-prompt` to archive it deliberately.
 - No `.done` file at all means the run never finished (crash, Ctrl-C, killed
   terminal). Partial CSV rows are still on disk.
+- Both the marker and the CSV are written as UTF-8 **without** a BOM on every
+  platform and every PowerShell version, so the first line and the first column
+  name are exactly what they look like.
+
+## Console rows
+
+A successful row shows its measurements:
+
+```
+[1/3] qwen3:8b ... ok  load 1.06s  total 1.20s  124.39 tok/s  100% CPU  resident_after=no
+```
+
+A failed row shows the server's error instead of a line of empty measurements:
+
+```
+[2/3] other:2b ... error  HTTP 404 Not Found: model "other:2b" not found, try pulling it first  resident_after=no
+[3/3] qwen3:4b ... error  metrics rejected: no eval_count in the response  resident_after=no
+```
+
+The error is flattened to one line and truncated at 110 characters; the full text
+stays in the CSV `notes` column and the `-failed.txt` list.
 
 ## The 27 CSV columns
 

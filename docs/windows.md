@@ -76,13 +76,18 @@ bottom in this order:
 3. **Helpers**
    - `Format-Num` — invariant-culture two-decimal formatting, so a comma-decimal
      locale cannot corrupt the CSV.
+   - `Format-ShortError` — flattens an error to one line, truncated at 110
+     characters, for a failed console row.
    - `Get-Metric` — accepts only a non-negative number from the response; a
      missing or text value throws, which becomes `metrics rejected: …`.
    - `ConvertTo-Seconds` — nanoseconds to seconds.
    - `Resolve-Endpoint` — validates the URL and refuses non-loopback unless
      allowed.
    - `Get-RequestErrorText` — turns a refused redirect into a readable message
-     instead of a generic .NET error.
+     instead of a generic .NET error, and surfaces Ollama's own error text from
+     `ErrorDetails.Message` (the response stream is already consumed by
+     `Invoke-RestMethod`), so a failed row says `HTTP 404 Not Found: model … not
+     found` rather than just a status code.
    - `Read-ModelListPayload` — the shape gate for `/api/tags` and `/api/ps`. The
      raw JSON must contain `"models": [ … ]` and every entry must have a non-empty
      `name`; missing, `null`, a string, an object or a nameless entry throws. The
@@ -95,7 +100,9 @@ bottom in this order:
      `gone`; an unreadable or malformed answer is retried, then `unknown`.
    - `Protect-Cell` — prefixes `'` to cells a spreadsheet would read as a formula.
    - `Read-ModelList` — reads a list file, stripping `#` comments.
-   - `Write-Row` — appends a row and verifies the file grew.
+   - `Write-Row` — writes a BOM-free header when the file is new (Windows
+     PowerShell 5.1's `Export-Csv -Encoding UTF8` would otherwise add a BOM),
+     appends the row, and verifies the file grew.
    - `Get-ProcessorLabel` — `100% GPU`, `100% CPU`, `62% GPU / 38% CPU`,
      `not loaded` or `unknown`.
 4. **Endpoint and inventory** — proxies disabled for the process, every request
@@ -109,8 +116,12 @@ bottom in this order:
 7. **The loop** — per model: build the JSON body, one `Invoke-RestMethod` POST,
    read residency, unload, save the reply, validate metrics, `Write-Row`, count
    failures, and `break` if the unload was not verified.
-8. **Finish** — write `.done`, print the summary, `exit 1` if anything failed or
-   the run stopped, otherwise `exit 0`.
+8. **Finish** — build the headline `N succeeded, N failed, N skipped - <verdict>`
+   (`ALL MODELS COMPLETE`, `FINISHED WITH ERRORS` or `RUN STOPPED EARLY`), write it
+   as the first line of `.done` with `Verdict:` and `Succeeded:` beneath, print the
+   identical line to the console, and `exit 1` if anything failed or the run
+   stopped, otherwise `exit 0`. Both the marker and the CSV are written as UTF-8
+   without a BOM, so they match the Unix runner byte for byte.
 
 Parameters:
 

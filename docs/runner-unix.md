@@ -44,7 +44,9 @@ working directory, so a launcher and a manual call behave the same.
    (IPv6 hosts keep their brackets).
 5. **`protect_cell`** — prefixes `'` when a cell starts with `=`, `+`, `-`, `@`,
    tab, newline or carriage return, so spreadsheets keep it as text (CWE-1236).
-6. **`fmt_num`** — two decimals, locale-independent.
+6. **`fmt_num` / `short_error`** — two decimals, locale-independent; and a
+   one-line flattening of an error, truncated at 110 characters, for a failed
+   console row (the full text stays in `notes` and `-failed.txt`).
 7. **`get_metric`** — the measurement gate. `None` → "no X in the response";
    a string or bool → "X is not a number"; non-finite or negative → rejected.
    Generated text can never become a number here.
@@ -78,7 +80,10 @@ working directory, so a launcher and a manual call behave the same.
 19. **`main`** — the sequence described in [README.md](README.md#what-a-run-does-in-order):
     endpoint → proxies/redirects → version → inventory → prompt → plan → run id →
     per-model request, residency, unload, reply file, metric validation, verified
-    row write, stop-on-unverified-unload → `.done` → exit code.
+    row write, stop-on-unverified-unload → verdict headline → `.done` → exit code.
+    The headline is `N succeeded, N failed, N skipped - <verdict>` with three
+    verdicts (`ALL MODELS COMPLETE`, `FINISHED WITH ERRORS`, `RUN STOPPED EARLY`),
+    and the same string goes to the console and the marker.
 20. **`KeyboardInterrupt` handler** — Ctrl-C prints that partial results are on
     disk and that no `.done` was written, then exits 130. An interrupted run is
     never marked complete.
@@ -112,3 +117,10 @@ residency contract: explicit `[]`, `{}`, `{"models": null}`, a string, an object
 a nameless entry, one malformed answer followed by a good one, `/api/ps` 500,
 a model that stays resident, and `/api/tags` with a missing or null `models`
 field. Twenty-four cases (twelve per runner), all passing.
+
+A third suite checks the verdict: three models with one failure, a one-model
+control with zero successes, an all-ok run, a skipped name, rejected metrics and
+an early stop — asserting the counts headline, that the console and the `.done`
+first line are the same string, and that a failed row prints the server's error.
+It finishes with a byte-level comparison of the headline and CSV header produced
+by both runners, and checks neither file carries a BOM. Thirteen cases, all passing.

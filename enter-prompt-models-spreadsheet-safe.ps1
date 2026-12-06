@@ -80,7 +80,12 @@
       * If a model is still resident after unload, or its residence cannot be
         verified, the run stops before the next model. A resident model shares
         the machine with the next one, so continuing would silently corrupt every
-        later measurement.
+        later measurement. Only an explicit empty residency list proves an
+        unload; a missing, null or malformed list is unknown, not empty.
+      * The headline leads with counts and names one of three verdicts:
+        ALL MODELS COMPLETE, FINISHED WITH ERRORS (every model reached but one
+        failed), or RUN STOPPED EARLY. The console and the .done marker print the
+        same line, and a failed row shows the server's error, not empty timings.
       * Exit 0 therefore means: every model reached, every row written, every
         unload verified. Anything else exits 1 and says which.
 
@@ -162,6 +167,14 @@ function Format-Num([double]$value, [string]$format) {
     return ([math]::Round($value, 2)).ToString($format, $Inv)
 }
 
+function Format-ShortError([string]$text, [int]$limit = 110) {
+    # One readable line for a failed console row, instead of empty timings.
+    $flat = (($text -replace '\s+', ' ').Trim())
+    if (-not $flat) { return 'no error text returned' }
+    if ($flat.Length -le $limit) { return $flat }
+    return $flat.Substring(0, $limit - 3).TrimEnd() + '...'
+}
+
 function Get-Metric([object]$value, [string]$name) {
     # Timing data comes only from the response's numeric fields. A missing or
     # non-numeric value is a failed measurement, not a zero, and text in the
@@ -222,6 +235,39 @@ function Get-RequestErrorText([object]$errorRecord) {
             try { $location = [string]$response.Headers['Location'] } catch { }
             return "HTTP $code redirect to $location refused"
         }
+        # Surface Ollama's own error text, not just the HTTP status line: the
+        # console row and the notes column should say what the server said.
+        # Invoke-RestMethod consumes the response stream, so the body arrives in
+        # ErrorDetails.Message; the stream is only a fallback.
+        $detail = ''
+        try {
+            if ($errorRecord.ErrorDetails -and $errorRecord.ErrorDetails.Message) {
+                $detail = [string]$errorRecord.ErrorDetails.Message
+            }
+        } catch { }
+        if (-not $detail) {
+            try {
+                $stream = $response.GetResponseStream()
+                if ($stream) {
+                    if ($stream.CanSeek) { $stream.Position = 0 }
+                    $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)
+                    $detail = $reader.ReadToEnd()
+                    $reader.Close()
+                }
+            } catch { }
+        }
+        if ($detail) {
+            $parsed = $null
+            try { $parsed = $detail | ConvertFrom-Json } catch { }
+            if ($parsed -and $parsed.error) { $detail = [string]$parsed.error }
+        }
+        $detail = (($detail -replace '\s+', ' ').Trim())
+        if ($detail.Length -gt 300) { $detail = $detail.Substring(0, 300) }
+        $status = ''
+        try { $status = [string]$response.StatusDescription } catch { }
+        $head = if ($code) { ("HTTP $code $status").Trim() } else { $errorRecord.Exception.Message }
+        if ($detail) { return "${head}: ${detail}" }
+        return $head
     }
     return $errorRecord.Exception.Message
 }
@@ -373,6 +419,15 @@ function Write-Row([string]$path, [object]$row) {
     $before = 0
     if (Test-Path -LiteralPath $path) { $before = (Get-Item -LiteralPath $path).Length }
     try {
+        if ($before -eq 0) {
+            # Write the header ourselves, BOM-free. Export-Csv -Encoding UTF8 adds a
+            # BOM on Windows PowerShell 5.1, which makes the first column name
+            # "\ufeffrun_id" for every reader that does not strip it, and differs
+            # from the Unix runner. Appending to a non-empty file adds no preamble.
+            $header = ($row.PSObject.Properties.Name -join ',')
+            [IO.File]::WriteAllText($path, $header + "`r`n", (New-Object Text.UTF8Encoding($false)))
+            $before = (Get-Item -LiteralPath $path).Length
+        }
         $row | Export-Csv -LiteralPath $path -Append -NoTypeInformation -Encoding UTF8
     } catch {
         throw "CSV write failed: $($_.Exception.Message)"
@@ -503,6 +558,7 @@ Write-Host ''
 # run
 # --------------------------------------------------------------------------
 $index = 0
+$succeeded = 0
 $failedRuns = 0
 $skipped = 0
 $retained = 0
@@ -655,8 +711,14 @@ foreach ($item in $plan) {
         $note = ($note + ' unload request error: ' + $unload.Error).Trim()
     }
 
-    Write-Host ("{0} ... {1}  load {2}s  total {3}s  {4} tok/s  {5}  resident_after={6}" -f `
-        $label, $status, $loadS, $totalS, $evalRate, $processor, $residentValue)
+    if ($status -eq 'ok') {
+        Write-Host ("{0} ... ok  load {1}s  total {2}s  {3} tok/s  {4}  resident_after={5}" -f `
+            $label, $loadS, $totalS, $evalRate, $processor, $residentValue)
+    } else {
+        # A failed row shows why it failed, not a line of empty measurements.
+        Write-Host ("{0} ... {1}  {2}  resident_after={3}" -f `
+            $label, $status, (Format-ShortError $errorText), $residentValue)
+    }
 
     try {
         Write-Row $csvFile ([pscustomobject]@{
@@ -682,7 +744,9 @@ foreach ($item in $plan) {
         break
     }
 
-    if ($status -ne 'ok') {
+    if ($status -eq 'ok') {
+        $succeeded++
+    } else {
         $failedRuns++
         Add-Failure "$modelName  [error] $errorText"
     }
@@ -714,8 +778,17 @@ $stopped = [bool]$stopReason
 $rowsWritten = $index - $writeFailures
 $problems = $failedRuns + $retained + $unverified + $writeFailures
 
+# Three verdicts, not two. Reaching every model is not the same as every model
+# succeeding, so "finished with errors" gets its own headline. The counts lead,
+# and the same line goes to the console and the .done marker.
+$verdict = if ($stopped) { 'RUN STOPPED EARLY' }
+           elseif ($problems -gt 0) { 'FINISHED WITH ERRORS' }
+           else { 'ALL MODELS COMPLETE' }
+$headline = "$succeeded succeeded, $failedRuns failed, $skipped skipped - $verdict"
+
 $summary = @(
-    $(if ($stopped) { 'RUN STOPPED EARLY' } else { 'ALL MODELS COMPLETE' })
+    $headline
+    "Verdict: $verdict"
     "Run: $runId"
     "Endpoint: $Api"
     "Request mode: $Mode"
@@ -725,6 +798,7 @@ $summary = @(
     "Models in list: $($plan.Count)"
     "Models reached: $index"
     "Rows written: $rowsWritten"
+    "Succeeded: $succeeded"
     "Failed runs: $failedRuns"
     "Still resident: $retained"
     "Residency unverified: $unverified"
@@ -734,10 +808,12 @@ $summary = @(
 )
 if ($stopped) { $summary += "Stop reason: $stopReason" }
 if ($LogPrompt) { $summary += "Prompt: $Prompt" }
-$summary | Set-Content -LiteralPath $doneFile -Encoding UTF8
+# BOM-free UTF-8: the headline must be byte-identical to the console line, and
+# Set-Content -Encoding UTF8 writes a BOM on Windows PowerShell 5.1.
+[IO.File]::WriteAllLines($doneFile, $summary, (New-Object Text.UTF8Encoding($false)))
 
 Write-Host ''
-Write-Host $(if ($stopped) { 'STOPPED_EARLY' } else { 'ALL_DONE' })
+Write-Host $headline
 Write-Host "Run         : $runId"
 Write-Host "Mode        : $Mode"
 Write-Host "Endpoint    : $Api"
@@ -745,6 +821,7 @@ Write-Host "Spreadsheet : $csvFile"
 Write-Host "Done marker : $doneFile"
 Write-Host "Reached     : $index of $($plan.Count)"
 Write-Host "Rows written: $rowsWritten"
+Write-Host "Succeeded   : $succeeded"
 Write-Host "Failed runs : $failedRuns"
 Write-Host "Resident    : $retained"
 Write-Host "Unverified  : $unverified"

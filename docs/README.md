@@ -89,9 +89,12 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
 17. **Stop if the unload was not verified.** `resident_after = yes` or `unknown`
     ends the run before the next model, because a resident model would share the
     machine and every later row would measure the wrong thing.
-18. **Write `.done`** (`ALL MODELS COMPLETE` or `RUN STOPPED EARLY`, plus counters
-    and the stop reason), print the summary, and exit `0` only if every model was
-    reached, every row was written and every unload was verified.
+18. **Write `.done`** and print the same headline: `N succeeded, N failed, N
+    skipped - <verdict>`, where the verdict is `ALL MODELS COMPLETE`,
+    `FINISHED WITH ERRORS` (every model reached but something failed) or
+    `RUN STOPPED EARLY`. The marker also carries `Verdict:`, the counters and the
+    stop reason. Exit `0` only if every model was reached, every row was written
+    and every unload was verified.
 
 ## Quick start
 
