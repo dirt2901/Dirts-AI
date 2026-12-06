@@ -78,7 +78,8 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
     consecutive unreadable **or malformed** answers (missing `models`, `null`, not
     a list, an entry without a name) mean `unknown`, not "unloaded".
 14. **Save the reply** to `-outputs/<index>-<model>.txt`, with thinking text kept
-    separate from the answer.
+    separate from the answer. `output_path` is recorded only if that file exists;
+    a failed request leaves the cell blank and puts the diagnostic in `notes`.
 15. **Validate the metrics.** `done` must be `true`, and `load_duration`,
     `total_duration`, `prompt_eval_duration`, `eval_duration`,
     `prompt_eval_count`, `eval_count` must each be a non-negative number. Anything

@@ -604,8 +604,11 @@ def main(argv=None) -> int:
         unload_state, unload_error = unload_model(api, model_name)
         resident_value = {"gone": "no", "still": "yes"}.get(unload_state, "unknown")
 
-        output_path = out_dir / ("%d-%s.txt" % (
-            index, model_name.replace(":", "_").replace("/", "_").replace("\\", "_")))
+        # Record a path only when a reply file actually exists. A failed request
+        # produces no file, and a path to nothing is a broken reference; the
+        # diagnostic belongs in notes instead.
+        output_path = ""
+        reply_error = ""
         response_chars = thinking_chars = 0
         if response is not None:
             if args.mode == "chat":
@@ -622,7 +625,16 @@ def main(argv=None) -> int:
                 lines += ["--- thinking ---", thinking, ""]
             if text:
                 lines += ["--- response ---", text]
-            output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            target = out_dir / ("%d-%s.txt" % (
+                index, model_name.replace(":", "_").replace("/", "_").replace("\\", "_")))
+            try:
+                target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                if target.is_file():
+                    output_path = str(target)
+                else:
+                    reply_error = "reply file not written: %s did not appear" % target
+            except OSError as exc:
+                reply_error = "reply file not written: %s" % exc
 
         status = "ok" if response is not None else "error"
         load_s = total_s = prompt_count = prompt_rate = eval_count = eval_rate = ""
@@ -655,6 +667,8 @@ def main(argv=None) -> int:
         note = ""
         if status != "ok":
             note = error_text
+        if reply_error:
+            note = (note + " " + reply_error).strip()
         if unload_state == "still":
             note = (note + " still resident after unload").strip()
         elif unload_state == "unknown":

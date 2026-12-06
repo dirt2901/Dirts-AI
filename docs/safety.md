@@ -167,6 +167,7 @@ column name are byte-identical across platforms.
 | Unix runner and launchers (`scratch/test_unix.py`, fake Python server) | 16 | all pass |
 | Residency/inventory shape, **both** runners against one fake server (`scratch/test_residency_shape.py`) | 24 | all pass |
 | Verdict headline, console/marker agreement, failed-row error text, cross-runner byte parity (`scratch/test_verdict.py`) | 13 | all pass |
+| `output_path` only for existing reply files, both runners (`scratch/test_output_path.py`) | 8 | all pass |
 | Redirect refusal, Windows runner against the Python fake | 1 | pass |
 
 The fake servers and harnesses live in the Chief's working folder, not in this

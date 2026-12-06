@@ -651,7 +651,11 @@ foreach ($item in $plan) {
         default { 'unknown' }
     }
 
-    $outputPath = Join-Path $outDir ("{0}-{1}.txt" -f $index, ($modelName -replace '[:/\\]', '_'))
+    # Record a path only when a reply file actually exists. A failed request
+    # produces no file, and a path to nothing is a broken reference; the
+    # diagnostic belongs in notes instead.
+    $outputPath = ''
+    $replyError = ''
     $responseChars = 0
     $thinkingChars = 0
     $text = ''
@@ -669,7 +673,14 @@ foreach ($item in $plan) {
         $lines = @()
         if ($thinking) { $lines += '--- thinking ---'; $lines += $thinking; $lines += '' }
         if ($text) { $lines += '--- response ---'; $lines += $text }
-        Set-Content -LiteralPath $outputPath -Value $lines -Encoding UTF8
+        $target = Join-Path $outDir ("{0}-{1}.txt" -f $index, ($modelName -replace '[:/\\]', '_'))
+        try {
+            Set-Content -LiteralPath $target -Value $lines -Encoding UTF8
+            if (Test-Path -LiteralPath $target -PathType Leaf) { $outputPath = $target }
+            else { $replyError = "reply file not written: $target did not appear" }
+        } catch {
+            $replyError = "reply file not written: $($_.Exception.Message)"
+        }
     }
 
     $status = if ($response) { 'ok' } else { 'error' }
@@ -703,6 +714,7 @@ foreach ($item in $plan) {
 
     $note = ''
     if ($status -ne 'ok') { $note = $errorText }
+    if ($replyError) { $note = ($note + ' ' + $replyError).Trim() }
     if ($unload.State -eq 'still') {
         $note = ($note + ' still resident after unload').Trim()
     } elseif ($unload.State -eq 'unknown') {

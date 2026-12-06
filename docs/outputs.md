@@ -123,7 +123,7 @@ stays in the CSV `notes` column and the `-failed.txt` list.
 | `response_chars` | answer length | reply text |
 | `thinking_chars` | thinking length, kept separate | reply text |
 | `resident_after` | `no`, `yes`, `unknown` after the unload attempt | `/api/ps` polling |
-| `output_path` | where the reply text was saved | generated |
+| `output_path` | where the reply text was saved; **blank when no reply file exists** | generated |
 | `notes` | error text, `metrics rejected: …`, unload problems | run outcome |
 
 Rules that keep the numbers honest:
@@ -138,6 +138,12 @@ Rules that keep the numbers honest:
   not a valid list of named entries (missing `models`, `null`, a string, an object,
   or an entry without a name). The unload is unproven. Both `yes` and `unknown`
   stop the run. Only an explicit `{"models": []}` counts as verified empty.
+- `output_path` is written **only when a reply file actually exists**. A request
+  that failed produced no file, so the cell is blank and the diagnostic stays in
+  `notes`. A reply that arrived but whose metrics were rejected does have a file,
+  so its path is kept. If the file cannot be written, the cell is blank and
+  `notes` says `reply file not written: …`; the measurement itself is still
+  recorded, because the CSV row — not the reply text — is the result.
 - Any cell that a spreadsheet would read as a formula (`=`, `+`, `-`, `@`, leading
   tab or line break) is written with a leading `'`. Quoting alone is not enough:
   Excel, LibreOffice and Google Sheets all evaluate a quoted `=…` cell.
