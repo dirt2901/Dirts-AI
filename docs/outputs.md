@@ -1,19 +1,18 @@
 # What a run writes
 
-Four artifacts, all next to the runner, all named with the run id — never with the
-prompt:
+Four artifacts, all next to the runner, all named with the run id:
 
 | File | Contents |
 | --- | --- |
 | `ollama-run-<runid>.csv` | one row per model reached, 27 columns |
 | `ollama-run-<runid>.done` | completion or stop marker, counters, endpoint, prompt length + fingerprint |
 | `ollama-run-<runid>-failed.txt` | one line per problem: failed run, still-resident model, unverified unload, row not written, not-installed name |
-| `ollama-run-<runid>-outputs/` | `<index>-<model>.txt` per model: thinking text and answer, kept separate |
+| `ollama-run-<runid>-outputs/` | `prompt.txt` (the prompt), and `<index>-<model>.txt` per model: thinking text and answer, kept separate |
 
 `<runid>` is `yyyyMMdd-HHmmssfff-xxxx`: local time to the millisecond plus four
 random hex characters, checked against existing files before use. Two runs started
-in the same millisecond cannot collide, and no part of the prompt appears in a
-path, a listing or a backup.
+in the same millisecond cannot collide, and the prompt appears only inside the
+outputs folder, never in a file name.
 
 ## The `.done` file
 
@@ -67,9 +66,9 @@ Output folder: /path/to/ollama-run-20261206-054040676-8f4b-outputs
 - The four problem counters are separate on purpose: an inference error, a model
   that stayed loaded, an unload that could not be verified, and a row that never
   reached disk are different problems with different fixes.
-- The prompt itself is **not** stored. `Prompt chars` plus a 16-character SHA-256
-  fingerprint let you match two runs of the same prompt without keeping the text.
-  Add `-LogPrompt` / `--log-prompt` to archive it deliberately.
+- The prompt is saved in the run's outputs folder as `prompt.txt`. The CSV holds
+  only `prompt_chars`, and `.done` holds the length plus a 16-character SHA-256
+  fingerprint; `-LogPrompt` / `--log-prompt` adds the text to `.done` too.
 - No `.done` file at all means the run never finished (crash, Ctrl-C, killed
   terminal). Partial CSV rows are still on disk.
 - Both the marker and the CSV are written as UTF-8 **without** a BOM on every

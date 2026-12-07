@@ -129,13 +129,17 @@ only rows with the same mode, prompt, context length and endpoint.
 ## Prompt text, file names and spreadsheet safety
 
 The CSV never contains the prompt. It records `prompt_chars` (a number) and a
-`run_id`; nothing else about the text. The `.done` file records the prompt's
-length and a 16-character SHA-256 fingerprint, so two runs of the same prompt can
-be matched without storing the prompt.
+`run_id`; nothing else about the text. The prompt is saved once per run in the
+outputs folder:
 
-To archive the text deliberately, pass `-LogPrompt` / `--log-prompt`; it is added
-to the `.done` file only. Console output always shows the prompt, but console
-output is not written to disk by the script.
+```
+ollama-run-<runid>-outputs/prompt.txt
+```
+
+so a result folder explains itself later. The `.done` file records the prompt's
+length and a 16-character SHA-256 fingerprint, so two runs of the same prompt can
+be matched without reading the text. `-LogPrompt` / `--log-prompt` additionally
+puts the text in `.done`.
 
 File names use a run id — millisecond timestamp plus a random suffix — never a
 prompt slug:

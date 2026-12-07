@@ -55,8 +55,10 @@
       * File names are built from a run id (millisecond timestamp + random
         suffix), so they neither leak the prompt nor collide when two runs start
         in the same second.
+      * The prompt itself is saved once per run, in the outputs folder as
+        prompt.txt, so a result folder is self-describing.
       * The .done file records the prompt's length and a 16-character SHA-256
-        fingerprint; -LogPrompt adds the full text for deliberate archiving.
+        fingerprint; -LogPrompt adds the full text there too.
       * Any text cell that a spreadsheet could read as a formula (= + - @ or a
         leading tab/line break) is prefixed with a single quote (CWE-1236).
 
@@ -115,9 +117,10 @@
     only meaningful if the model is measured on this machine.
 
 .PARAMETER LogPrompt
-    Store the full prompt text in the .done file. Off by default: the CSV never
-    contains the prompt, and the .done file otherwise records only its length
-    and a 16-character SHA-256 fingerprint.
+    Also store the full prompt text in the .done file. The prompt is always saved
+    in the run's outputs folder as prompt.txt; the CSV never contains it, and the
+    .done file otherwise records only its length and a 16-character SHA-256
+    fingerprint.
 
 .PARAMETER Mode
     Chat (default) sends one user message to /api/chat. Generate sends the raw
@@ -538,8 +541,13 @@ do {
 } while ((Test-Path -LiteralPath $csvFile) -or (Test-Path -LiteralPath $outDir))
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
-# The prompt is not stored by default. A short hash keeps runs comparable (same
-# prompt, same hash) without writing the text anywhere.
+# The prompt is kept with the run's outputs, so a result folder is
+# self-describing. The CSV and the file names still never contain it; the .done
+# marker keeps only the length and a fingerprint unless -LogPrompt.
+[IO.File]::WriteAllText((Join-Path $outDir 'prompt.txt'), $Prompt + "`n",
+    (New-Object Text.UTF8Encoding($false)))
+
+# A short hash keeps runs comparable (same prompt, same hash).
 $promptHash = [BitConverter]::ToString(
     [Security.Cryptography.SHA256]::Create().ComputeHash(
         [Text.Encoding]::UTF8.GetBytes($Prompt))).Replace('-', '').ToLowerInvariant().Substring(0, 16)
@@ -840,7 +848,7 @@ Write-Host "Unverified  : $unverified"
 Write-Host "Not written : $writeFailures"
 Write-Host "Skipped     : $skipped"
 if ($stopped) { Write-Host "Stopped     : $stopReason" }
-if (-not $LogPrompt) { Write-Host "Prompt text : not stored (use -LogPrompt to archive it)" }
+if (-not $LogPrompt) { Write-Host "Prompt text : saved in $(Join-Path $outDir 'prompt.txt') (use -LogPrompt to also put it in .done)" }
 if (Test-Path -LiteralPath $failedFile) { Write-Host "Failed list : $failedFile" }
 
 # 1 = anything other than a complete, verified run: an inference error, a model

@@ -393,8 +393,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Permit a non-loopback --api. Off by default: a "
                              "benchmark is only meaningful on this machine.")
     parser.add_argument("--log-prompt", action="store_true",
-                        help="Store the prompt text in the .done file. Off by "
-                             "default: only its length and a fingerprint are kept.")
+                        help="Also store the prompt text in the .done file. The "
+                             "prompt is always saved in <outputs>/prompt.txt; the "
+                             ".done file otherwise keeps only its length and a "
+                             "fingerprint.")
     parser.add_argument("--yes", action="store_true",
                         help="Skip the 'run against all installed models' confirmation.")
     return parser
@@ -498,6 +500,10 @@ def main(argv=None) -> int:
         if not csv_file.exists() and not out_dir.exists():
             break
     out_dir.mkdir(parents=True, exist_ok=False)
+    # The prompt is kept with the run's outputs, so a result folder is
+    # self-describing. The CSV and the file names still never contain it; the
+    # .done marker keeps only the length and a fingerprint unless --log-prompt.
+    (out_dir / "prompt.txt").write_text(prompt + "\n", encoding="utf-8")
 
     prompt_hash = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:16]
     mode = "Chat" if args.mode == "chat" else "Generate"
@@ -794,7 +800,8 @@ def main(argv=None) -> int:
     if stopped:
         print("Stopped     : %s" % stop_reason)
     if not args.log_prompt:
-        print("Prompt text : not stored (use --log-prompt to archive it)")
+        print("Prompt text : saved in %s (use --log-prompt to also put it in .done)"
+              % (out_dir / "prompt.txt"))
     if failed_file.exists():
         print("Failed list : %s" % failed_file)
 

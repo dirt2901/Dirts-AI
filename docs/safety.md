@@ -94,15 +94,18 @@ a command.
   → both models run, exit 0. Both runners were tested against the same fake
   server (24 cases).
 
-## 7. The prompt stays out of files and names
+## 7. The prompt stays out of the CSV and out of file names
 
 - The CSV holds `prompt_chars` and `run_id`, never the text.
+- The prompt is saved once per run, in the outputs folder as `prompt.txt`, so a
+  result folder is self-describing. It is not written anywhere else.
 - `.done` holds the length and a 16-character SHA-256 fingerprint, so identical
-  prompts can be matched without storing them. `-LogPrompt` / `--log-prompt` is
-  the deliberate opt-in.
+  prompts can be matched without reading the text. `-LogPrompt` / `--log-prompt`
+  adds the text there too.
 - File names use the run id, not a prompt slug, and are collision-checked.
 - Checked: `.done` contains `Prompt chars:` and `Prompt sha256:` and no prompt
-  text; with the opt-in flag the text is present.
+  text; `prompt.txt` contains exactly the prompt that was sent; with the opt-in
+  flag the text is in `.done` as well.
 
 ## 8. The CSV cannot execute in a spreadsheet
 

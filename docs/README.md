@@ -66,7 +66,8 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
    `not_installed` and skipped. **Nothing is ever pulled.**
 10. **Create the run id**: millisecond timestamp plus four random hex characters,
     checked against existing files so two runs cannot collide. The prompt never
-    appears in a file name. The `-outputs/` directory is created.
+    appears in a file name. The `-outputs/` directory is created and the prompt is
+    saved in it as `prompt.txt`.
 11. **For each model, one request**: `POST /api/chat` with a single user message
     (default), or `POST /api/generate` with the raw prompt in Generate mode.
     `stream=false`, `keep_alive=300`, optional `num_ctx`. Wall time is measured
