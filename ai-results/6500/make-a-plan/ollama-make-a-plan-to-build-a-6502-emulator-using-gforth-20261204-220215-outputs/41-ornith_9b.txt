@@ -1,0 +1,254 @@
+Thinking...
+The user wants a plan to build a 6502 emulator using gforth. This is a straightforward planning request - no tools needed. Let me think about what's involved and present a clear, structured plan.
+
+Key considerations:
+- gforth is a Forth implementation - it provides stack-based computation, memory access, and I/O primitives
+- The 6502 is a classic 8-bit CPU with specific registers (A, X, Y, SP, PC), flags, and addressing modes
+- Need to handle: fetch-decode-execute cycle, memory mapping (RAM, ROM, I/O ports), interrupts, timers
+- gforth has built-in memory access via `mem` word, and can use `fmem` for byte-level operations
+
+Let me organize a practical plan with phases.
+...done thinking.
+
+# Plan: 6502 Emulator in gForth
+
+## Architecture Overview
+
+The 6502 emulator maps directly to gForth's stack-based model:
+
+| 6502 Component | gForth Equivalent |
+|---|---|
+| A, X, Y registers | `: A ... ; : X ... ; : Y ... ;` (stack words) |
+| SP | `SP` word |
+| PC | `PC` word |
+| Flags | Bitfield in a `status` word |
+| Memory (RAM/ROM) | `mem` word + `fmem` for byte access |
+| I/O Ports | Separate memory regions at fixed addresses |
+| Interrupts | Deferred words + a pending flag |
+
+---
+
+## Phased Build Plan
+
+### Phase 1: Core CPU State (≈1 day)
+
+```forth
+\ Define register words
+: A 0. ;        \ Accumulator
+: X 1. ;        \ X Index
+: Y 2. ;        \ Y Index
+: SP 3. ;       \ Stack Pointer
+: PC 4. ;       \ Program Counter
+: status 0 ;    \ Flags byte (N, V, B, D, I, Z, C)
+```
+
+Implement each flag as a bit in `status`:
+
+```forth
+\ Flag constants
+: N 0x80 ;      \ Negative
+: V 0x40 ;      \ Overflow
+: B 0x10 ;      \ Break
+: D 0x08 ;      \ Decimal mode
+: I 0x04 ;      \ Interrupt disable
+: Z 0x02 ;      \ Zero
+: C 0x01 ;      \ Carry
+
+\ Set/clear individual flags
+: set-flag status ( status -- status ) 1. rshift . and + ;
+: clr-flag status ( status -- status ) 1. rshift not and + ;
+```
+
+### Phase 2: Memory Model (≈1 day)
+
+```forth
+\ Memory regions (64KB total)
+: rom 0. mem ;    \ Read-only code memory
+: ram 0x8000. mem ; \ RAM starts at $8000
+: io 0xA000. mem ; \ I/O ports
+
+\ 6502 address bus = 16-bit
+: addr ( a -- ) 16. rshift swap 16. rshift swap 16. rshift 65536. + ;
+```
+
+Use `mem` for word access, `fmem` for byte access. Map the 6502's 16-bit address space to gForth memory.
+
+### Phase 3: Fetch-Decode-Execute Cycle (≈2 days)
+
+This is the heart of the emulator. The 6502 uses a 2-byte instruction fetch:
+
+```forth
+: fetch-2 ( -- addr )
+PC .
+PC 1. + !
+;
+
+\ 6502 opcode table (256 entries, 2 bytes each)
+\ Entry format: 1st byte (addr mode, cycle count) 2nd byte (operand size, flags)
+\ Example: ADB = 0x85 → (0x00 0x00)  \ Zero-page, 2 cycles, no operand
+\ Example: ADC = 0x8D → (0x02 0x00)  \ Implied, 3 cycles, no operand
+```
+
+Build a 256×2 byte table and implement:
+
+```forth
+: decode ( opcode -- addr-mode operand-size )
+\ Look up the opcode in the table
+\ Return the addressing mode and operand size
+;
+
+: execute ( opcode -- )
+\ Fetch, decode, then dispatch to the correct gForth word
+;
+```
+
+### Phase 4: Addressing Modes (≈3 days)
+
+The 6502 has 8 addressing modes. Each needs a fetch subroutine:
+
+| Mode | Opcode | Cycles | Notes |
+|---|---|---|---|
+| Immediate | 0x8X | 2 | No operand fetch |
+| Zero Page | 0x00 | 2 | 1-byte operand |
+| Zero Page X | 0x10 | 2 | 1-byte operand |
+| Zero Page Y | 0x20 | 2 | 1-byte operand |
+| Absolute | 0x4X | 3 | 2-byte operand |
+| Absolute X | 0x5X | 3 | 2-byte operand |
+| Absolute Y | 0x6X | 3 | 2-byte operand |
+| Indirect | 0x0X | 5 | 2-byte operand |
+
+Implement each as a gForth word that:
+1. Fetches the operand byte(s) from `ram`
+2. Performs the ALU operation on the stack
+3. Updates flags and registers
+
+### Phase 5: ALU Operations (≈2 days)
+
+For each opcode, implement the arithmetic/logic:
+
+```forth
+\ Example: ADC (Add with Carry)
+: adc ( a x -- a )
+A  C  +   \ Add A + X + carry flag
+256. mod  \ Handle overflow
+;
+```
+
+Cover all opcodes: ADC, SBC, AND, ORA, EOR, ASL, LSR, ASR, ROL, ROR, CMP, CPX, CPY, INC, DEC, TAX, TAY, TSX, TXA, TYA, PHA, PLA, PHP, PLP, BRA, BCC, BCS, BEQ, BMI, BNE, BPL, BVC, BVS, JMP, RTI, RTS, NOP, BRK, WAI, CLD, SED, CLI, SEI.
+
+### Phase 6: Interrupts & Timers (≈1 day)
+
+```forth
+\ Nesting Vector Table (NVV)
+: NVV 0x3E00. mem ;
+
+: IRQ-vector 0x3E00. mem ;   \ IRQ vector
+: NMI-vector 0x3E01. mem ;   \ NMI vector
+: RST-vector 0x3E02. mem ;   \ RST vector
+
+\ Interrupt handling
+: pending-irq 0 ;
+: pending-nmi 0 ;
+
+: handle-irq ( -- )
+pending-irq 1. =  if
+I 1. =  if
+pending-irq 0. !
+\ Execute IRQ vector
+;
+then
+then
+;
+```
+
+### Phase 7: Cycle Counting & Timing (≈1 day)
+
+```forth
+: clock 0 ;
+
+: run ( n -- )
+clock .
+;
+
+\ Track cycles per instruction for accurate timing
+: cycle-count ( opcode -- cycles )
+\ Look up the cycle count from the decode table
+;
+```
+
+### Phase 8: I/O Ports (≈1 day)
+
+```forth
+\ Common I/O ports
+: ser-rx 0xA000. mem ;   \ Serial receive
+: ser-tx 0xA000. mem ;   \ Serial transmit
+: p1-ctrl 0xA001. mem ;  \ P1 control
+: p2-ctrl 0xA002. mem ;  \ P2 control
+: p3-ctrl 0xA003. mem ;  \ P3 control
+: p4-ctrl 0xA004. mem ;  \ P4 control
+: p5-ctrl 0xA005. mem ;  \ P5 control
+: p6-ctrl 0xA006. mem ;  \ P6 control
+: p7-ctrl 0xA007. mem ;  \ P7 control
+```
+
+### Phase 9: Test & Refine (≈2 days)
+
+Test with known 6502 test programs:
+- Self-test routines (e.g., from the 6502 datasheet)
+- Simple assembly programs (counters, loops)
+- Compare results against real 6502 behavior
+
+---
+
+## Quick Start: Minimal Test Program
+
+```forth
+\ Build a test ROM and run it
+: test-rom 1024 0. fill ;
+: load-test test-rom 0. mem ;
+
+\ Run for N cycles
+: run-test 100000  ;
+```
+
+---
+
+## Key gForth Primitives to Use
+
+| Operation | gForth Word | Purpose |
+|---|---|---|
+| Byte read/write | `fmem` / `!` | Memory access |
+| Stack push/pop | `.` / `r` | Register manipulation |
+| Bit operations | `and` / `or` / `not` / `rot` | Flag manipulation |
+| Conditional | `if` / `then` | Branching in emulation |
+| Deferred words | `defer` / `!` | Opcodes to dispatch |
+
+---
+
+## Suggested File Structure
+
+```
+forth6502/
+├── forth6502.fs    \ Main file
+├── cpu.fs          \ Registers + CPU state
+├── memory.fs       \ Memory model
+├── opcodes.fs      \ Opcode table + dispatch
+├── addressing.fs   \ Addressing modes
+├── alu.fs          \ ALU operations
+├── interrupts.fs   \ IRQ/NMI/RST handling
+└── test.fs         \ Test programs
+```
+
+This plan keeps the emulator modular: each phase is independently testable. Start with Phase 1 and build up—the 6502's simplicity means you can have a working emulator in about a week of focused work.
+
+total duration:       1m1.5473754s
+load duration:        7.7972288s
+prompt eval count:    83 token(s)
+prompt eval duration: 190.251ms
+prompt eval rate:     436.27 tokens/s
+eval count:           2353 token(s)
+eval duration:        53.556723s
+eval rate:            43.93 tokens/s
+
+NAME         ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+ornith:9b    a75697c14589    7.4 GB    100% GPU     65536      llamacpp    4 minutes from now

@@ -1,0 +1,162 @@
+
+
+# In[7]:
+
+
+from time import time
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.naive_bayes import MultinomialNB
+
+# %matplotlib inline
+
+# In[8]:
+
+
+df_train = pd.read_csv('train.csv')
+df_test = pd.read_csv('test.csv')
+
+# In[9]:
+
+
+df_train.head()
+
+# In[10]:
+
+
+X = df_train['comment_text']
+y = df_train['toxic']
+
+# In[11]:
+
+
+X.shape, y.shape
+
+# In[12]:
+
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=101)
+
+# In[13]:
+
+
+X_train.shape, y_train.shape, X_test.shape, y_test.shape
+
+# In[14]:
+
+
+vectorizer = TfidfVectorizer(stop_words='english', min_df=3, ngram_range=(1,2))
+vectorizer.fit(X_train)
+
+# In[15]:
+
+
+X_train_vectors = vectorizer.transform(X_train)
+X_test_vectors = vectorizer.transform(X_test)
+
+# In[16]:
+
+
+X_train_vectors.shape, X_test_vectors.shape
+
+# In[17]:
+
+
+# create and fit Multinomial Naive Bayes model
+nb_classifier = MultinomialNB()
+nb_classifier.fit(X_train_vectors, y_train)
+
+# In[18]:
+
+
+nb_classifier.score(X_train_vectors, y_train)
+
+# In[19]:
+
+
+nb_classifier.score(X_test_vectors, y_test)
+
+# In[20]:
+
+
+predictions = nb_classifier.predict(X_test_vectors)
+
+# In[21]:
+
+
+from sklearn.metrics import classification_report, confusion_matrix
+
+# In[22]:
+
+
+print(classification_report(y_test, predictions))
+
+# In[23]:
+
+
+print(confusion_matrix(y_test, predictions))
+
+# In[24]:
+
+
+df_test['prediction'] = nb_classifier.predict(vectorizer.transform(df_test['comment_text']))
+
+# In[25]:
+
+
+df_test.head()
+
+# In[26]:
+
+
+df_test[['id','prediction']].to_csv('submission.csv', index=False)
+
+# In[27]:
+
+
+from sklearn.externals import joblib
+
+# In[28]:
+
+
+joblib.dump(vectorizer, 'vectorizer.pkl')
+
+# In[29]:
+
+
+joblib.dump(nb_classifier, 'nb_classifier.pkl')
+
+# In[30]:
+
+
+loaded_vectorizer = joblib.load('vectorizer.pkl')
+loaded_model = joblib.load('nb_classifier.pkl')
+
+# In[31]:
+
+
+loaded_model.score(loaded_vectorizer.transform(X_test), y_test)
+
+# In[32]:
+
+
+loaded_model.score(loaded_vectorizer.transform(X_train), y_train)
+
+# In[ ]:
+
+
+total duration:       3m24.2577578s
+load duration:        8.8576378s
+prompt eval count:    9 token(s)
+prompt eval duration: 640.979ms
+prompt eval rate:     14.04 tokens/s
+eval count:           842 token(s)
+eval duration:        3m14.755151s
+eval rate:            4.32 tokens/s
+
+NAME             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:15b    fc59c84e00c5    9.4 GB    100% CPU     8192       llamacpp    4 minutes from now

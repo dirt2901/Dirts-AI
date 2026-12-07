@@ -1,0 +1,127 @@
+in the future.
+<issue_comment>username_1: @username_0 I'm not sure what you're asking for with this issue. Can you clarify?
+<issue_comment>username_0: This is the documentation about how to use the Cache in the context of `Get()` or `GetMulti()`.
+
+What I'm asking is to show an example of how the Cache can be used to reduce the time spent on the backend.
+
+What I mean by that is to show a code snippet where the Cache is used to reduce the time spent on the backend.
+
+For example:
+
+```
+// Set a cache entry
+cache.Set(ctx, "key", "value")
+
+// Get the value from the cache
+value, err := cache.Get(ctx, "key")
+```
+
+The code above is a snippet of how a Cache can be used in the context of `Get()` or `GetMulti()` (I'm not talking about any other Get methods).
+
+This snippet of code is also a snippet of how a Cache can be used in the context of `Set()`.
+
+The snippet of code above is not a snippet of how a Cache can be used in the context of `GetMulti()`.
+
+I hope that was clear and that the documentation is helpful.
+<issue_comment>username_1: Ahh, I see. I was thinking about how to use the `GetMulti` method for a particular user.
+
+@username_2 can you give some insight into this?
+<issue_comment>username_2: I don't think there's a way to do this in a general way (unless you were to use the key as a way to identify your cache entry). You can only use a key to identify a cache entry. The cache entry can be any Go data type that you want to store in it.
+
+With that being said, I do think that you could do some interesting things with `GetMulti` and a cache. In the first part of your snippet you have:
+
+```go
+// Set a cache entry
+cache.Set(ctx, "key", "value")
+```
+
+In the second part of your snippet you have:
+
+```go
+// Get the value from the cache
+value, err := cache.Get(ctx, "key")
+```
+
+If you're not familiar with the `context.Context` package, it's just a way to pass data around and share it between functions. The `ctx` in the second snippet is an instance of that type. It's not a type that's specific to `go-redis`.
+
+I think that the easiest way to illustrate what I mean is by looking at a complete example.
+
+```go
+package main
+
+import (
+"context"
+"github.com/go-redis/redis/v8"
+"time"
+)
+
+func main() {
+ctx := context.Background()
+
+// Connect to Redis.
+rdb := redis.NewClient(&redis.Options{
+Addr:     "localhost:6379",
+Password: "", // no password set
+DB:       0,  // use default DB
+})
+
+// Set a value in the cache for 2 seconds.
+err := rdb.Set(ctx, "mykey", "myvalue", 2*time.Second).Err()
+if err != nil {
+panic(err)
+}
+
+// Get the value from the cache.
+value, err := rdb.Get(ctx, "mykey").Result()
+if err != nil {
+panic(err)
+}
+
+// Print the value.
+println(value)
+
+// Get multiple values.
+vals, err := rdb.GetMulti(ctx, "mykey", "somekey").Result()
+if err != nil {
+panic(err)
+}
+
+// Print all values.
+println(vals["mykey"])
+println(vals["somekey"])
+}
+```
+
+Running this code should produce the following output:
+
+```
+myvalue
+myvalue
+```
+
+As you can see, the `GetMulti` method will always return an empty `map` if the cache doesn't have any entries for the keys passed into it. In the second part of the code, we can see that the keys we pass in are all there, so we can access them with the same way we access the values.
+
+Hope that helps!
+<issue_comment>username_0: @username_2, I think that this is great and it answers my question, so I'll close this issue.
+
+However, in this example:
+
+```
+vals, err := rdb.GetMulti(ctx, "mykey", "somekey").Result()
+```
+
+I still think that we should also include this snippet of code in the documentation for `GetMulti()`.
+<issue_comment>username_2: That's an interesting idea. I'll see if I can work on that. Thanks!
+<issue_comment>username_0: Thanks!
+
+total duration:       2m44.2854211s
+load duration:        4.5697034s
+prompt eval count:    9 token(s)
+prompt eval duration: 240.043ms
+prompt eval rate:     37.49 tokens/s
+eval count:           1098 token(s)
+eval duration:        2m39.472208s
+eval rate:            6.89 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:7b    53fdbc3a2006    4.5 GB    100% CPU     4096       llamacpp    4 minutes from now

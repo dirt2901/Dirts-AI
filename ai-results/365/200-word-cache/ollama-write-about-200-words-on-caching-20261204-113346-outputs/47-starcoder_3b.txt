@@ -1,0 +1,209 @@
+.
+
+## What is a caching strategy?
+
+- **Cache-aside**: We cache the response of a page that can be used in the future when the same user requests the same page.
+- **Cache-flush**: We cache the response of a page, but it should not be used in the future because of some changes on the cache.
+- **Cache-first**: We cache the response of a page. The next time the user requests the same page, the cached response is returned. If the user requests the page for the first time, the server-side application is called.
+- **Cache-only**: We don't cache the response of a page, and the server-side application is called every time the user requests the page.
+
+## Cache-aside
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+## Cache-flush
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+## Cache-first
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+## Cache-only
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+```
+GET /api/get_user_name?user_id=2
+```
+
+## Cache strategy comparison
+
+- **Cache-first**: If the request is cached, the page is returned quickly. If the request is not cached, the page is requested from the server.
+- **Cache-only**: The first time the page is requested, the server-side application is called. If the page is already cached, the server-side application is not called.
+- **Cache-flush**: If the page is cached, the cache is deleted. If the request is not cached, the page is requested from the server.
+- **Cache-aside**: If the request is cached, the cached response is returned. If the request is not cached, the page is requested from the server.
+
+## Cache
+
+We need to decide what strategy we want to use. In this example, we use cache-only.
+
+```php
+use App\Http\Requests\UserRequest;
+use App\Repositories\UserRepositoryInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class UserController extends Controller
+{
+private UserRepositoryInterface $userRepository;
+
+public function __construct(UserRepositoryInterface $userRepository)
+{
+$this->userRepository = $userRepository;
+}
+
+public function index(): JsonResponse
+{
+$users = $this->userRepository->getAll();
+
+return response()->json($users);
+}
+
+public function show(UserRequest $request): JsonResponse
+{
+$user = $this->userRepository->findById($request->route('user_id'));
+
+return response()->json($user);
+}
+}
+```
+
+```php
+use App\Http\Requests\UserRequest;
+use App\Repositories\UserRepositoryInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class UserController extends Controller
+{
+private UserRepositoryInterface $userRepository;
+
+public function __construct(UserRepositoryInterface $userRepository)
+{
+$this->userRepository = $userRepository;
+}
+
+public function index(): JsonResponse
+{
+$users = $this->userRepository->getAll();
+
+return response()->json($users);
+}
+
+public function show(UserRequest $request): JsonResponse
+{
+// If the request is not cached, the page is requested from the server.
+$user = $this->userRepository->findById($request->route('user_id'));
+
+// If the request is cached, the cached response is returned.
+return response()->json($user);
+}
+}
+```
+
+```php
+use App\Http\Requests\UserRequest;
+use App\Repositories\UserRepositoryInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class UserController extends Controller
+{
+private UserRepositoryInterface $userRepository;
+
+public function __construct(UserRepositoryInterface $userRepository)
+{
+$this->userRepository = $userRepository;
+}
+
+public function index(): JsonResponse
+{
+$users = $this->userRepository->getAll();
+
+return response()->json($users);
+}
+
+public function show(UserRequest $request): JsonResponse
+{
+// If the request is not cached, the page is requested from the server.
+$user = $this->userRepository->findById($request->route('user_id'));
+
+// If the request is cached, the cached response is returned.
+return response()->json($user);
+}
+}
+```
+
+```php
+use App\Http\Requests\UserRequest;
+use App\Repositories\UserRepositoryInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class UserController extends Controller
+{
+private UserRepositoryInterface $userRepository;
+
+public function __construct(UserRepositoryInterface $userRepository)
+{
+$this->userRepository = $userRepository;
+}
+
+public function index(): JsonResponse
+{
+$users = $this->userRepository->getAll();
+
+return response()->json($users);
+}
+
+public function show(UserRequest $request): JsonResponse
+{
+$user = $this->userRepository->findById($request->route('user_id'));
+
+// If the page is not cached, the page is requested from the server.
+// If the page is cached, the cached response is returned.
+return response()->json($user);
+}
+}
+```
+
+## Summary
+
+We can see that, in the first example, cache-aside is used, and the second example and third example are also used. However, in the third example, the cached response is returned before the server-side application is called.
+
+In the next chapter, we will learn about how to work with the Laravel cache.
+
+
+total duration:       47.3839316s
+load duration:        2.9117687s
+prompt eval count:    9 token(s)
+prompt eval duration: 96.95ms
+prompt eval rate:     92.83 tokens/s
+eval count:           1330 token(s)
+eval duration:        44.367432s
+eval rate:            29.98 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:3b    847e5a7aa26f    2.1 GB    100% CPU     8192       llamacpp    4 minutes from now
+starcoder:7b    53fdbc3a2006    4.6 GB    100% CPU     8192       llamacpp    4 minutes from now

@@ -1,0 +1,183 @@
+Thinking...
+6502 Emulator (a classic 8-bit microprocessor).
+Gforth (a Forth variant).
+Create a structured plan to build this emulator.
+
+*   *What is a 6502?* It's a CPU with 8-bit registers (A, X, Y), a Program Counter (PC), a Stack Pointer (S), a Status Register (P), and a memory map (usually 64KB). It has a specific instruction set (OpCodes).
+*   *What is Forth?* It's a stack-based, concatenative programming language. It excels at low-level memory manipulation and word definition.
+*   *Why Forth for an Emulator?* Forth is great for "bit-banging" and direct memory access. Its "Word" system maps nicely to instructions.
+
+A logical progression for building any emulator is:
+*   Phase 1: Environment & Foundation (State setup, Memory).
+*   Phase 2: The Fetch-Decode-Execute Cycle.
+*   Phase 3: Instruction Implementation (Core ISA).
+*   Phase 4: Memory Mapping & I/O (The "World").
+*   Phase 5: Visualization & Debugging.
+
+*   **Phase 1: Foundations**
+*   Need a memory array (64KB).
+*   Need CPU registers (A, X, Y, PC, SP, Status).
+*   *Gforth specific:* Use an array for memory. Use variables for registers.
+
+*   **Phase 2: The Core Loop**
+*   The classic `while` loop: Fetch -> Decode -> Execute -> Increment PC.
+*   *Gforth specific:* Define a `fetch` word, a `decode` word, and an `execute` dispatcher.
+
+*   **Phase 3: Instruction Set (The bulk of the work)**
+*   Start with simple ones: `LDA`, `STA`, `INX`, `INY`, `TAX`, `TAY`.
+*   Move to branches: `JMP`, `BEQ`, `BNE`.
+*   Move to complex/multi-byte: `LDA #$10` (Immediate), `LDA $10` (Absolute).
+*   *Organization:* Use a `case` statement or a jump table in Forth.
+
+*   **Phase 4: Memory Mapping & Peripherals**
+*   Memory is more than just RAM. It's ROM (code), RAM (data), and I/O (keyboard, screen).
+*   Define memory banks (e.g., $0000-$FFFF).
+*   Write "Read" and "Write" hooks.
+
+*   **Phase 5: Advanced Features (Polish)**
+*   Interrupts (IRQ, NMI).
+*   Cycle counting (timing).
+*   A debugger (Breakpoints, register viewing).
+*   Graphics/Sound output.
+
+*   Use code snippets to illustrate the Forth approach.
+*   Example: How to represent registers? `VARIABLE A`, `VARIABLE X`...
+*   Example: The main loop.
+
+*   *Efficiency:* Forth isn't the fastest, but for a 6502, it's plenty.
+*   *Modularity:* Use "words" for each instruction.
+*   *Debugging:* Forth's interactive nature is a huge advantage here.
+...done thinking.
+
+Building a 6502 emulator in Gforth is a fantastic project. Forth’s stack-based nature and its ability to manipulate memory directly make it a very "natural" language for emulating hardware.
+
+Here is a structured, phase-based plan to build a 6502 emulator in Gforth.
+
+---
+
+### Phase 1: Environment & Architecture Setup
+Before writing instructions, you must define the "hardware" state.
+
+1.  **Memory Map:** Define a 64KB array to represent the system RAM/ROM.
+*   *Gforth Tip:* Use `VARIABLE MEMORY` and allocate an array of 65536 bytes.
+2.  **Registers:** Define the internal CPU registers.
+*   `A` (Accumulator)
+*   `X` and `Y` (Index registers)
+*   `PC` (Program Counter)
+*   `SP` (Stack Pointer)
+*   `Status` (Flags: Zero, Carry, Interrupt, Decimal, Break, Overflow)
+3.  **The "Fetch-Decode-Execute" Loop:**
+*   Create a main loop that:
+1.  Reads the byte at `PC`.
+2.  Increments `PC`.
+3.  Identifies the instruction (Decode).
+4.  Calls the specific logic for that instruction (Execute).
+5.  Updates flags.
+
+### Phase 2: The Core Engine (The Framework)
+Create the plumbing that allows the emulator to run.
+
+1.  **Memory Access Words:**
+*   Write `read` and `write` words that interact with your memory array.
+*   Handle **Memory Mapping**: Ensure that specific addresses (like `$C000` or `$D000`) trigger specific actions (like printing to the console or reading a keyboard buffer).
+2.  **The Dispatcher:**
+*   Use a `case` statement or a jump table to map OpCodes to Forth words.
+*   *Example:* OpCode `0xA9` (LDA Immediate) should point to a word named `LDA_IMM`.
+3.  **Status Flag Logic:**
+*   Create a helper word `update-flags` to check the result of the last operation and set the Zero (Z) and Carry (C) bits.
+
+### Phase 3: Basic Instruction Set (Level 1)
+Start with the simplest instructions to get a "proof of concept" running.
+
+1.  **Data Movement:**
+*   `LDA` (Load Accumulator), `STA` (Store Accumulator).
+*   `LDX`, `LDY`, `TSX`, `TAY`.
+2.  **Arithmetic:**
+*   `ADC` (Add with Carry), `SBC` (Subtract with Borrow).
+*   `INC` (Increment), `DEC` (Decrement).
+3.  **Stack Operations:**
+*   `PHA` (Push Accumulator), `PLA` (Pull Accumulator).
+*   `JSR` (Jump to Subroutine), `RTS` (Return from Subroutine).
+
+### Phase 4: Branching and Addressing (Level 2)
+This is where the emulator becomes "programmable."
+
+1.  **Addressing Modes:** Implement the 6502’s unique ways of finding data:
+*   *Zero Page* (Addresses $0000–$00FF)
+*   *Absolute* (16-bit addresses)
+*   *Indexed* (Address + X or Address + Y)
+*   *Indirect, X*
+2.  **Branching Instructions:**
+*   `JMP` (Jump), `BCC` (Branch if Carry Clear), `BEQ` (Branch if Equal), etc.
+*   *Note:* These are the hardest to implement because they require reading the `Status` register and conditionally changing the `PC`.
+
+### Phase 5: I/O and Visualization (Level 3)
+Now, make it interactive.
+
+1.  **The "Screen":**
+*   Map a portion of memory (e.g., `$2000`) to a visual output.
+*   Create a Gforth word that prints a grid of characters to the terminal based on the values in that memory range.
+2.  **Input Handling:**
+*   Create a word that maps keyboard hits to a specific memory address (e.g., `$4000`).
+3.  **Debugger Features:**
+*   **Breakpoints:** A word that checks the `PC` and pauses execution.
+*   **Register Dump:** A word that prints the current values of A, X, Y, PC, and the Status flags to the console.
+
+### Phase 6: Optimization & Refinement
+1.  **Cycle Counting:** Add a variable to track how many "clock cycles" each instruction takes to simulate real-time speed.
+2.  **Speed Improvements:** Use `REVERSED` and `DO` loops efficiently. If Gforth is too slow for the full 1MHz speed, look into using `__asm__` blocks for the tightest inner loops (though this sacrifices portability).
+3.  **ROM Loading:** Create a way to load a `.bin` or `.prg` file into your memory array.
+
+---
+
+### Example Gforth Structure (Pseudo-code)
+
+```forth
+\ Define Registers
+VARIABLE A
+VARIABLE X
+VARIABLE Y
+VARIABLE PC
+VARIABLE SP
+VARIABLE STATUS
+
+\ Define Memory (64KB)
+VARIABLE MEMORY
+CREATE MEMORY 65536 BYTES
+
+\ The Core Loop
+: run-cpu
+BEGIN
+\ Fetch
+DUP @ MEMORY +  \ Get byte at PC
+\ (Add logic to increment PC)
+\ Decode & Execute
+\ (Call dispatcher)
+AGAIN ;
+
+\ Example Instruction: LDA Immediate (Opcode 0xA9)
+: lda_imm ( addr -- )
+DUP @ MEMORY + \ Get the byte after the opcode
+\ Update A
+\ Update Flags
+\ Increment PC again
+RETURN ;
+```
+
+### Suggested Milestones
+*   **Week 1:** Memory array, Register variables, and a basic `LDA` / `STA` loop.
+*   **Week 2:** Full "Arithmetic" and "Stack" instruction sets.
+*   **Week 3:** Branching logic (the most complex logic).
+*   **Week 4:** Loading a simple "Hello World" 6502 binary and displaying it.
+
+total duration:       1m7.2323439s
+load duration:        12.6880637s
+prompt eval count:    31 token(s)
+prompt eval duration: 245.888ms
+prompt eval rate:     126.07 tokens/s
+eval count:           2195 token(s)
+eval duration:        54.295081s
+eval rate:            40.43 tokens/s
+
+NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+gemma4:12b    6114515d63c1    1.6 GB    100% GPU     65536      llamacpp    4 minutes from now

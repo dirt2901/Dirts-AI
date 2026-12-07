@@ -1,0 +1,554 @@
+in Rails](https://medium.com/@paulo.rezende/write-about-200-words-on-caching-in-rails-a795e34d6c6a).
+
+## Caching
+
+Caching is a simple way to keep things on the client faster. It also helps you to avoid having a lot of load on the server, because you don't need to query the database for the same data for multiple times.
+
+The most common type of caching is to cache the output of methods. You can store the output of methods in an instance variable (or the class variable) and reuse it every time the method is called.
+
+```ruby
+def cached_value
+@cached_value ||= some_expensive_operation
+end
+```
+
+Since it is inefficient to call an expensive method multiple times, a better way to cache methods is to cache their results in memory. This can be done by storing them in an instance variable.
+
+```ruby
+def cached_value
+@cached_value ||= expensive_operation
+end
+
+def expensive_operation
+# some expensive operation
+end
+```
+
+This is the most common way to cache.
+
+## ActiveSupport::Cache
+
+The `ActiveSupport::Cache` module is the core module in `ActiveSupport` for caching. You can use it to store anything, but it is usually better to use the `ActiveSupport::Cache::*Store` modules for storing things in different places.
+
+We can use the `Rails.cache` object to store and retrieve data. `Rails.cache` uses a memory cache that is shared between threads, but a distributed cache that is shared across processes. The object `Rails.cache` is a singleton object.
+
+```ruby
+Rails.cache.write(key, value, options = nil)
+Rails.cache.fetch(key, options = nil) do
+expensive_operation
+end
+Rails.cache.read(key, options = nil)
+Rails.cache.delete(key, options = nil)
+Rails.cache.clear
+Rails.cache.increment(key, amount = 1, options = nil)
+Rails.cache.decrement(key, amount = 1, options = nil)
+Rails.cache.delete_matched(matcher, options = nil)
+Rails.cache.exist?(key, options = nil)
+```
+
+## Cache Store
+
+ActiveSupport::Cache provides a `Store` class that can be used to store anything. `ActiveSupport::Cache::Store` is the base class for most stores and is not meant to be used directly.
+
+There are several cache stores. They are usually implemented using a key-value store like `Redis` or `Memcache`.
+
+```ruby
+Rails.cache.write(key, value, options = nil)
+Rails.cache.fetch(key, options = nil) do
+expensive_operation
+end
+Rails.cache.read(key, options = nil)
+Rails.cache.delete(key, options = nil)
+Rails.cache.clear
+Rails.cache.increment(key, amount = 1, options = nil)
+Rails.cache.decrement(key, amount = 1, options = nil)
+Rails.cache.delete_matched(matcher, options = nil)
+Rails.cache.exist?(key, options = nil)
+```
+
+The `Cache::Store` is the base class for most stores and is not meant to be used directly. It provides a few basic methods that all stores should implement.
+
+```ruby
+Cache::Store.new
+```
+
+`ActiveSupport::Cache` has a list of all the available cache stores. These stores are the `MemoryStore` and the `FileStore`.
+
+```ruby
+ActiveSupport::Cache::MemoryStore
+ActiveSupport::Cache::FileStore
+```
+
+## Rails Cache Stores
+
+Rails has several cache stores. We can use the Rails.cache object to store and retrieve data. `Rails.cache` uses a memory cache that is shared between threads, but a distributed cache that is shared across processes. The object `Rails.cache` is a singleton object.
+
+```ruby
+Rails.cache.write(key, value, options = nil)
+Rails.cache.fetch(key, options = nil) do
+expensive_operation
+end
+Rails.cache.read(key, options = nil)
+Rails.cache.delete(key, options = nil)
+Rails.cache.clear
+Rails.cache.increment(key, amount = 1, options = nil)
+Rails.cache.decrement(key, amount = 1, options = nil)
+Rails.cache.delete_matched(matcher, options = nil)
+Rails.cache.exist?(key, options = nil)
+```
+
+## Memory Store
+
+The `MemoryStore` is the default cache store in `ActiveSupport::Cache`. It is a thread safe version of the `ActiveSupport::Cache::MemoryStore`. This cache store is used in development mode.
+
+This cache store can store objects in memory, but is not suitable for storing large amounts of data in production. It can only store the object in memory and then fetch it again if it is needed. It is not suitable for large amounts of data.
+
+## File Store
+
+The `FileStore` is the default cache store in `ActiveSupport::Cache`. It is a thread safe version of the `ActiveSupport::Cache::FileStore`. This cache store is used in production mode.
+
+The `FileStore` writes the objects to the filesystem. The data is written to files in the same directory as the application files.
+
+## Redis Store
+
+The `RedisStore` is a thread safe version of the `ActiveSupport::Cache::RedisStore`. This cache store is used in production mode.
+
+The `RedisStore` uses Redis as a key-value store. You can store anything you want in Redis. You can store any data type, but it is usually better to store data as JSON or YAML.
+
+We can also write to Redis using the `Redis` gem.
+
+```ruby
+redis = Redis.new(host: "127.0.0.1", port: 6379)
+
+redis.set("key", value)
+redis.get("key")
+```
+
+## Memcache Store
+
+The `MemcacheStore` is a thread safe version of the `ActiveSupport::Cache::MemCacheStore`. This cache store is used in production mode.
+
+The `MemcacheStore` uses Memcache as a key-value store. You can store anything you want in Memcache. You can store any data type, but it is usually better to store data as JSON or YAML.
+
+We can also write to Memcache using the `Dalli` gem.
+
+```ruby
+memcache = Dalli::Client.new(
+"localhost",
+namespace: "my_namespace",
+compress: true
+)
+
+memcache.set("key", value)
+memcache.get("key")
+```
+
+## Storing Objects
+
+We can store objects by passing the object into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value")
+```
+
+You can store JSON, YAML, or other types of objects by passing them into the `write` method.
+
+```ruby
+Rails.cache.write("key", {
+key: "value",
+key2: "value2"
+})
+```
+
+We can also store `Hash` objects in the cache. This is an alternative to storing a Ruby object in the cache.
+
+```ruby
+Rails.cache.write("key", { key: "value" })
+```
+
+You can also store multiple objects by passing in an `Array`.
+
+```ruby
+Rails.cache.write("key", ["value1", "value2"])
+```
+
+## Storing a Hash
+
+We can also store a hash object by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", { key: "value" })
+```
+
+## Storing a Hash Object
+
+We can also store a hash object by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", { key: "value" })
+```
+
+## Fetching a Hash
+
+We can fetch the data by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+## Fetching a Hash Object
+
+We can fetch the data by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+## Fetching a Hash with a Default
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Storing an Integer
+
+We can also store an integer by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", 1)
+```
+
+## Storing a Float
+
+We can also store a float by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", 1.5)
+```
+
+## Storing a Boolean
+
+We can also store a boolean by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", true)
+```
+
+## Storing nil
+
+We can also store nil by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", nil)
+```
+
+## Storing an Array
+
+We can also store an array by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", ["value1", "value2"])
+```
+
+## Storing Time
+
+We can also store a time by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", Time.now)
+```
+
+## Storing Date
+
+We can also store a date by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", Date.today)
+```
+
+## Storing DateTime
+
+We can also store a datetime by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", DateTime.now)
+```
+
+## Storing a Symbol
+
+We can also store a symbol by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", :symbol)
+```
+
+## Storing a Regexp
+
+We can also store a regexp by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", /regex/)
+```
+
+## Storing a Proc
+
+We can also store a proc by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", Proc.new { puts "proc" })
+```
+
+## Storing a Class
+
+We can also store a class by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", Class)
+```
+
+## Storing a Module
+
+We can also store a module by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", Module)
+```
+
+## Storing an Object
+
+We can also store an object by passing it into the `write` method.
+
+```ruby
+object = Object.new
+object.instance_variable_set("@key", "value")
+Rails.cache.write("key", object)
+```
+
+## Fetching an Object
+
+We can fetch an object by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+## Fetching an Object with a Default
+
+We can fetch an object by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Storing a Duration
+
+We can also store a duration by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", 5.minutes)
+```
+
+## Storing a Expiration
+
+We can also store an expiration by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value", expires_in: 5.minutes)
+```
+
+## Fetching a Duration
+
+We can fetch the data by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+## Fetching a Duration with a Default
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Fetching a Expiration
+
+We can fetch the data by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+## Fetching a Expiration with a Default
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Storing a nil Expiration
+
+We can also store a nil expiration by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value", expires_in: nil)
+```
+
+## Fetching a nil Expiration
+
+We can fetch the data by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+## Storing a nil Expiration and a Default
+
+We can also store a nil expiration and a default value by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value", expires_in: nil, race_default: "value")
+```
+
+## Fetching a nil Expiration and a Default
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Storing a nil Expiration and a nil Default
+
+We can also store a nil expiration and a nil default value by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value", expires_in: nil, race_default: nil)
+```
+
+## Fetching a nil Expiration and a nil Default
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Storing a nil Expiration and a Duration
+
+We can also store a nil expiration and a duration value by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value", expires_in: nil, race_default: 5.minutes)
+```
+
+## Fetching a nil Expiration and a Duration
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Storing a nil Expiration and a Duration and a Default
+
+We can also store a nil expiration and a duration value and a default value by passing it into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value", expires_in: nil, race_default: 5.minutes, race_default2: "value")
+```
+
+## Fetching a nil Expiration and a Duration and a Default
+
+We can fetch the data by passing the key into the `read` method. If the data doesn't exist, then we can return a default value.
+
+```ruby
+Rails.cache.read("key", { default: "default value" })
+```
+
+## Deleting an Object
+
+We can delete the data by passing the key into the `delete` method.
+
+```ruby
+Rails.cache.delete("key")
+```
+
+## Deleting Matched Objects
+
+We can delete the data by passing the key into the `delete_matched` method.
+
+```ruby
+Rails.cache.delete_matched("key")
+```
+
+## Clearing the Cache
+
+We can clear the cache by passing the key into the `clear` method.
+
+```ruby
+Rails.cache.clear
+```
+
+## Incrementing an Integer
+
+We can increment an integer by passing the key and the amount into the `increment` method.
+
+```ruby
+Rails.cache.increment("key")
+```
+
+## Incrementing an Integer by Amount
+
+We can increment an integer by passing the key and the amount into the `increment` method.
+
+```ruby
+Rails.cache.increment("key", 2)
+```
+
+## Decrementing an Integer
+
+We can decrement an integer by passing the key and the amount into the `decrement` method.
+
+```ruby
+Rails.cache.decrement("key")
+```
+
+## Decrementing an Integer by Amount
+
+We can decrement an integer by passing the key and the amount into the `decrement` method.
+
+```ruby
+Rails.cache.decrement("key", 2)
+```
+
+## Checking if a Key Exists
+
+We can check if a key exists by passing the key into the `exist?` method.
+
+```ruby
+Rails.cache.exist?("key")
+```
+
+## Rails Caching Example
+
+We can write to the cache by passing the key and the value into the `write` method.
+
+```ruby
+Rails.cache.write("key", "value")
+```
+
+We can fetch from the cache by passing the key into the `read` method.
+
+```ruby
+Rails.cache.read("key")
+```
+
+We can delete from the cache by passing the value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value value valueError: prediction aborted, token repeat limit reached
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:7b    53fdbc3a2006    4.5 GB    100% CPU     4096       llamacpp    4 minutes from now

@@ -1,0 +1,170 @@
+Building a 6502 emulator using Gforth is a great project to enhance your understanding of the 6502 processor and computer architecture. Below is a step-by-step plan to guide you through the process:
+
+### 1. Set Up Your Development Environment
+- **Install Gforth**: You can download Gforth from its official website or from other sources like Debian packages or Homebrew.
+```sh
+# On Ubuntu/Debian
+sudo apt-get install gforth
+
+# On macOS
+brew install gforth
+```
+
+- **Install Assembler**: To assemble 6502 code, you can use the `as` assembler provided by Gforth.
+```sh
+gforth assembler
+```
+
+- **Install Tools**: You might need tools like `objdump` to disassemble the emulator.
+```sh
+sudo apt-get install objdump
+```
+
+### 2. Understand the 6502 Architecture
+- **Processor Components**: The 6502 has the following components:
+- Accumulator (A)
+- Stack Pointer (SP)
+- Program Counter (PC)
+- Status Register (SR)
+- Program Memory (RAM)
+- I/O Memory (IO)
+
+- **Interrupts**: The 6502 supports several interrupts (BRK, IRQ, NMI, RESET).
+
+### 3. Design the Emulator
+- **Initialize Registers**: Start by initializing the registers to their default values.
+```gforth
+: initialize-registers ( -- )
+A 0 0 0 0 0 0 0 0 0
+SP 0xFF
+PC 0x0000
+SR 0x00 0x00 0x00 0x00 0x00 0x00
+```
+
+- **Memory Map**: Define the memory map and the location of key components.
+```gforth
+: memory-map ( -- )
+0x0000 0x00FF  ; RAM
+0xFF00 0xFF0F  ; IO
+0xFFFE 0xFFFF  ; Stack Pointer Register
+```
+
+- **CPU Operations**: Implement the CPU operations like arithmetic, branching, and interrupts.
+
+```gforth
+: add ( a b -- d )  ( a is A, b is B, d is D )
+A + B !  D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: sub ( a b -- d )  ( a is A, b is B, d is D )
+A - B !  D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: and ( a b -- d )  ( a is A, b is B, d is D )
+A & B !  D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: or ( a b -- d )  ( a is A, b is B, d is D )
+A | B !  D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: not ( a -- d )  ( a is A, d is D )
+A xor !  D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: shift-left ( a n -- d )  ( a is A, n is N, d is D )
+A << N !  D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: shift-right ( a n -- d )  ( a is A, n is N, d is D )
+A >> N !  D A !  SP - 1 !  PC + 1 !
+```
+
+### 4. Implement Interrupt Handling
+- **Interrupt Service Routines (ISRs)**: Write the ISRs for BRK, IRQ, NMI, and RESET.
+
+```gforth
+: brk ( -- )
+D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: irq ( -- )
+D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: nmi ( -- )
+D A !  SP - 1 !  PC + 1 !
+```
+
+```gforth
+: reset ( -- )
+D A !  SP - 1 !  PC + 1 !
+```
+
+### 5. Assemble and Link the Emulator
+- **Assembly**: Write the assembly code for the emulator using Gforth.
+```gforth
+: main ( -- )
+initialize-registers
+memory-map
+# Add your CPU operations and interrupt handling here
+```
+
+- **Link**: Compile the assembly code into an executable.
+```sh
+gforth assemble
+```
+
+### 6. Run the Emulator
+- **Execute**: Run the emulator and test it with a simple program to verify its correctness.
+```sh
+./emulator
+```
+
+### 7. Debug and Iterate
+- **Debug**: Use Gforth's debugging commands to identify and fix any issues.
+```gforth
+: debug ( -- )
+. A . SP . PC . SR . .
+```
+
+- **Iterate**: Refine the emulator with more features, such as more complex instructions, memory management, and error handling.
+
+### 8. Optimize and Refine
+- **Optimize**: Use Gforth's optimization commands to improve the emulator's performance.
+```gforth
+: optimize ( -- )
+. A . SP . PC . SR . .
+```
+
+- **Refine**: Make any necessary adjustments to the emulator based on feedback and performance testing.
+
+### 9. Documentation and Testing
+- **Documentation**: Write documentation for the emulator, explaining its architecture, operations, and usage.
+- **Testing**: Write test cases to ensure the emulator functions as expected.
+
+### 10. Share and Collaborate
+- **Share**: Share your emulator with the community and contribute to open-source projects.
+- **Collaborate**: Collaborate with other developers to improve the emulator and expand its capabilities.
+
+By following this plan, you can build a basic 6502 emulator using Gforth and enhance your understanding of the processor architecture.
+
+total duration:       11.9145295s
+load duration:        2.7874187s
+prompt eval count:    44 token(s)
+prompt eval duration: 54.794ms
+prompt eval rate:     803.01 tokens/s
+eval count:           1400 token(s)
+eval duration:        9.069168s
+eval rate:            154.37 tokens/s
+
+NAME                  ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+qwen2.5-coder:1.5b    d7372fd82851    2.1 GB    100% GPU     32768      llamacpp    4 minutes from now

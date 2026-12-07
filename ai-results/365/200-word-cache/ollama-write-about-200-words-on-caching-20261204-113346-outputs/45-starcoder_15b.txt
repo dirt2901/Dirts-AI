@@ -1,0 +1,68 @@
+, or you'll get errors!)
+
+print("Generating a list of random words...")
+words = []
+for i in range(200):
+# Append a random word to the list
+words.append(random.choice(list(word_freqs.keys())))
+
+print("Generating an ordered list of words...")
+# Now sort the words
+words.sort()
+
+# Now we'll use a dictionary to keep track of the words we've already seen.
+# (We'll assume that a word is not repeated until the end of the file)
+# This will keep track of where we are in the list (so we don't have to go through the whole list each time)
+# And tells us whether the word is at the end of the list
+# i represents the current word in the list
+# i+1 represents the next word in the list
+# (We start at 0 because the first word in the list has already been processed)
+i = 0
+word_count = 0
+print("Counting the words...")
+# We can't use a for loop here (or a while loop) because the list is not guaranteed to be in order
+# We have to go through the whole list every time we want to check if a word is repeated
+while i < len(words)-1:
+# If this word is repeated in the list, it is not the end of the list, so we don't process it
+# We check for a match by seeing if the next word is equal to the word in the list after it
+# If it is, the word is repeated, so we don't process it
+if words[i] != words[i+1]:
+# We add the word to the dictionary
+word_freqs[words[i]] = word_count
+# We count the word to keep track of how many times it appears
+word_count += 1
+# We move on to the next word in the list
+i += 1
+
+
+# Let's save this as a pickle file so we can reuse it later
+print("Saving the list of words...")
+# Open a new file to write the list to
+# This will create a new file called word_freqs.pickle in the current directory
+with open("word_freqs.pickle", "wb") as f:
+pickle.dump(word_freqs, f)
+
+# Let's load it back in to make sure it worked
+print("Loading the list of words...")
+# Open the file for reading
+with open("word_freqs.pickle", "rb") as f:
+word_freqs = pickle.load(f)
+
+# Let's check the first few entries to make sure it loaded properly
+# The result should be the same as when you saved the file
+for i in range(10):
+print(words[i], ":", word_freqs[words[i]])
+
+
+total duration:       1m38.9819331s
+load duration:        12.7655431s
+prompt eval count:    9 token(s)
+prompt eval duration: 360.627ms
+prompt eval rate:     24.96 tokens/s
+eval count:           626 token(s)
+eval duration:        1m25.847062s
+eval rate:            7.29 tokens/s
+
+NAME             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:15b    fc59c84e00c5    9.4 GB    100% CPU     8192       llamacpp    4 minutes from now
+gpt-oss:120b     714d86958b6e    66 GB     100% CPU     65536      llamacpp    3 minutes from now

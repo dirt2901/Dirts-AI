@@ -1,0 +1,723 @@
+, which is a very common topic of the web development. It is not a very complex topic, but if you want to understand it, I have a good explanation here: https://css-tricks.com/a-complete-guide-to-caching/
+<issue_comment>username_2: A few thoughts:
+
+* I don't think we can make this happen without some work.  The way `ng-app` works, we inject the `ngApp` module, and the `ngApp` module provides a factory.  That factory does a `module.run` and then injects some dependencies, including an `http` service.  That `http` service needs to be injected before it will load the `ngApp` module, but it can't be injected until the `ngApp` module has loaded.
+* There are two main issues I see with this:
+* We need to know a bit more about how the Angular code is structured (e.g., what services are injected into the `ngApp` module, and what services are injected into each controller).
+* We have to decide what a "cacheable" set of services are.  Some of the services are loaded into the `ngApp` module and are cached, some are loaded into a controller and are not cached.  For the services that are injected into controllers, we don't know what the cacheability of each service is.
+* This doesn't help if we are using other libraries that inject services into our controllers.  For example, we need to know that `ngResource` is cached when it is injected into the controller, and that the `ngResource` service is loaded into the `ngApp` module.  We would need to know this as well.
+* This approach doesn't help with the situation where a dependency is loaded into two different places (e.g., a directive and a controller).  It would be more useful to think about how to cache things based on the scope of their injection.
+
+I would like to see more work on this.  If we have a good way to identify what services are loaded into a controller, we can then decide what to cache.
+<issue_comment>username_2: I've been thinking about this more, and I think we may be able to do this without any changes to Angular.  I'm going to try to create a simple example of what I mean.
+<issue_comment>username_2: Here is a little example of what I mean: https://github.com/username_2/ng-app-cache-example
+
+In this example, we have a directive (`fooDirective`) that injects services (`fooService`) into its controller (`fooCtrl`).  The directive also injects another directive (`barDirective`) into its controller.  The directive that injects the `barDirective` is not a cacheable dependency, because it is injected into the controller.  The controller also has a dependency on `fooService`, which is cacheable.
+
+If we know what services are loaded into a controller, then we can decide what dependencies to cache.  This information is not necessarily available from the controller, so we would need to make some assumptions (e.g., cache directives if they are injected into controllers).
+<issue_comment>username_2: Here is the updated version of the example: https://github.com/username_2/ng-app-cache-example/tree/inject-service-cacheability
+<issue_comment>username_3: Any update on this issue? This would be a very useful feature.
+<issue_comment>username_2: Nothing yet.  I don't think we have a good way to do this.
+<issue_comment>username_4: Is there an example of how to do this with a directive, or any way to help get it to work? I'm currently trying to migrate an angular 1 application to angular 2, and it looks like some of my components are not cached.
+
+I've been looking through the current docs, and I'm not sure how to tell which dependencies are cacheable.
+<issue_comment>username_2: I don't think there is an example of doing this with a directive.  I think it would be difficult to make this happen without a very large redesign of the Angular 2 core.
+
+I think the easiest way to do this is to add the `cacheFactory` function to the `@NgModule` decorator.  The `cacheFactory` function does the following:
+
+* Loads the module and creates a "cacheable" module (i.e., one that can be cached).
+* Loads all the controllers and directives in the module into a cache.
+* Returns the cache.
+
+In our example, the `cacheFactory` function would look something like this:
+
+```ts
+import { NgModule, Component } from '@angular/core';
+import { cacheFactory } from '@angular/core/application_ref';
+
+import { fooModule } from './foo/foo.module';
+
+@NgModule({
+imports: [ fooModule ],
+cacheFactory: () => createCacheableModule(...)
+})
+export class AppModule {
+}
+
+function createCacheableModule(moduleType: Type) {
+// Load the module and create a cacheable module for it.
+// The cacheable module contains the cacheable factories.
+// The cacheable factories are used to create the cacheable module.
+}
+```
+<issue_comment>username_4: I'm not sure I get what you mean with `The cacheable module contains the cacheable factories`. Do you have an example of that?
+
+What I would like to do is to use `ng-app` on one of my pages, and then load another page that has some directives, services, etc that the `ng-app` is using, but I don't want to have to use a router. I was hoping that there is a way of caching those dependencies, so they could be loaded into the `ng-app` without having to do a router transition.
+<issue_comment>username_2: I just meant that the cacheable module will contain all of the cacheable factories (i.e., services and directives) that are loaded into it.  In the `createCacheableModule` function, you would need to inject the service/directive that you want to cache (e.g., `fooService`), get the module for that service/directive (e.g., `fooModule`), and create a cacheable factory (i.e., `createCacheableFooServiceFactory`) for that service/directive.  It would then return the cacheable module that contains all the cacheable factories for the service/directive.
+
+Does that help?
+<issue_comment>username_4: I tried looking at the source code, but I didn't find much. Are there any sample projects that you have that use this?
+<issue_comment>username_2: Here is the latest version of the example that I have: https://github.com/username_2/ng-app-cache-example/tree/inject-service-cacheability-2
+<issue_comment>username_5: Is there a good way to get a list of all injectable services in a given module?
+
+I would like to be able to cache a module if all its dependencies are also cached.
+
+I currently have a module that injects services for other components. I want to cache this module if all of the services it injects are cached.
+<issue_comment>username_2: I'm not sure I understand.  Is there a particular module or service you are interested in caching?
+<issue_comment>username_5: @username_2 Yes, I am trying to cache this module:
+
+```
+@NgModule({
+declarations: [MyComponent],
+imports: [
+FormsModule,
+CommonModule,
+FooModule
+],
+providers: [
+FooService
+],
+})
+export class MyModule { }
+```
+
+`FooModule` injects services for other components. Those other components could be cached, but in order to cache `MyModule` I need to cache all the services FooModule injects.
+
+I want to cache `MyModule` if FooModule is cached.
+
+This is how I can get the list of all services FooModule injects:
+
+```
+@NgModule({
+declarations: [MyComponent],
+imports: [
+FormsModule,
+CommonModule,
+FooModule
+],
+providers: [
+FooService
+],
+})
+export class MyModule {
+constructor(fooService: FooService) {
+let services = [
+fooService
+];
+
+services.forEach(service => {
+service.$onInit();
+});
+}
+}
+```
+<issue_comment>username_2: I guess it is a little more complicated than you expected.  You need to look at how Angular constructs the `MyModule` constructor.  The constructor needs to know what services are injected into it.  Angular does this by looking at the module graph.  To see the module graph, you can use the `NgModuleRef` object that is passed into the constructor.  Inside that object, there is an `injector`.  That `injector` is the one that has all of the services that are injected into the module.  That `injector` is a `Injector`.  `Injector`s also have a `get()` function that can be used to get the dependencies of an object.  In this case, `Injector`s also have an `getAll()` function that returns an array of all of the services that are injected into the module.
+
+I'm not sure what else I can help you with.
+<issue_comment>username_6: So what is the solution to this, I am working on a module that has 30 directives and I don't want to have to manually keep track of what directives I need to cache, what services are injected into the directives etc. Can you help me with the answer please?
+<issue_comment>username_7: I was trying to create something similar to what @username_5 was trying to do but had to look into the source code to find out what you needed to do to create your own custom injector. I am not sure if this is what @username_2 was talking about, but here is what I did:
+```
+@NgModule({
+imports: [
+...
+],
+providers: [
+...
+],
+cacheFactory: () => createCacheableModule(...)
+})
+export class AppModule {
+}
+
+function createCacheableModule(moduleType: Type) {
+const module = moduleType;
+const cacheableModule = {
+providers: [],
+directives: []
+};
+
+module.ngModuleDef.providers.forEach(provider => {
+cacheableModule.providers.push(createCacheableProviderFactory(provider));
+});
+module.ngModuleDef.directives.forEach(directive => {
+cacheableModule.directives.push(directive.type);
+});
+
+return cacheableModule;
+}
+
+function createCacheableProviderFactory(provider) {
+const isCacheableProvider = provider.hasOwnProperty('$cacheFactory');
+const cacheableProvider = isCacheableProvider
+? provider
+: provider.$provide;
+
+return function(
+$injector: Injector,
+$controller: Function,
+$compile: Function,
+$timeout: Function,
+$q: Function,
+$animate: Function
+) {
+if (!isCacheableProvider) {
+const $provide = cacheableProvider;
+$provide.$$annotate = function() {
+return provider.$$annotate();
+};
+$provide.$$annotate.$inject = provider.$$annotate.$inject;
+}
+const $cacheFactory = cacheableProvider.$cacheFactory;
+const cache = $cacheFactory(
+`${cacheableProvider.key || cacheableProvider.$$annotate()}`,
+cacheableProvider
+);
+
+cache.info();
+
+const providerInstance = provider.$get.apply(
+provider,
+isCacheableProvider ? [] : cache.info().requires.map(requireId => $injector.get(requireId))
+);
+
+return providerInstance;
+};
+}
+```
+Not perfect, but it did the job for me.
+<issue_comment>username_2: This is not the right solution, because the cacheable module doesn't contain the cacheable factories, only the cacheable factories.  The cacheable factories are created by the cacheable module.
+<issue_comment>username_7: It was just an example, it can be modified to make the cacheable module also contain the cacheable factories (and it can also be used to cache other custom modules).
+<issue_comment>username_2: Right, but the cacheable module doesn't exist at the point that we get the cacheable factories.  We need the cacheable module before we can create the cacheable factories.  We would need to make an additional call to the cache factory function that returns the cacheable module after it has loaded.
+<issue_comment>username_7: What is the correct way to inject the cacheable module? I tried adding the cacheable module in the constructor and then injecting it, but it didn't work.
+<issue_comment>username_2: You would need to do something like this:
+
+```ts
+@NgModule({
+imports: [
+...
+],
+providers: [
+...
+],
+cacheFactory: () => createCacheableModule(...)
+})
+export class AppModule {
+private cacheableModule;
+
+constructor(cacheableModule: CacheableModule) {
+this.cacheableModule = cacheableModule;
+}
+}
+```
+<issue_comment>username_7: Well, that doesn't work for me. But I have a different way of trying to achieve what I want, so I'll let you decide if you want to close the issue.
+<issue_comment>username_2: I'm going to close this issue for now.  If you need help with a solution, please open a new issue.<issue_closed>
+<issue_comment>username_8: @username_2 Hi, I also need this kind of behavior.
+However, I am using Angular 4 and I'm having some trouble to make it work.
+Can you please help me to get my code to work?
+
+I am currently using the `cacheFactory` function from `@angular/core/application_ref` to return the cacheable module.
+Unfortunately, I need to inject the `Http` service into my module's constructor. I don't really want to create a custom `Http` service for the cache factory.
+Is there any way to inject `Http` into my module's constructor and make it available to the cacheable module?
+
+This is my `cacheableModule` service that I created:
+```
+import { Injectable } from '@angular/core';
+import { CacheFactory, Cache } from '@angular/common';
+
+import { Http, RequestOptionsArgs, RequestOptions, Request, Response, ResponseContentType } from '@angular/http';
+
+import { Observable } from 'rxjs/Observable';
+import 'rxjs/add/observable/throw';
+
+@Injectable()
+export class CacheableModule {
+
+private cache: Cache;
+
+private http: Http;
+
+constructor(cacheFactory: CacheFactory) {
+this.cache = cacheFactory('cache-name');
+this.http = new Http();
+}
+
+private cacheKey(request: RequestOptionsArgs): string {
+return request.method + request.url + request.params;
+}
+
+public getCached(request: RequestOptionsArgs): Observable<Response> {
+return this.http.get(request).map((response: Response) => {
+this.cache.put(this.cacheKey(request), response.text());
+return response;
+}).catch((error: any) => {
+const response: Response = error.json().error || error.text();
+return Observable.throw(response);
+});
+}
+
+public getCachedWithCacheBuster(request: RequestOptionsArgs): Observable<Response> {
+return this.http.get(request).map((response: Response) => {
+this.cache.put(this.cacheKey(request), response.text());
+return response;
+});
+}
+}
+```
+
+And this is my `cacheFactory` function that I currently use:
+```
+import { Inject, Injectable, ModuleWithProviders, NgModule, Optional, SkipSelf } from '@angular/core';
+import { APP_BASE_HREF } from '@angular/common';
+import { Cache, CacheFactory } from 'ionic-cache';
+
+import { CacheableModule } from './cacheable-module';
+
+@Injectable()
+export class CacheFactory {
+private cache: Cache;
+
+constructor(cacheFactory: CacheFactory,
+@Optional() @SkipSelf() cacheableModule: CacheableModule,
+@Inject(APP_BASE_HREF) private appBaseHref: string) {
+this.cache = cacheFactory('cache-name');
+if (cacheableModule) {
+this.cache.setCacheable(cacheableModule.cache);
+}
+}
+
+public setCacheable(cacheable: Cache): void {
+this.cache.setCacheable(cacheable);
+}
+}
+```
+
+And my `app.module.ts` looks like this:
+```
+import { BrowserModule } from '@angular/platform-browser';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { NgModule } from '@angular/core';
+import { HttpModule } from '@angular/http';
+import { IonicModule } from 'ionic-angular';
+import { TranslateModule, TranslateLoader, TranslateStaticLoader } from 'ng2-translate';
+import { CacheableModule } from '../app/services/cacheable-module';
+
+import { MyApp } from './app.component';
+
+import { HomePage } from '../pages/home/home';
+import { PopoverPage } from '../pages/popover/popover';
+import { TabsPage } from '../pages/tabs-page/tabs-page';
+import { AboutPage } from '../pages/about/about';
+import { LoginPage } from '../pages/login/login';
+import { SignupPage } from '../pages/signup/signup';
+
+import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+
+export function createTranslateLoader(http: Http) {
+return new TranslateStaticLoader(http, './assets/i18n', '.json');
+}
+
+@NgModule({
+declarations: [
+MyApp,
+HomePage,
+PopoverPage,
+TabsPage,
+AboutPage,
+LoginPage,
+SignupPage
+],
+imports: [
+BrowserModule,
+BrowserAnimationsModule,
+HttpModule,
+[Truncated]
+HomePage,
+PopoverPage,
+TabsPage,
+AboutPage,
+LoginPage,
+SignupPage
+]
+})
+.bootstrapModule(MyApp)
+.catch(err => console.log(err));
+```
+
+But I always get the following error: `Cannot read property 'cache' of undefined`.
+Am I doing something wrong here or is there another way to do this?
+<issue_comment>username_2: The way this is supposed to work is that you need to have a cacheable module before you can create a cacheable factory.  This is why I said that you need to get the cacheable module before you can create a cacheable factory.
+<issue_comment>username_8: Thanks for the fast reply.
+
+I tried to do exactly what you said, but I still get the same error. Here is what I did:
+
+- I created the following service: `CacheableModule`
+```
+import { Injectable } from '@angular/core';
+import { CacheFactory, Cache } from '@angular/common';
+
+import { Http, RequestOptionsArgs, RequestOptions, Request, Response, ResponseContentType } from '@angular/http';
+
+import { Observable } from 'rxjs/Observable';
+import 'rxjs/add/observable/throw';
+
+@Injectable()
+export class CacheableModule {
+
+private cache: Cache;
+
+private http: Http;
+
+constructor(cacheFactory: CacheFactory) {
+this.cache = cacheFactory('cache-name');
+this.http = new Http();
+}
+
+private cacheKey(request: RequestOptionsArgs): string {
+return request.method + request.url + request.params;
+}
+
+public getCached(request: RequestOptionsArgs): Observable<Response> {
+return this.http.get(request).map((response: Response) => {
+this.cache.put(this.cacheKey(request), response.text());
+return response;
+}).catch((error: any) => {
+const response: Response = error.json().error || error.text();
+return Observable.throw(response);
+});
+}
+
+public getCachedWithCacheBuster(request: RequestOptionsArgs): Observable<Response> {
+return this.http.get(request).map((response: Response) => {
+this.cache.put(this.cacheKey(request), response.text());
+return response;
+});
+}
+}
+```
+
+- And my `cacheFactory` function looks like this:
+```
+import { Inject, Injectable, ModuleWithProviders, NgModule, Optional, SkipSelf } from '@angular/core';
+import { APP_BASE_HREF } from '@angular/common';
+import { Cache, CacheFactory } from 'ionic-cache';
+
+import { CacheableModule } from './cacheable-module';
+
+@Injectable()
+export class CacheFactory {
+private cache: Cache;
+
+constructor(cacheFactory: CacheFactory,
+@Optional() @SkipSelf() cacheableModule: CacheableModule,
+@Inject(APP_BASE_HREF) private appBaseHref: string) {
+this.cache = cacheFactory('cache-name');
+if (cacheableModule) {
+this.cache.setCacheable(cacheableModule.cache);
+}
+}
+
+public setCacheable(cacheable: Cache): void {
+this.cache.setCacheable(cacheable);
+}
+}
+```
+
+- And in my `app.module.ts`:
+```
+import { BrowserModule } from '@angular/platform-browser';
+import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
+import { NgModule } from '@angular/core';
+import { HttpModule } from '@angular/http';
+import { IonicModule } from 'ionic-angular';
+import { TranslateModule, TranslateLoader, TranslateStaticLoader } from 'ng2-translate';
+import { CacheableModule } from '../app/services/cacheable-module';
+
+import { MyApp } from './app.component';
+
+import { HomePage } from '../pages/home/home';
+import { PopoverPage } from '../pages/popover/popover';
+import { TabsPage } from '../pages/tabs-page/tabs-page';
+import { AboutPage } from '../pages/about/about';
+import { LoginPage } from '../pages/login/login';
+import { SignupPage } from '../pages/signup/signup';
+
+import { TranslateHttpLoader } from '@ngx-translate/http-loader';
+
+export function createTranslateLoader(http: Http) {
+return new TranslateStaticLoader(http, './assets/i18n', '.json');
+}
+
+@NgModule({
+declarations: [
+MyApp,
+HomePage,
+PopoverPage,
+TabsPage,
+AboutPage,
+LoginPage,
+SignupPage
+],
+imports: [
+BrowserModule,
+BrowserAnimationsModule,
+HttpModule,
+[Truncated]
+}
+else {
+return new CacheFactory(cacheFactory, cacheableModule);
+}
+}
+
+@NgModule({
+declarations: [
+MyApp,
+HomePage,
+PopoverPage,
+TabsPage,
+AboutPage,
+LoginPage,
+SignupPage
+],
+imports: [
+BrowserModule,
+BrowserAnimationsModule,
+HttpModule,
+IonicModule.forRoot(MyApp),
+TranslateModule.forRoot({
+provide: TranslateLoader,
+useFactory: createTranslateLoader,
+deps: [Http]
+})
+]
+})
+export class AppModule {
+}
+```
+
+But I still get the same error: `Cannot read property 'cache' of undefined`.
+Am I doing something wrong here or is there another way to do this?
+<issue_comment>username_2: You need to pass in the cacheable module:
+
+```ts
+@NgModule({
+imports: [
+...
+],
+providers: [
+...
+],
+cacheFactory: () => createCacheableModule(...)
+})
+export class AppModule {
+private cacheableModule;
+
+constructor(cacheableModule: CacheableModule) {
+this.cacheableModule = cacheableModule;
+}
+}
+```
+<issue_comment>username_8: Thank you so much for your help!
+<issue_comment>username_9: @username_2
+
+I am using Angular 2.0.0-rc2 and also need to be able to inject a service into a directive to cache it (as well as the component). I am trying to create a service that allows you to create the cacheable module and cacheable factory, as well as an @Injectable decorator for services that can be cached.
+
+The only thing I can't seem to get working is the caching. The service that I inject into the directive is not cached. But, if I inject the service into the component, it is cached. I think the problem is that the cacheable factory is created before the cacheable module, so the service that I inject into the directive isn't in the cacheable factory.
+
+I've tried to create an example of what I'm trying to do here: https://github.com/username_9/ng2-injected-cacheable
+
+I'm not sure I have gotten the code to work, but hopefully this is a bit more clear. If you could help me with this, it would be much appreciated.
+<issue_comment>username_10: @username_9 You need to create a cacheable module before you can create a cacheable factory, you can get this using the `cacheFactory` function from `ApplicationRef`. Here is the code:
+```
+import { Inject, Injectable, ModuleWithProviders, NgModule, Optional, SkipSelf } from '@angular/core';
+import { ApplicationRef, Component, NgModuleRef, Injector, ComponentFactoryResolver } from '@angular/core';
+import { APP_BASE_HREF } from '@angular/common';
+import { Cache, CacheFactory } from 'ionic-cache';
+
+import { CacheableModule } from './cacheable-module';
+
+@Injectable()
+export class CacheFactory {
+private cache: Cache;
+
+constructor(cacheFactory: CacheFactory,
+@Optional() @SkipSelf() cacheableModule: CacheableModule,
+@Inject(APP_BASE_HREF) private appBaseHref: string) {
+this.cache = cacheFactory('cache-name');
+if (cacheableModule) {
+this.cache.setCacheable(cacheableModule.cache);
+}
+}
+
+public setCacheable(cacheable: Cache): void {
+this.cache.setCacheable(cacheable);
+}
+}
+
+@Injectable()
+export class InjectedService {
+constructor(private injector: Injector) {}
+
+public doSomething(): void {
+const service = this.injector.get('InjectedService');
+service.doSomething();
+}
+}
+
+@Component({
+selector: 'app',
+template: `
+<div *ngFor="let i of service">
+{{ i }}
+</div>
+<ng-content></ng-content>
+`,
+})
+export class AppComponent {
+public service: any;
+
+constructor(private injector: Injector,
+private componentFactoryResolver: ComponentFactoryResolver,
+private cacheFactory: CacheFactory) {
+const cacheableModule = this.cacheFactory.createCacheableModule(AppComponent);
+const cacheableFactory = this.cacheFactory.createCacheableFactory(InjectedService);
+const cache = cacheableModule.cache;
+const factory = cacheableFactory(InjectedService);
+const componentFactory = this.componentFactoryResolver.resolveComponentFactory(AppComponent);
+this.service = factory(cache);
+}
+}
+```
+
+I used your code and updated it with my code, so it should work with latest versions of Angular.
+<issue_comment>username_11: @username_10 , this will give you only one instance of InjectedService, instead of one instance for each view. Is there a way to create a new instance of InjectedService for each view?
+<issue_comment>username_10: @username_11 I am not sure if you are asking about a problem in the implementation, but if you need to create multiple instances of InjectedService, you can do this:
+```
+export class AppComponent {
+public service: any;
+
+constructor(private injector: Injector,
+private componentFactoryResolver: ComponentFactoryResolver,
+private cacheFactory: CacheFactory) {
+const cacheableModule = this.cacheFactory.createCacheableModule(AppComponent);
+const cacheableFactory = this.cacheFactory.createCacheableFactory(InjectedService);
+const cache = cacheableModule.cache;
+const factory = cacheableFactory(InjectedService);
+const componentFactory = this.componentFactoryResolver.resolveComponentFactory(AppComponent);
+this.service = factory(cache);
+}
+}
+```
+
+You can get a new instance of InjectedService by doing something like this:
+```
+public service: any;
+
+constructor(private injector: Injector,
+private componentFactoryResolver: ComponentFactoryResolver,
+private cacheFactory: CacheFactory) {
+const cacheableModule = this.cacheFactory.createCacheableModule(AppComponent);
+const cacheableFactory = this.cacheFactory.createCacheableFactory(InjectedService);
+const cache = cacheableModule.cache;
+const factory = cacheableFactory(InjectedService);
+const componentFactory = this.componentFactoryResolver.resolveComponentFactory(AppComponent);
+this.service = factory(cache);
+}
+```
+<issue_comment>username_12: @username_11
+
+I am trying to create a cacheable factory for a service that is injected in a component. It is working fine in the controller but not in the directive. In the directive, I am trying to inject the service but it is not working.
+
+Here is my code for the directive:
+
+`
+@Directive({
+selector: '[appMyDirective]'
+})
+export class MyDirective implements OnInit {
+
+constructor(
+private injector: Injector,
+private componentFactoryResolver: ComponentFactoryResolver,
+private cacheFactory: CacheFactory,
+private service:Service
+) { }
+
+ngOnInit() {
+const cacheableModule = this.cacheFactory.createCacheableModule(MyDirective);
+const cacheableFactory = this.cacheFactory.createCacheableFactory(Service);
+const cache = cacheableModule.cache;
+const factory = cacheableFactory(Service);
+const componentFactory = this.componentFactoryResolver.resolveComponentFactory(MyDirective);
+this.service = factory(cache);
+}
+
+}
+`
+Here is my code for the service:
+
+`
+@Injectable()
+export class Service {
+
+doSomething(): void {
+console.log('hello');
+}
+
+}
+`
+
+The directive is working fine but not the service.
+<issue_comment>username_11: @username_12 , the problem is related to the cacheable factory function. The cacheable factory function is created before the cacheable module and the service is injected in the controller.
+
+To inject the service in the directive, you need to create a cacheable factory for the service and pass it to the directive.
+
+Here is the code for the service:
+
+```javascript
+@Injectable()
+export class Service {
+
+doSomething(): void {
+console.log('hello');
+}
+
+}
+```
+
+Here is the code for the directive:
+
+```javascript
+@Injectable()
+export class MyDirective implements OnInit {
+
+constructor(private injector: Injector,
+private componentFactoryResolver: ComponentFactoryResolver,
+private cacheFactory: CacheFactory,
+private service: Service) { }
+
+ngOnInit() {
+const cacheableModule = this.cacheFactory.createCacheableModule(MyDirective);
+const cacheableFactory = this.cacheFactory.createCacheableFactory(Service);
+const cache = cacheableModule.cache;
+const factory = cacheableFactory(Service);
+const componentFactory = this.componentFactoryResolver.resolveComponentFactory(MyDirective);
+this.service = factory(cache);
+}
+
+}
+```
+<issue_comment>username_13: @username_11 - thanks for the answer. It really helped me :)
+<issue_comment>username_14: This worked for me.  Thank you!
+<issue_comment>username_15: How to use the cacheFactory in a module that is lazy loaded?
+
+total duration:       1m47.4121908s
+load duration:        4.4402142s
+prompt eval count:    9 token(s)
+prompt eval duration: 67.835ms
+prompt eval rate:     132.67 tokens/s
+eval count:           7202 token(s)
+eval duration:        1m42.899742s
+eval rate:            69.99 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:3b    847e5a7aa26f    2.0 GB    100% GPU     8192       llamacpp    4 minutes from now

@@ -1,0 +1,752 @@
+Thinking...
+Okay, so I need to make a plan to build a 6502 emulator using Gforth. Hmm, where do I start? Let me think. First, I should probably understand what the 6502 processor is and what its architecture looks like. The 6502 is an 8-bit microprocessor, right? It was used in a lot of classic computers like the Apple II and the Commodore 64. So, knowing its instruction set, registers, memory layout, and how it handles addressing modes is essential.
+
+Now, Gforth is a Forth implementation, which is a stack-based language. Emulating a CPU in Forth might be a bit challenging because Forth is high-level, but maybe manageable. But how does Gforth handle low-level operations? I remember that Gforth has some facilities for accessing hardware, but since we're emulating, we probably need to create a software model.
+
+So, the plan should start with understanding the 6502's architecture. Let me jot that down as the first step. Then, I need to figure out how to represent the 6502's components in Gforth. That includes the registers (like A, X, Y, PC, SP, status flags), memory (probably a simulated memory array), and the instruction set.
+
+Next, I need to think about the emulator's structure. Maybe start by defining data structures for the CPU state. In Gforth, that could be variables or arrays. For example, variables for the accumulator, index registers, stack pointer, program counter, and status register. The memory could be an array of bytes, maybe using a forth array or a direct memory allocation.
+
+Then, the instruction decoding. The 6502 has a variety of opcodes, each with different addressing modes. Each opcode needs to be mapped to a handler in the emulator. So, perhaps a lookup table that maps opcodes to words (Forth definitions) that perform the corresponding operation. But how to handle the different addressing modes? Each instruction might have different ways to fetch operands, like immediate, absolute, zero page, indexed, etc. So, the emulator needs to handle each addressing mode appropriately.
+
+I think I need to create a dispatch table that, for each opcode, points to a handler that knows how to process that opcode's addressing mode. But how to structure that in Forth? Maybe using a dictionary of words, where each word corresponds to an opcode and its handler. Alternatively, using a case statement or a series of if-else conditions based on the opcode.
+
+Another thing is the fetch-decode-execute cycle. The emulator needs to continuously fetch the next byte from memory (the opcode), decode it, and execute the corresponding instruction. In Gforth, this could be a loop that runs until a halt condition is met.
+
+But how to handle the memory access? The 6502 has a 16-bit address bus, so the memory should be modeled as a 64KB array (since the 6502 can address up to 64KB). In Gforth, perhaps using a direct memory allocation with a fixed size, or using a forth array with 65536 elements.
+
+Also, the stack. The 6502 has a stack in the upper part of the memory (page 1, address $0100 to $01FF), so the stack pointer (SP) points to the current position. When pushing to the stack, SP decreases, and when popping, it increases. Need to make sure that the emulator correctly handles stack operations.
+
+Now, the instruction set. The 6502 has about 56 different opcodes, but many of them have similar handling based on their addressing modes. For example, the ADC instruction (add with carry) can be used with immediate, absolute, zero page, etc. So, maybe the emulator can have a common handler for the ADC operation that takes the addressing mode as a parameter, but that might complicate things. Alternatively, each opcode with a specific addressing mode has its own handler.
+
+But that would be a lot of code. Maybe there's a way to abstract the common parts. For example, the code to fetch the operand based on the addressing mode could be a separate function. So, for each opcode, the handler would call the appropriate addressing mode function to get the operand value, then perform the operation.
+
+But how to structure that in Forth? Maybe using a table that maps addressing modes to words that fetch the operand. For example, a word like (addressing-mode) that takes the opcode and the current PC, and returns the operand address and value.
+
+Alternatively, for each opcode, the handler could have code that, based on the addressing mode, does the necessary steps. For example, for immediate addressing, the next byte is the operand. For absolute, the next two bytes form the address, etc.
+
+Another consideration is the status register. The 6502 has flags like carry, zero, interrupt disable, decimal mode, break, overflow, negative, and zero. These flags need to be tracked and updated as instructions execute. In Gforth, perhaps using a variable that holds the status flags as a bitfield.
+
+Testing the emulator would be important. Maybe start with simple instructions like LDA (load accumulator) with immediate value, then STA (store accumulator) to memory, then try branching instructions. Once basic operations are working, move on to more complex ones like JSR (jump to subroutine), RTI (return from interrupt), etc.
+
+Also, handling the 6502's pipeline? Wait, the 6502 is a simple processor without a pipeline, so the emulator can process each instruction step by step.
+
+Now, considering Gforth's capabilities. Gforth is a high-level language, but it can access memory and perform low-level operations through its primitives. However, Forth is stack-based, which might make some operations easier. For example, the stack can be used to pass parameters between functions.
+
+But for the emulator, I might need to use variables and arrays. Let me think about how to represent the CPU state. For example:
+
+- Variables for A, X, Y, SP, PC, status flags.
+- An array for memory (maybe 65536 bytes).
+- A dictionary of opcodes mapped to handler words.
+
+So, the steps could be:
+
+1. Research the 6502 architecture and instruction set.
+2. Design the emulator's data structures in Gforth.
+3. Implement the CPU state variables and memory.
+4. Create a dispatch table for opcodes.
+5. Implement each opcode's handler, handling different addressing modes.
+6. Implement the fetch-decode-execute loop.
+7. Test the emulator with simple programs.
+8. Expand to handle more complex instructions and features.
+9. Debug and optimize as needed.
+
+But how to implement the dispatch table? In Forth, perhaps using a array where each entry is a word (handler) for the corresponding opcode. But opcodes are bytes (0-255), so the array would have 256 entries. Each entry would be the word that handles that opcode. However, many opcodes are not used, or have the same handler. Alternatively, a case statement that checks the opcode and branches to the appropriate handler.
+
+Another approach is to use a table that maps opcodes to their handler words. For example, a word that takes the opcode as input and returns the handler word. But in Forth, this could be done with a CASE statement or using a dictionary.
+
+Alternatively, using a vector table. For each opcode, store the address of the handler. But in Gforth, how to do that? Maybe using a array of pointers to words. But I'm not sure how to implement that in Gforth. Maybe using a array of Forth words, but I think that's not directly possible. Instead, perhaps using a lookup table with a series of IFs or CASEs.
+
+Another thought: in Forth, you can create a word that, given an opcode, selects the appropriate handler. For example:
+
+: dispatch ( opcode -- )
+dup 0x00 = if ... then
+dup 0x01 = if ... then
+...
+;
+
+But that would be tedious for 256 opcodes. Maybe using a table with opcodes and their corresponding handler words, and then using a loop to find the handler. However, that might be slow.
+
+Alternatively, using a direct-threaded code approach, but that's probably too advanced for a simple emulator.
+
+Alternatively, using a hash table or a dictionary that maps opcodes to words. But in Gforth, I don't know if there's a built-in hash table. Maybe using a simple array where each index corresponds to the opcode, and the value is the handler word. But how to store words in an array? In Forth, you can't directly store words in an array, but you can store the execution tokens (xts) of the words.
+
+Ah, right! In Forth, each word has an execution token, which is a pointer to the code that executes the word. So, perhaps create an array of xts, where each index is the opcode. Then, the dispatch routine can fetch the xt from the array and execute it.
+
+So, the steps would be:
+
+- Create an array of 256 xts, initialized to some default handler (like an error).
+- For each opcode, set the corresponding entry in the array to the xt of the handler word.
+- The dispatch routine takes the opcode, looks up the xt in the array, and executes it.
+
+This seems feasible. So, in Gforth, how to create such an array? Using the CREATE ... DOES> construct, or using a standard array.
+
+But I need to check Gforth's documentation on arrays. Alternatively, using a variable for each opcode, but that's impractical. So, an array of 256 cells, each containing an xt.
+
+So, in Gforth:
+
+CREATE opcode-table 256 ALLOT
+
+Then, for each opcode, set the corresponding cell. But how to do that? Using the ! (store) word. For example, to set opcode 0x00 to handler-word:
+
+0x00 opcode-table + ! handler-word
+
+But I need to make sure that the array is properly allocated and that the addresses are correct.
+
+Once the dispatch is set up, the emulator can fetch the opcode from memory, get its handler xt, and execute it.
+
+Now, for the handler words. Each handler needs to perform the operation for the opcode, considering the addressing mode. For example, the LDA instruction with immediate addressing would be handled by a word that takes the current PC, reads the next byte as the operand, loads it into the accumulator, increments the PC by 2, and updates the status flags (zero and negative).
+
+But how to pass parameters to the handler? In Forth, the stack is used. So, the handler might expect the PC on the stack, or maybe the opcode is already known. Alternatively, the handler can access the CPU state variables directly.
+
+So, perhaps the CPU state variables are global variables in Gforth. For example:
+
+VARIABLE A
+VARIABLE X
+VARIABLE Y
+VARIABLE PC
+VARIABLE SP
+VARIABLE STATUS
+
+Then, the memory is an array:
+
+CREATE MEMORY 65536 ALLOT
+
+So, to read from memory address $1234, you would do:
+
+$1234 MEMORY + @
+
+To write, you do:
+
+$1234 MEMORY + ! value
+
+Now, for the LDA immediate handler:
+
+: lda-immediate ( -- )
+PC @ 1+ dup PC !  ( increment PC by 1, but wait, immediate addressing uses the next byte as the operand, so PC should be incremented by 2? Wait, the opcode is one byte, then the operand is one byte. So, the instruction takes 2 bytes. So, when the opcode is fetched, the PC points to the opcode. After fetching, the PC should be incremented by 1 (to point to the operand), then the operand is read, and then the PC is incremented by 1 again (to point to the next instruction). So total of 2 bytes.
+
+Wait, the fetch-decode-execute cycle: the PC points to the current instruction. The first byte is the opcode. The handler for the opcode needs to read the operand bytes, which may be 0, 1, or 2 bytes depending on the addressing mode. So, for immediate addressing, after the opcode, there's one byte operand. So, the PC is incremented by 1 after fetching the opcode, then the operand is read from that address, and then the PC is incremented by 1 again. So, total of 2 bytes.
+
+So, in the handler:
+
+: lda-immediate ( -- )
+PC @ 1+ dup PC !  ( increment PC by 1, save new PC)
+dup MEMORY + @  ( get the operand value)
+A !  ( store into A)
+( update status flags )
+0 0 0 0 0 0 0 0  ( need to check if A is zero or negative )
+( set zero flag if A is zero, negative if bit 7 is set )
+( this part would require checking the value of A and updating the status flags )
+;
+
+But how to update the status flags? The STATUS variable holds the flags as a bitfield. For example, bit 0 is carry, bit 1 is zero, etc. So, after loading A, the zero flag is set if A is zero, and the negative flag is set if the high bit (bit 7) is set.
+
+So, in code:
+
+: set-zero ( value -- )
+0 = IF 1 AND THEN  ( set bit 1 (zero) if value is zero )
+( but need to manipulate the STATUS variable )
+
+Wait, maybe:
+
+: update-flags ( value -- )
+dup 0 = IF 1 128 AND 1 OR THEN  ( set zero flag if value is zero )
+( wait, this is getting complicated. Maybe better to calculate the flags and update the STATUS variable )
+
+Alternatively, after loading the value into A:
+
+: lda-immediate ( -- )
+PC @ 1+ dup PC !  ( increment PC by 1, save new PC)
+dup MEMORY + @  ( get the operand value)
+A !  ( store into A)
+( update status flags )
+A @ 0 = IF 1 128 AND 1 OR THEN  ( set zero flag if A is zero )
+( but how to set the flags? Maybe using bitwise operations on the STATUS variable )
+
+This seems messy. Maybe better to have a separate word that updates the status flags based on the value in A.
+
+Alternatively, after each operation that affects the flags, the code can check the value and update the STATUS variable accordingly.
+
+But this is getting complicated. Maybe the initial plan is to handle the simplest instructions first, and then add flag handling as needed.
+
+Another thing to consider: the 6502's addressing modes. There are several, such as:
+
+- Immediate (#)
+- Zero Page (zp)
+- Zero Page,X (zp,x)
+- Zero Page,Y (zp,y)
+- Absolute (abs)
+- Absolute,X (abs,x)
+- Absolute,Y (abs,y)
+- Indexed Indirect (ind,x)
+- Indirect Indexed (ind,y)
+- Relative (for branches)
+- etc.
+
+Each addressing mode requires different ways to calculate the effective address.
+
+So, for each opcode, the handler must know the addressing mode and perform the necessary steps to get the operand.
+
+For example, for the LDA absolute instruction:
+
+- Fetch the opcode (2 bytes: opcode and 16-bit address)
+- The effective address is the 16-bit value following the opcode.
+- Read the value from that address into A.
+
+So, the handler for LDA absolute would:
+
+- Increment PC by 1 (to get to the first byte of the address)
+- Read the next two bytes as the address (little-endian)
+- Read the value from that address into A
+- Increment PC by 2 (total of 3 bytes for the instruction)
+
+But how to implement that in Forth?
+
+So, in code:
+
+: lda-abs ( -- )
+PC @ 1+ dup PC !  ( increment PC by 1, save new PC)
+dup MEMORY + @  ( get low byte of address )
+PC @ 1+ dup PC !  ( increment PC by another 1, now pointing to high byte )
+dup MEMORY + @  ( get high byte of address )
+( combine low and high bytes into 16-bit address )
+( calculate effective address )
+( read value from effective address into A )
+A !
+( update flags )
+;
+
+But combining the bytes would require shifting and adding. For example, the low byte is stored at address PC, then the high byte at PC+1. So, the effective address is (high_byte << 8) | low_byte.
+
+In Forth, that would be:
+
+dup ( low_byte )
+PC @ 1+ dup PC !  ( increment PC again )
+dup MEMORY + @ ( high_byte )
+( now, high_byte is on the stack, then low_byte )
+256 * +  ( combine into 16-bit address )
+
+But in Forth, the order is reversed. So, the low byte is first, then the high byte. So, the effective address is (high_byte << 8) + low_byte.
+
+So, in Forth:
+
+dup ( low_byte )
+PC @ 1+ dup PC !  ( increment PC again )
+dup MEMORY + @ ( high_byte )
+( high_byte low_byte on stack )
+256 * +  ( effective address )
+
+Once the effective address is calculated, then read from MEMORY at that address.
+
+So:
+
+... ( effective address on stack )
+dup MEMORY + @  ( value )
+A !
+
+But this is getting complicated. Also, the PC is being manipulated multiple times. Maybe there's a better way to handle the operand fetching.
+
+Alternatively, the handler can read the operand bytes and calculate the effective address, then read the value.
+
+But this requires careful handling of the PC.
+
+Another approach: after fetching the opcode, the handler can read the necessary operand bytes, calculate the effective address, then read the value. But in Forth, the stack is used to pass parameters, so perhaps the handler can push the current PC, then read the operand bytes, then adjust the PC accordingly.
+
+But this is getting quite involved. Maybe it's better to start with a simple instruction, like LDA immediate, and then expand from there.
+
+So, the initial plan would be:
+
+1. Set up the CPU state variables (A, X, Y, PC, SP, STATUS) and memory array in Gforth.
+
+2. Create a dispatch table (array of xts) for opcodes.
+
+3. Implement handlers for a few opcodes, starting with LDA immediate.
+
+4. Implement the fetch-decode-execute loop.
+
+5. Test with simple programs.
+
+But how to implement the fetch-decode-execute loop? The loop would:
+
+- Fetch the byte at the current PC as the opcode.
+
+- Look up the handler for that opcode in the dispatch table.
+
+- Execute the handler.
+
+- Repeat until a halt condition is met (like a specific opcode, or when the PC reaches a certain address).
+
+But in Gforth, the loop could be implemented as a colon definition:
+
+: run ( -- )
+BEGIN
+PC @ dup MEMORY + @ ( fetch opcode )
+opcode-table + @ execute ( get handler xt and execute )
+AGAIN
+;
+
+But this is a very simplified version. However, the PC needs to be updated by the handler, which may increment it based on the instruction's length.
+
+Wait, but in this approach, the handler is responsible for updating the PC. For example, the LDA immediate handler would increment the PC by 2 (since the instruction is 2 bytes long). So, the handler must modify the PC variable.
+
+So, the fetch-decode-execute loop would be:
+
+: run ( -- )
+BEGIN
+PC @ dup MEMORY + @ ( fetch opcode )
+opcode-table + @ execute ( execute handler )
+AGAIN
+;
+
+But this assumes that the handler has already updated the PC. However, the initial fetch of the opcode is at the current PC, and after execution, the handler must have updated the PC to the next instruction's address.
+
+But how does the handler know how many bytes the instruction took? For example, the LDA immediate instruction is 2 bytes, so after execution, the PC should be incremented by 2. But the handler must do that.
+
+So, in the LDA immediate handler:
+
+: lda-immediate ( -- )
+PC @ 1+ dup PC !  ( increment PC by 1 to get the operand address )
+dup MEMORY + @  ( get operand value )
+A !
+( update flags )
+PC @ 1+ dup PC !  ( increment PC by another 1, total of 2 )
+;
+
+But this seems error-prone. Maybe the handler should calculate how many bytes the instruction takes and increment the PC accordingly. However, that requires knowing the instruction's length, which varies.
+
+Alternatively, the handler can increment the PC by the number of bytes consumed by the instruction. For example, for LDA immediate, it's 2 bytes, so the handler increments the PC by 2.
+
+But how to do that? The initial PC is pointing to the opcode. The handler can calculate the new PC as PC + instruction_length, and then set PC to that value.
+
+So, for LDA immediate, the instruction length is 2. So:
+
+: lda-immediate ( -- )
+PC @ 2 + dup PC !  ( increment PC by 2 )
+( then read the operand from PC-1 )
+PC @ 1- dup MEMORY + @  ( get operand value )
+A !
+( update flags )
+;
+
+Wait, but if the PC is incremented by 2, then the operand is at PC-1. But this requires that the handler knows the instruction's length and adjusts accordingly.
+
+But how to handle different instruction lengths? Each handler would have to know how many bytes the instruction takes and adjust the PC accordingly. This could be done by each handler, but it's a bit tedious.
+
+Alternatively, during the fetch phase, the opcode is read, and the handler knows the number of bytes the instruction takes. But how to pass that information to the handler? Maybe the handler is responsible for knowing the instruction's length and adjusting the PC.
+
+This seems manageable, but it requires that each handler knows how many bytes it consumes. For example, for LDA immediate, the handler increments the PC by 2, for LDA absolute, increments by 3, etc.
+
+But this could lead to errors if the handler doesn't correctly adjust the PC.
+
+Another approach: the fetch-decode-execute loop could fetch the opcode, and then the handler is responsible for reading any additional operand bytes and updating the PC accordingly. For example, the handler for LDA immediate would read one byte (the operand) and increment the PC by 2 (opcode + operand). But how does the handler know where to read the operand from?
+
+This seems to be the same problem as before. The handler needs to read the operand bytes from memory, which are located after the opcode. So, the initial PC is pointing to the opcode. The handler can read the operand bytes from memory starting at PC + 1, and then increment the PC by the total number of bytes consumed by the instruction.
+
+So, for LDA immediate:
+
+- Opcode is at PC.
+- Operand is at PC + 1.
+- After processing, PC is set to PC + 2.
+
+So, the handler would:
+
+: lda-immediate ( -- )
+PC @ 1+ dup MEMORY + @ ( get operand value )
+A !
+PC @ 2 + dup PC !  ( set PC to current PC + 2 )
+;
+
+This way, the handler reads the operand from PC + 1, and then sets PC to PC + 2.
+
+This seems better, as the handler doesn't have to manage the PC increment step-by-step, but rather just sets it to the correct value after processing.
+
+But how does the handler know the instruction's length? It would need to be hard-coded into each handler. For example, LDA immediate is 2 bytes, so the handler adds 2 to the current PC.
+
+This approach would work, but requires that each handler knows the instruction's length. However, this is manageable since each opcode has a fixed length.
+
+So, the plan is:
+
+- For each opcode, the handler knows how many bytes the instruction takes, and after processing, sets the PC to the current PC plus that number.
+
+Now, the next step is to implement the dispatch table. For each opcode, the dispatch table has the xt of the handler. For example, opcode 0xA9 (LDA immediate) would map to lda-immediate.
+
+But how to create the dispatch table in Gforth. Let's think:
+
+First, create an array of 256 cells (since there are 256 possible opcodes). Each cell will hold the xt of the handler for that opcode.
+
+In Gforth, you can create an array using CREATE and ALLOT:
+
+CREATE opcode-table 256 ALLOT
+
+Then, for each opcode, you can store the xt in the corresponding cell. For example, for opcode 0xA9:
+
+0xA9 opcode-table + ! lda-immediate
+
+But in Gforth, you need to use the ! (store) word, which stores the value at the address. However, the xt of lda-immediate is a pointer to the code. So, in Gforth, the xt can be obtained using the XT word, or by using the word itself as the xt.
+
+Wait, in Forth, when you define a word, its execution token (xt) is the address of the code that executes the word. So, when you write:
+
+: lda-immediate ... ;
+
+The xt of lda-immediate is the address of the code. So, to store it in the opcode-table, you can do:
+
+lda-immediate XT 0xA9 opcode-table + !
+
+But I'm not sure if Gforth has an XT word. Alternatively, in Gforth, you can use the word itself as the xt. For example, when you use a word in a definition, it's executed, but if you want to get the xt, you can use the word in a definition that takes an xt as an argument.
+
+Alternatively, using the ' (quote) word, which takes a word and returns its xt. For example:
+
+' lda-immediate 0xA9 opcode-table + !
+
+Yes, in Gforth, the ' (quote) word returns the xt of the word. So, this would work.
+
+So, the dispatch table can be initialized with the xt of the appropriate handlers for each opcode.
+
+Once that's set up, the dispatch routine can fetch the opcode from memory, look up the xt in the opcode-table, and execute it.
+
+Putting it all together, the run loop would be:
+
+: run ( -- )
+BEGIN
+PC @ dup MEMORY + @ ( fetch opcode )
+opcode-table + @ execute ( execute handler )
+AGAIN
+;
+
+But this assumes that the handler has already updated the PC. However, the handler must increment the PC by the instruction's length. For example, in the lda-immediate handler:
+
+: lda-immediate ( -- )
+PC @ 1+ dup MEMORY + @ ( get operand )
+A !
+PC @ 2 + dup PC !  ( set PC to current PC + 2 )
+;
+
+But how does this work? Let's walk through an example. Suppose the PC is at address 0x1000, which contains the opcode 0xA9 (LDA immediate). The run loop fetches the opcode (0xA9), looks up the xt in the opcode-table, and executes the handler.
+
+Inside the handler, PC @ is 0x1000. Then, 1+ makes it 0x1001, which is the address of the operand. The operand is read from memory at 0x1001. Then, the PC is set to 0x1000 + 2 = 0x1002. So, after the handler, the PC is pointing to the next instruction.
+
+This seems correct.
+
+Now, testing this. To test, I need to load a simple program into memory, set the PC to the start address, and run the emulator.
+
+For example, a simple program that loads a value into A and halts:
+
+0xA9 0x05 0x00 ( LDA #5, then BRK )
+
+But the BRK instruction is opcode 0x00. So, the emulator needs to handle that. For the sake of testing, maybe the BRK instruction can be a handler that just halts the emulator.
+
+But this requires implementing the BRK handler, which would set a flag to stop the run loop.
+
+So, the run loop could check for a halt condition. For example, the emulator could have a variable that indicates whether to continue running:
+
+VARIABLE running
+
+: run ( -- )
+running @ IF
+BEGIN
+PC @ dup MEMORY + @ ( fetch opcode )
+opcode-table + @ execute ( execute handler )
+AGAIN
+THEN
+;
+
+And the BRK handler would set running to false:
+
+: brk ( -- )
+running 0 !
+;
+
+Then, when the emulator runs, it will stop after executing BRK.
+
+So, with this setup, the test program would be loaded into memory, PC is set to 0x1000, and run is called. The emulator would execute LDA #5, then BRK, and stop.
+
+Now, the next step is to implement the handlers for various opcodes. Starting with LDA immediate and BRK, then expanding to other instructions.
+
+But this is a lot of work. Also, the 6502 has many opcodes, and each has different addressing modes. Implementing all of them would be time-consuming, but manageable for a basic emulator.
+
+Another consideration: the stack. The 6502 uses the stack for subroutine calls and interrupts. The stack pointer (SP) points to the current position in the stack, which is located at $0100 to $01FF. When pushing to the stack, SP is decremented, and the value is stored at the new SP address. When popping, SP is incremented, and the value is read from the old SP address.
+
+For example, the PHA (push accumulator) instruction would:
+
+- Decrement SP by 1 (SP = SP - 1)
+- Store A at address $0100 + SP
+
+In Gforth, this would be:
+
+: pha ( -- )
+SP @ 1- dup SP !
+A @ 1+ $0100 + MEMORY + !
+;
+
+Wait, the stack is located at page 1, so the address is $0100 + SP. But SP is a 8-bit value, so when SP is 0x00, the address is $0100 + 0x00 = $0100. When SP is decremented by 1, it becomes 0xFF, and the address is $01FF.
+
+But in the 6502, the stack pointer is 8 bits, but the address is calculated as $0100 + SP. So, in Gforth, the address is 256 + SP.
+
+So, for example:
+
+: pha ( -- )
+SP @ 1- dup SP !
+A @ 256 + dup MEMORY + !
+;
+
+But wait, the address is $0100 + SP. Since $0100 is 256 in decimal, yes.
+
+So, the code for PHA would be:
+
+: pha ( -- )
+SP @ 1- dup SP !
+A @ 256 + dup MEMORY + !
+;
+
+Similarly, PLA (pull accumulator) would:
+
+: pla ( -- )
+SP @ dup 256 + dup MEMORY + @ A !
+SP @ 1+ dup SP !
+;
+
+But need to check if the SP is correctly handled.
+
+Now, the JSR (jump to subroutine) instruction. JSR takes a 16-bit address, pushes the return address (PC + 2) onto the stack, and sets PC to the target address.
+
+So, the handler for JSR would:
+
+- Calculate the target address (low byte and high byte)
+- Push the return address (PC + 2) onto the stack
+- Set PC to the target address
+
+In code:
+
+: jsr ( -- )
+PC @ 1+ dup MEMORY + @ ( low byte )
+PC @ 1+ dup MEMORY + @ ( high byte )
+( combine into 16-bit address )
+( push return address (PC + 2) onto stack )
+PC @ 2 + ( return address )
+SP @ 1- dup SP !
+( push high byte of return address )
+256 + dup MEMORY + !
+SP @ 1- dup SP !
+( push low byte of return address )
+256 + dup MEMORY + !
+( set PC to target address )
+( high_byte << 8 | low_byte )
+PC !
+;
+
+But this is quite involved. Again, the code needs to correctly handle the stack operations and the return address.
+
+This shows that implementing all the opcodes is quite complex, but with careful planning, it's manageable.
+
+Another thing to consider is the decimal mode (D flag) in the status register. Some instructions like ADC and SBC behave differently when the D flag is set. However, for a basic emulator, maybe this can be ignored, or handled later.
+
+Now, putting all this together, the plan is:
+
+1. Research and understand the 6502 architecture and instruction set.
+
+2. Set up Gforth environment with variables for CPU state and memory.
+
+3. Create the opcode dispatch table (array of xts).
+
+4. Implement handlers for basic opcodes (LDA immediate, BRK, PHA, PLA, JSR, etc.).
+
+5. Implement the fetch-decode-execute loop.
+
+6. Test with simple programs.
+
+7. Expand to handle more opcodes and addressing modes.
+
+8. Implement additional features like interrupts, decimal mode, etc.
+
+9. Debug and optimize.
+
+Potential challenges:
+
+- Correctly handling all addressing modes and their operand fetching.
+
+- Managing the PC correctly for each instruction.
+
+- Correctly updating the status flags after each operation.
+
+- Handling stack operations for JSR, RTS, PHA, PLA, etc.
+
+- Ensuring that memory accesses are correctly handled (little-endian for addresses, etc.)
+
+- Testing and debugging the emulator, as it's easy to have off-by-one errors or incorrect flag settings.
+
+Another consideration: the 6502 uses little-endian for addresses. For example, when storing a 16-bit address, the low byte is stored first, then the high byte. This is important for instructions like LDA absolute, which require reading the low and high bytes in the correct order.
+
+In Gforth, when reading a 16-bit address from memory, the code must first read the low byte, then the high byte, and combine them as (high_byte << 8) | low_byte.
+
+Similarly, when writing a 16-bit address, the low byte is written first, then the high byte.
+
+This needs to be handled correctly in the handlers for instructions that use absolute addressing.
+
+Now, considering all this, the plan seems feasible, though time-consuming. The key steps are setting up the data structures, implementing the dispatch table, and writing the handlers for each opcode, carefully handling the addressing modes and updating the PC and status flags correctly.
+...done thinking.
+
+### Plan to Build a 6502 Emulator Using Gforth
+
+---
+
+#### **1. Research and Understand the 6502 Architecture**
+- **Study the 6502 Instruction Set**: Familiarize yourself with the 56 opcodes, addressing modes (immediate, absolute, zero page, indexed, etc.), and their behavior.
+- **Understand the CPU Registers**:
+- Accumulator (A), X, Y registers.
+- Program Counter (PC), Stack Pointer (SP), Status Register (flags: Carry, Zero, Interrupt Disable, etc.).
+- **Memory Layout**: The 6502 uses a 16-bit address bus (64KB of memory), with the stack located at $0100–$01FF (page 1).
+
+---
+
+#### **2. Set Up Gforth Environment**
+- **Define CPU State Variables**:
+```forth
+VARIABLE A        \ Accumulator
+VARIABLE X        \ X register
+VARIABLE Y        \ Y register
+VARIABLE PC       \ Program Counter
+VARIABLE SP       \ Stack Pointer
+VARIABLE STATUS   \ Status Register (bitfield)
+```
+- **Initialize Memory Array**:
+```forth
+CREATE MEMORY 65536 ALLOT  \ 64KB memory
+```
+
+---
+
+#### **3. Create Opcode Dispatch Table**
+- **Create an Array for Opcode Handlers**:
+```forth
+CREATE opcode-table 256 ALLOT  \ 256 entries for each possible opcode
+```
+- **Populate the Table with Handlers**:
+```forth
+' lda-immediate 0xA9 opcode-table + !  \ Map opcode 0xA9 (LDA immediate) to handler
+' brk 0x00 opcode-table + !           \ Map opcode 0x00 (BRK) to handler
+```
+
+---
+
+#### **4. Implement Opcode Handlers**
+- **LDA Immediate (Load Accumulator with Immediate Value)**:
+```forth
+: lda-immediate ( -- )
+PC @ 1+ dup MEMORY + @  \ Fetch operand (1 byte)
+A !                     \ Store in A
+PC @ 2 + dup PC !       \ Update PC (instruction is 2 bytes)
+0 0 0 0 0 0 0 0        \ Placeholder for flag updates
+;
+```
+- **BRK (Break Instruction)**:
+```forth
+: brk ( -- )
+running 0 !  \ Signal emulator to halt
+;
+```
+- **PHA (Push Accumulator to Stack)**:
+```forth
+: pha ( -- )
+SP @ 1- dup SP !  \ Decrement SP
+A @ 256 + dup MEMORY + !  \ Store A at $0100 + SP
+;
+```
+- **PLA (Pull Accumulator from Stack)**:
+```forth
+: pla ( -- )
+SP @ dup 256 + dup MEMORY + @ A !  \ Read from stack
+SP @ 1+ dup SP !  \ Increment SP
+;
+```
+- **JSR (Jump to Subroutine)**:
+```forth
+: jsr ( -- )
+PC @ 1+ dup MEMORY + @  \ Low byte of target address
+PC @ 1+ dup MEMORY + @  \ High byte of target address
+( Combine into 16-bit address )
+PC @ 2 +  \ Return address (PC + 2)
+SP @ 1- dup SP !  \ Push high byte of return address
+256 + dup MEMORY + !  \ Store high byte
+SP @ 1- dup SP !  \ Push low byte of return address
+256 + dup MEMORY + !  \ Store low byte
+( High byte << 8 | Low byte ) PC !  \ Set PC to target address
+;
+```
+
+---
+
+#### **5. Implement Fetch-Decode-Execute Loop**
+- **Run Loop**:
+```forth
+VARIABLE running  \ 1 = running, 0 = halted
+
+: run ( -- )
+running @ IF
+BEGIN
+PC @ dup MEMORY + @  \ Fetch opcode
+opcode-table + @ execute  \ Execute handler
+AGAIN
+THEN
+;
+```
+
+---
+
+#### **6. Test with Simple Programs**
+- **Example Test Program (LDA #5, BRK)**:
+```forth
+0xA9 0x05 0x00  \ Load 5 into A, then BRK
+```
+- **Load Program into Memory**:
+```forth
+0x1000 MEMORY + ! 0xA9
+0x1001 MEMORY + ! 0x05
+0x1002 MEMORY + ! 0x00
+PC 0x1000 !  \ Set PC to start address
+running 1 !  \ Start emulator
+run
+```
+- **Verify A = 5** after execution.
+
+---
+
+#### **7. Expand to Handle More Instructions**
+- **Add Handlers for Additional Opcodes**:
+- `LDA absolute`, `LDA zero page`, `ADC`, `SBC`, `AND`, etc.
+- Implement addressing modes (e.g., absolute, indexed indirect, etc.).
+- **Update Flag Logic**:
+- After operations, update the Status Register (e.g., Zero, Negative flags).
+
+---
+
+#### **8. Implement Advanced Features**
+- **Decimal Mode (D flag)**: Adjust `ADC` and `SBC` behavior when D is set.
+- **Interrupt Handling**: Implement `RTI`, `IRQ`, and `NMI`.
+- **Branch Instructions**: Support `BCC`, `BCS`, `BEQ`, etc., with relative addressing.
+
+---
+
+#### **9. Debug and Optimize**
+- **Use Gforth Debugging Tools**:
+- Use `.` to inspect variables.
+- Use `TRACE` to step through execution.
+- **Test Edge Cases**:
+- Overflow, underflow, stack underflow/overflow.
+- Complex addressing modes (e.g., indirect indexed).
+
+---
+
+### Summary
+This plan outlines the steps to build a 6502 emulator in Gforth, starting from setting up the CPU state and memory, through implementing opcode handlers and the fetch-decode-execute loop, to testing and expanding the emulator. The key challenges involve handling addressing modes, updating flags, and managing the stack, but with careful implementation, a functional emulator can be achieved.
+
+total duration:       9m0.5670694s
+load duration:        13.3081576s
+prompt eval count:    25 token(s)
+prompt eval duration: 289.217ms
+prompt eval rate:     86.44 tokens/s
+eval count:           8988 token(s)
+eval duration:        8m46.965262s
+eval rate:            17.06 tokens/s
+
+NAME         ID              SIZE     PROCESSOR         CONTEXT    RUNNER      UNTIL
+qwen3:14b    bdbd181c33f2    16 GB    8%/92% CPU/GPU    40960      llamacpp    4 minutes from now

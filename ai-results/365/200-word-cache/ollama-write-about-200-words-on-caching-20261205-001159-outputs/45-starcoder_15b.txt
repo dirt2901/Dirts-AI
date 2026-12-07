@@ -1,0 +1,44 @@
+and performance.
+'''
+
+from . import *
+
+def main():
+
+app = Flask(__name__)
+cache.init_app(app)
+
+@app.route('/cached_view')
+@cache.cached(timeout=10)
+def cached_view():
+return "hello, world"
+
+@app.route('/uncached_view')
+def uncached_view():
+return "hello, world"
+
+with app.test_request_context():
+for i in range(1, 10):
+assert cached_view.uncached() != uncached_view()
+time.sleep(1)
+
+with app.test_request_context():
+for i in range(1, 10):
+assert cached_view.uncached() == uncached_view()
+time.sleep(1)
+
+if __name__ == '__main__':
+main()
+
+
+total duration:       38.1940319s
+load duration:        11.9411792s
+prompt eval count:    9 token(s)
+prompt eval duration: 449.434ms
+prompt eval rate:     20.03 tokens/s
+eval count:           194 token(s)
+eval duration:        25.795068s
+eval rate:            7.52 tokens/s
+
+NAME             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:15b    fc59c84e00c5    9.4 GB    100% CPU     8192       llamacpp    4 minutes from now

@@ -1,0 +1,2474 @@
+.
+
+I'm using a custom gforth build from the latest gforth git head. It's quite slow though. I'm looking at using the one in https://github.com/gforth/gforth but I don't have a clean test build yet.
+
+My goal is to have a 6502 emulator and an assembler. This will allow me to add new platforms as they come out, and then have a small language to build them with.
+
+The assembler will take a file and produce the binary. The emulator will take the binary and start it. I'm thinking of using the binary protocol and the existing 6502 emulator. This way it's easy to write a new platform and have it work right away.
+
+I'm very interested in this project and the idea of building 6502 emulators and assemblers.
+<issue_comment>username_1: Hello @username_0,
+
+Yes, the emulator and the assembler are something that I have been thinking about recently. I'm not familiar with the 6502 architecture, but I know there are several different flavors.
+
+I'd like to be able to have something like this:
+
+```
+#define DEMO_IMPL_6502_ASSEMBLER
+#include "demo/demos.h"
+```
+
+Which would generate:
+
+- `asm-6502.c` for the assembler
+- `emu-6502.c` for the emulator
+
+I'm not sure exactly what the interface for the assembler should look like, but in principle it should be able to take input from a file.
+
+The interface for the emulator should be very simple, I guess the main thing is the `emu6502_start` function. It should take a pointer to a memory region, the size of that region, and some options. The options should be something like:
+
+```
+#define DEMO_IMPL_6502_EMULATOR
+#include "demo/demos.h"
+
+void emu6502_start(uint8_t *memory, size_t size, uint32_t options);
+```
+
+It might also be useful to be able to run the emulator from within the terminal using `demo6502-cli`.
+<issue_comment>username_0: I have a prototype assembler working but it's very slow. I've made a lot of progress in the last few days but it's still very slow.
+<issue_comment>username_0: I'm looking at writing an assembler as part of the assembler and emulator. I'll make a new repo and link it to this one when it's done.
+<issue_comment>username_1: I'm not sure what you mean by "assembler". You mean to generate C code that is the actual "assembler"? (I'm thinking of the [6502 Assembly Language](http://6502.org/tutorials/6502_assembly.php) itself.)
+
+I'm not sure what you mean by "slow". How fast is it?
+<issue_comment>username_0: Yes, I'm talking about the 6502 assembler. I'm planning to use the one in https://github.com/gforth/gforth but it's slow.
+
+I'm working on a prototype assembler and it's very fast, but it's still very slow. It's not that fast that I want it to be. I'm looking at writing a c implementation of an assembler and an emulator and make it as fast as possible.
+
+I'm not sure how well I understood the 6502 architecture so I'm still working on that. I have a prototype of an emulator and assembler that can execute the 6502 instructions and it's very fast, but I haven't done much work on the assembler yet.
+<issue_comment>username_1: Yes, this is definitely on my roadmap. I'm working on an assembler that generates the 6502 opcodes themselves, but I haven't had time to work on it lately.
+<issue_comment>username_0: My prototype is still very slow though and I'm still working on it. I'm not even sure what I'm doing yet.
+<issue_comment>username_0: Ok, it's done. Here's the repo:
+
+https://github.com/username_0/sixtyfive-asm
+
+I'm not sure what I'm doing in the emulator. I just implemented a few of the instructions and it works. But it's very slow and doesn't do anything other than execute the instructions in order and print the results.
+
+I don't know how to test it. I just put the files together and then ran `demo6502-cli --asm-dir asm/`.
+
+I'm not sure what else I should do to test it.
+
+I'm still working on the assembler. It's very slow right now. I don't have a good plan yet. The assembler is going to take a source file and produce a binary and then run the binary in the emulator. I don't want to have to generate the binary from the source file and then run it.
+<issue_comment>username_1: You can build and run `demo6502-cli` in `bin/demo6502-cli`, but you would need to compile `asm/demo-asm.c` and `asm/asm-6502.c` first.
+
+If you just want to test the assembler, you can use the `asm-example` project in `demo/`. You'll need to add the `-DASM_EXAMPLE` define to `Makefile` first.
+
+Then you can run `make` in `asm-example` and it should produce an executable named `demo-asm` in `asm-example/bin/`.
+<issue_comment>username_0: Ok, I'll take a look at `asm-example`.
+<issue_comment>username_0: Ok, I finally got it working. I made a lot of progress but it's still very slow. I'm going to keep working on it.
+
+I think I understand enough of the 6502 to start looking at the 6502 assembler.
+<issue_comment>username_1: Awesome! I'll try to get a release out today or tomorrow with the assembler.
+<issue_comment>username_1: @username_0 I've made a release of the assembler, and it's in the `asm-assembler` branch.
+
+https://github.com/username_1/6502/tree/asm-assembler
+
+I would love to get your feedback on this.
+<issue_comment>username_1: I've just got some time to work on this, and I've made a lot of progress. I've made an assembler for the 6502, but it's still quite slow. I haven't made any changes to the emulator yet.
+
+I've got the assembler running on my machine, and it seems to be quite fast. I've made some changes to the demo code to load the binary file and run it, but I'm still having trouble getting it to work on my machine.
+
+If you are interested in helping, I'd really appreciate it.
+<issue_comment>username_0: Ok, I'll take a look at the branch and try to get it working.
+<issue_comment>username_1: @username_0 I've just merged the assembler branch into the main branch, so you should be able to just compile `asm/asm-example` and `asm/demo-asm` as normal. `demo-asm` should run the example from the `asm-example` project.
+<issue_comment>username_0: Ok, I'm trying to use the branch but I'm getting a build error. I'm not sure what I'm doing wrong.
+
+```
+C:\Users\username_0\Desktop\6502\asm\asm-example>make clean && make
+rm -rf bin
+rm -f bin/demo-asm
+rm -f bin/demo-asm.o
+rm -f bin/demo-asm.d
+rm -f bin/demo-asm.s
+rm -rf bin/asm-6502
+rm -f bin/asm-6502.o
+rm -f bin/asm-6502.d
+rm -f bin/asm-6502.s
+rm -rf bin/demo-asm
+gcc -c  -Iinc -m6502 -o bin/asm-6502.o bin/asm-6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+```
+<issue_comment>username_1: Yeah, sorry about that. `asm-example` needs to be built in a particular way that the 6502 assembler is. You can see that the `asm-example` project uses a `Makefile` that runs the `build.sh` script which uses a `build-for-assembler.sh` script to compile the assembler and the emulator.
+
+This should work:
+
+```
+cd asm-example
+sh ./build.sh
+```
+<issue_comment>username_1: @username_0 Any luck?
+<issue_comment>username_0: I'll be able to work on it on Monday.
+<issue_comment>username_0: Ok, I've got it working but I'm not sure what I'm doing. I get a segmentation fault error. I'm going to try to build a binary from a source file.
+
+```
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+```
+<issue_comment>username_1: What are you doing? If you are doing `make run`, then it's not going to work, because it will try to start the emulator and fail because the binary hasn't been compiled yet.
+<issue_comment>username_1: If you want to test that it works, you can compile the binary and then run it from a debugger.
+<issue_comment>username_0: Ok, I've got it working now. I've built the binary using `bin\build-for-assembler.sh` and then I copied it to `C:\Users\username_0\Desktop\6502\emu6502\bin\bin\bin\emu6502.exe`. It's crashing for me now.
+
+```
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+[Truncated]
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+```
+<issue_comment>username_1: You are still missing the `demo-asm` binary. You need to run `make run` in the main directory.
+
+```
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>bin\build-for-assembler.sh
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>make run
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/asm-6502.a ...
+Building emulator
+Building in emu6502.
+/c/Users/username_0/Desktop/6502/emu6502>gforth -i -C -g -O3 -b -c -f bin/emu6502.fth bin/asm-6502.a
+Compiling bin/emu6502.fth ...
+Compiling bin/asm-6502.a ...
+Compiling bin/emu6502.a ...
+gcc -c  -Iinc -m6502 -o bin/emu6502.o bin/emu6502.c
+gcc -c  -Iinc -m6502 -o bin/demo-asm.o bin/demo-asm.c
+gcc -o bin/demo-asm bin/asm-6502.o bin/demo-asm.o -m6502
+ar -rs bin/asm-6502.a bin/asm-6502.o
+ar: bin/asm-6502.a: No such file or directory
+make: *** [asm-example-makefile:13: bin/asm-6502.a] Error 1
+C:\Users\username_0\Desktop\6502\asm\asm-example>
+C:\Users\username_0\Desktop\6502\asm\asm-example>make run
+Build assembler
+Building in asm-6502.
+/c/Users/username_0/Desktop/6502/asm-6502>gforth -i -C -g -O3 -b -c -f bin/asm-6502.fth bin/asm-6502.a
+Compiling bin/asm-6502.fth ...
+Compiling bin/Desktop/asm-fasm
+#include-
+#
+#-
+#
+# -
+[Truncated
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+##
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+#
+
+#
+
+
+#
+#@
+
+
+#
+name
+
+
+
+
+_
+
+
+#
+#
+
+
+
+
+
+
+#
+
+
+-
+
+#
+#
+<gh_stars>
+
+#
+#def
+
+
+
+-
+
+
+
+
+set<gh_stars>
+
+#
+
+
+#def
+#
+<filename>
+#
+0
+
+total duration:       3m20.2731757s
+load duration:        4.4415688s
+prompt eval count:    16 token(s)
+prompt eval duration: 69.754ms
+prompt eval rate:     229.38 tokens/s
+eval count:           12365 token(s)
+eval duration:        3m15.758093s
+eval rate:            63.16 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:3b    847e5a7aa26f    2.0 GB    100% GPU     8192       llamacpp    4 minutes from now

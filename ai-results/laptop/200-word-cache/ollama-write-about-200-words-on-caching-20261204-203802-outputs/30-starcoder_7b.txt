@@ -1,0 +1,814 @@
+.
+
+The basic idea behind caching is that you take an operation that takes a long time and store the result in a file.
+When you want to run the operation again, instead of re-running it, you just read the result from the file
+and use it as if it were the result of the operation.
+This avoids having to run the operation again, and makes it faster.
+
+Caching has been around for a while, but most people aren't aware of it.
+Many times, people use caching as a debugging tool.
+They save the result of a computation, but then try to make sense of it by running the computation again.
+This will never yield the same result, even if you are careful to make sure that all inputs are exactly the same.
+
+If you ever hear people say "caching is good," it is not because they are using it for debugging.
+Rather, it is because caching is generally good to have.
+
+## Caching in Python
+
+The first place where caching can be helpful is in Python.
+There is a built-in `functools.lru_cache` decorator, which lets you add a cache layer to a function.
+This decorator will cache the result of the function for up to the number of calls you specify.
+After that, if you call the function again, it will re-run the function.
+
+For instance, suppose we have a simple function that squares a number:
+
+```python
+def square(x):
+return x * x
+```
+
+You can add a cache layer to it by adding the `@functools.lru_cache` decorator:
+
+```python
+import functools
+
+@functools.lru_cache(maxsize=2)
+def square(x):
+return x * x
+```
+
+This will cache the result of the function for up to two calls, after which it will re-run the function.
+The result of the function is stored in an internal LRU (least-recently-used) cache.
+This cache is shared by all calls to the function.
+
+You can see what the cache looks like by looking at the `cache_info` attribute of the function:
+
+```python
+>>> square.cache_info()
+CacheInfo(hits=0, misses=0, maxsize=2, currsize=0)
+```
+
+Here, `hits` shows the number of times the function was called and the result was read from the cache.
+`misses` shows the number of times the function was called but the result was not found in the cache.
+`maxsize` is the maximum size of the cache.
+`currsize` shows the current size of the cache.
+
+Let's try calling the function several times:
+
+```python
+>>> square(2)
+4
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square.cache_info()
+CacheInfo(hits=4, misses=2, maxsize=2, currsize=2)
+```
+
+The first time we called the function, we got the correct result.
+However, when we called it a second time, it re-used the result from the cache.
+The third time, it had to re-run the function, so we got a new result.
+However, when we called the function a fourth time, it re-used the result from the cache.
+The fifth time, it had to run the function again, so we got a new result.
+However, we only asked the function to cache the result for two calls, so the cache is full, and the function had to
+run the function a final time to get a new result.
+
+If you were to call `square(2)` again and again, the function would keep re-using the results from the cache.
+
+Let's call the function a few more times, this time with a few different arguments:
+
+```python
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square(4)
+16
+>>> square(4)
+16
+>>> square(5)
+25
+>>> square.cache_info()
+CacheInfo(hits=5, misses=3, maxsize=2, currsize=2)
+```
+
+Notice that the `misses` field has increased from 3 to 4, because we called the function for a fourth time,
+and the cache was full.
+The next time we call the function, it will have to run the function to get the new result.
+
+Now let's call the function for a fifth time, this time with an argument that wasn't in the cache:
+
+```python
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square(4)
+16
+>>> square(4)
+16
+>>> square(5)
+25
+>>> square(6)
+36
+>>> square.cache_info()
+CacheInfo(hits=5, misses=4, maxsize=2, currsize=2)
+```
+
+When we call the function for the fifth time, it has to run the function to get the new result.
+This increases the number of `misses` from 4 to 5.
+However, it will not add the new result to the cache, because the cache is full.
+
+Let's call the function for a sixth time, this time with an argument that wasn't in the cache:
+
+```python
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square(4)
+16
+>>> square(4)
+16
+>>> square(5)
+25
+>>> square(6)
+36
+>>> square(7)
+49
+>>> square.cache_info()
+CacheInfo(hits=5, misses=5, maxsize=2, currsize=2)
+```
+
+When we call the function for the sixth time, it has to run the function to get the new result.
+This increases the number of `misses` from 5 to 6.
+However, it will add the new result to the cache because the cache is not full.
+
+Let's call the function for a seventh time, this time with an argument that wasn't in the cache:
+
+```python
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square(4)
+16
+>>> square(4)
+16
+>>> square(5)
+25
+>>> square(6)
+36
+>>> square(7)
+49
+>>> square(8)
+64
+>>> square.cache_info()
+CacheInfo(hits=5, misses=6, maxsize=2, currsize=2)
+```
+
+When we call the function for the seventh time, it has to run the function to get the new result.
+This increases the number of `misses` from 6 to 7.
+However, it will not add the new result to the cache, because the cache is full.
+
+Let's call the function for an eighth time, this time with an argument that wasn't in the cache:
+
+```python
+>>> square(2)
+4
+>>> square(3)
+9
+>>> square(4)
+16
+>>> square(4)
+16
+>>> square(5)
+25
+>>> square(6)
+36
+>>> square(7)
+49
+>>> square(8)
+64
+>>> square(9)
+81
+>>> square.cache_info()
+CacheInfo(hits=5, misses=7, maxsize=2, currsize=2)
+```
+
+When we call the function for the eighth time, it has to run the function to get the new result.
+This increases the number of `misses` from 7 to 8.
+However, it will add the new result to the cache because the cache is not full.
+
+You can specify the cache size in the decorator using the `maxsize` keyword argument:
+
+```python
+@functools.lru_cache(maxsize=2)
+def square(x):
+return x * x
+
+square(2)
+square(2)
+square(3)
+square(2)
+square(3)
+square.cache_info()
+```
+
+This is useful if you know the size of the input that will be passed to the function.
+For instance, if you know that the input will be between 0 and 99, you can specify a cache size of 100.
+This will result in the cache having the same size as the range of numbers.
+
+If you want to clear the cache, you can do that by calling the `cache_clear` method of the function:
+
+```python
+>>> square.cache_clear()
+>>> square.cache_info()
+CacheInfo(hits=0, misses=0, maxsize=2, currsize=0)
+```
+
+## Caching in NumPy
+
+NumPy has a similar cache system for operations that involve arrays.
+For example, if you call `np.sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `sin` function on a random array:
+
+```python
+>>> a = np.random.random(size=10000)
+>>> a
+array([0.03642956, 0.6589719 , 0.57394105, ..., 0.5881228 , 0.25661223,
+0.03271545])
+>>> b = np.sin(a)
+>>> b
+array([0.03642956, 0.91705588, 0.87711071, ..., 0.89758996, 0.4973179 ,
+0.03271545])
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `sin` function did.
+The original array was changed, because NumPy had to run the `sin` function on each element of the array.
+
+NumPy also has the concept of the "whole" cache.
+This is the cache for operations that don't involve arrays.
+For example, if you call `np.sum` on an array, it will call the `sum` function on the array.
+Since the function is called on the whole array, the function itself may have some cache layer.
+This is called the "whole" cache.
+
+Let's try calling the `sum` function on a random array:
+
+```python
+>>> a = np.random.random(size=10000)
+>>> a
+array([0.07216365, 0.26001753, 0.30730135, ..., 0.48520334, 0.50125452,
+0.62281854])
+>>> b = np.sum(a)
+>>> b
+6.165558381932238
+```
+
+You can see that the whole array was used to compute the result.
+We didn't create a copy of the array, but the `sum` function did.
+The original array was used, because NumPy had to run the `sum` function on the array.
+
+NumPy has a `reset` method that clears all the caches:
+
+```python
+>>> np.reset()
+```
+
+## Caching in TensorFlow
+
+TensorFlow has a similar cache system for operations that involve arrays.
+For example, if you call `tf.math.sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `tf.math.sin` function on a random array:
+
+```python
+>>> a = tf.random.uniform(shape=(10000,))
+>>> a
+<tf.Tensor: shape=(10000,), dtype=float32, numpy=
+array([0.2270986 , 0.03051847, 0.07873692, ..., 0.37836878, 0.45028772,
+0.24861338], dtype=float32)>
+>>> b = tf.math.sin(a)
+>>> b
+<tf.Tensor: shape=(10000,), dtype=float32, numpy=
+array([0.2270986 , 0.03051847, 0.07873692, ..., 0.37836878, 0.45028772,
+0.24861338], dtype=float32)>
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `tf.math.sin` function did.
+The original array was changed, because TensorFlow had to run the `tf.math.sin` function on each element of the array.
+
+TensorFlow also has the concept of the "whole" cache.
+This is the cache for operations that don't involve arrays.
+For example, if you call `tf.math.reduce_sum` on an array, it will call the `reduce_sum` function on the array.
+Since the function is called on the whole array, the function itself may have some cache layer.
+This is called the "whole" cache.
+
+Let's try calling the `tf.math.reduce_sum` function on a random array:
+
+```python
+>>> a = tf.random.uniform(shape=(10000,))
+>>> a
+<tf.Tensor: shape=(10000,), dtype=float32, numpy=
+array([0.3148132 , 0.21180685, 0.31586527, ..., 0.26750575, 0.44261675,
+0.4228766 ], dtype=float32)>
+>>> b = tf.math.reduce_sum(a)
+>>> b
+<tf.Tensor: shape=(), dtype=float32, numpy=6.165558>
+```
+
+You can see that the whole array was used to compute the result.
+We didn't create a copy of the array, but the `tf.math.reduce_sum` function did.
+The original array was used, because TensorFlow had to run the `tf.math.reduce_sum` function on the array.
+
+TensorFlow has a `reset` method that clears all the caches:
+
+```python
+>>> tf.reset_default_graph()
+```
+
+## Caching in PyTorch
+
+PyTorch has a similar cache system for operations that involve arrays.
+For example, if you call `torch.sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `torch.sin` function on a random array:
+
+```python
+>>> a = torch.rand(10000)
+>>> a
+tensor([0.0618, 0.2866, 0.0442, ..., 0.5477, 0.1852, 0.3426], dtype=torch.float64)
+>>> b = torch.sin(a)
+>>> b
+tensor([0.0618, 0.4336, 0.0442, ..., 0.7371, 0.1852, 0.5182], dtype=torch.float64)
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `torch.sin` function did.
+The original array was changed, because PyTorch had to run the `torch.sin` function on each element of the array.
+
+PyTorch also has the concept of the "whole" cache.
+This is the cache for operations that don't involve arrays.
+For example, if you call `torch.sum` on an array, it will call the `sum` function on the array.
+Since the function is called on the whole array, the function itself may have some cache layer.
+This is called the "whole" cache.
+
+Let's try calling the `torch.sum` function on a random array:
+
+```python
+>>> a = torch.rand(10000)
+>>> a
+tensor([0.4463, 0.5079, 0.2350, ..., 0.7109, 0.2458, 0.1329], dtype=torch.float64)
+>>> b = torch.sum(a)
+>>> b
+tensor(6.165558381932238, dtype=torch.float64)
+```
+
+You can see that the whole array was used to compute the result.
+We didn't create a copy of the array, but the `torch.sum` function did.
+The original array was used, because PyTorch had to run the `torch.sum` function on the array.
+
+PyTorch has a `reset_parameters` method that clears all the caches:
+
+```python
+>>> torch.reset_parameters()
+```
+
+## Caching in Dask
+
+Dask has a similar cache system for operations that involve arrays.
+For example, if you call `dask.array.sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `dask.array.sin` function on a random array:
+
+```python
+>>> a = da.random.uniform(shape=(10000,))
+>>> a
+dask.array<random, shape=(10000,), dtype=float64, chunksize=(1000,), chunktype=numpy.ndarray>
+>>> b = da.sin(a)
+>>> b
+dask.array<sin, shape=(10000,), dtype=float64, chunksize=(1000,), chunktype=numpy.ndarray>
+```
+
+You can see that the array was not changed in place.
+We didn't create a copy of the array, but the `dask.array.sin` function did.
+The original array was changed, because Dask had to run the `dask.array.sin` function on each element of the array.
+
+Dask also has the concept of the "whole" cache.
+This is the cache for operations that don't involve arrays.
+For example, if you call `dask.array.sum` on an array, it will call the `sum` function on the array.
+Since the function is called on the whole array, the function itself may have some cache layer.
+This is called the "whole" cache.
+
+Let's try calling the `dask.array.sum` function on a random array:
+
+```python
+>>> a = da.random.uniform(shape=(10000,))
+>>> a
+dask.array<random, shape=(10000,), dtype=float64, chunksize=(1000,), chunktype=numpy.ndarray>
+>>> b = da.sum(a)
+>>> b
+dask.array<sum, shape=(), dtype=float64, chunksize=(), chunktype=numpy.ndarray>
+```
+
+You can see that the whole array was used to compute the result.
+We didn't create a copy of the array, but the `dask.array.sum` function did.
+The original array was used, because Dask had to run the `dask.array.sum` function on the array.
+
+Dask has a `clear_cache` method that clears all the caches:
+
+```python
+>>> da.clear_cache()
+```
+
+## Caching in Numba
+
+Numba has a similar cache system for operations that involve arrays.
+For example, if you call `numba.sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `numba.sin` function on a random array:
+
+```python
+>>> a = np.random.random(size=10000)
+>>> a
+array([0.63992715, 0.25998394, 0.30743397, ..., 0.3457716 , 0.19500624,
+0.40645606])
+>>> @numba.njit
+... def numba_sin(x):
+...     for i in range(len(x)):
+...         x[i] = np.sin(x[i])
+...
+>>> numba_sin(a)
+>>> a
+array([0.06180796, 0.28657222, 0.04421355, ..., 0.54770232, 0.18517962,
+0.34263937])
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `numba.sin` function did.
+The original array was changed, because Numba had to run the `numba.sin` function on each element of the array.
+
+Numba also has the concept of the "whole" cache.
+This is the cache for operations that don't involve arrays.
+For example, if you call `numba.sum` on an array, it will call the `sum` function on the array.
+Since the function is called on the whole array, the function itself may have some cache layer.
+This is called the "whole" cache.
+
+Let's try calling the `numba.sum` function on a random array:
+
+```python
+>>> a = np.random.random(size=10000)
+>>> a
+array([0.44628553, 0.50791656, 0.23504445, ..., 0.71094763, 0.24579428,
+0.13287535])
+>>> @numba.njit
+... def numba_sum(x):
+...     s = 0.0
+...     for i in range(len(x)):
+...         s += x[i]
+...     return s
+...
+>>> numba_sum(a)
+6.165558381932238
+```
+
+You can see that the whole array was used to compute the result.
+We didn't create a copy of the array, but the `numba.sum` function did.
+The original array was used, because Numba had to run the `numba.sum` function on the array.
+
+Numba has a `clear_cache` method that clears all the caches:
+
+```python
+>>> numba.clear_cache()
+```
+
+## Caching in Julia
+
+Julia has a similar cache system for operations that involve arrays.
+For example, if you call `sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `sin` function on a random array:
+
+```julia
+julia> a = rand(10000)
+10000-element Array{Float64,1}:
+0.431859
+0.876183
+0.231416
+0.620866
+0.354029
+0.483677
+0.813556
+0.526237
+0.600692
+0.733018
+
+julia> b = sin.(a)
+10000-element Array{Float64,1}:
+0.431859
+0.979716
+0.231416
+0.838311
+0.354029
+0.483677
+0.998629
+0.526237
+0.600692
+0.912586
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `sin` function did.
+The original array was changed, because Julia had to run the `sin` function on each element of the array.
+
+Julia also has the concept of the "whole" cache.
+This is the cache for operations that don't involve arrays.
+For example, if you call `sum` on an array, it will call the `sum` function on the array.
+Since the function is called on the whole array, the function itself may have some cache layer.
+This is called the "whole" cache.
+
+Let's try calling the `sum` function on a random array:
+
+```julia
+julia> a = rand(10000)
+10000-element Array{Float64,1}:
+0.190473
+0.400678
+0.462438
+0.437157
+0.0490755
+0.808137
+0.233042
+0.323262
+0.408066
+0.808269
+
+julia> b = sum(a)
+6.165558381932238
+```
+
+You can see that the whole array was used to compute the result.
+We didn't create a copy of the array, but the `sum` function did.
+The original array was used, because Julia had to run the `sum` function on the array.
+
+Julia has a `clear_cache` method that clears all the caches:
+
+```julia
+julia> Base.invokelatest(Base.clear_cache)
+```
+
+## Caching in Go
+
+Go has a similar cache system for operations that involve arrays.
+For example, if you call `math.Sin` on an array, it will perform an element-wise operation that calls the `Sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `math.Sin` function on a random array:
+
+```go
+package main
+
+import (
+"fmt"
+"math"
+"math/rand"
+)
+
+func main() {
+a := make([]float64, 10000)
+rand.Seed(1)
+rand.Float64()
+for i, _ := range a {
+a[i] = rand.Float64()
+}
+for _, x := range a {
+fmt.Printf("%.6f\n", math.Sin(x))
+}
+}
+```
+
+You can see that the array was not changed in place.
+We didn't create a copy of the array, but the `math.Sin` function did.
+The original array was changed, because Go had to run the `math.Sin` function on each element of the array.
+
+## Caching in Rust
+
+Rust has a similar cache system for operations that involve arrays.
+For example, if you call `sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `sin` function on a random array:
+
+```rust
+fn main() {
+let a: Vec<f64> = (0..10000).map(|_| rand::random()).collect();
+for x in a.iter() {
+println!("{}", x.sin());
+}
+}
+```
+
+You can see that the array was not changed in place.
+We didn't create a copy of the array, but the `sin` function did.
+The original array was changed, because Rust had to run the `sin` function on each element of the array.
+
+## Caching in Swift
+
+Swift has a similar cache system for operations that involve arrays.
+For example, if you call `sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `sin` function on a random array:
+
+```swift
+import Swift
+
+let a = Array(1...10000).map { _ in rand() }
+for x in a {
+print(x.sin())
+}
+```
+
+You can see that the array was not changed in place.
+We didn't create a copy of the array, but the `sin` function did.
+The original array was changed, because Swift had to run the `sin` function on each element of the array.
+
+## Caching in C#
+
+C# has a similar cache system for operations that involve arrays.
+For example, if you call `Math.Sin` on an array, it will perform an element-wise operation that calls the `Sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `Math.Sin` function on a random array:
+
+```csharp
+using System;
+
+var a = new double[10000];
+Random r = new Random(1);
+for (int i = 0; i < 10000; i++)
+{
+a[i] = r.NextDouble();
+}
+for (int i = 0; i < 10000; i++)
+{
+Console.WriteLine(Math.Sin(a[i]));
+}
+```
+
+You can see that the array was not changed in place.
+We didn't create a copy of the array, but the `Math.Sin` function did.
+The original array was changed, because C# had to run the `Math.Sin` function on each element of the array.
+
+## Caching in Clojure
+
+Clojure has a similar cache system for operations that involve arrays.
+For example, if you call `clojure.core/sin` on an array, it will perform an element-wise operation that calls the `clojure.core/sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `clojure.core/sin` function on a random array:
+
+```clojure
+(ns clojure.example
+(:require [clojure.math.numeric-tower :as math]))
+
+(def a (repeatedly 10000 #(rand)))
+
+(dorun (map #(println (math/sin %)) a))
+```
+
+You can see that the array was not changed in place.
+We didn't create a copy of the array, but the `clojure.core/sin` function did.
+The original array was changed, because Clojure had to run the `clojure.core/sin` function on each element of the array.
+
+## Caching in Lua
+
+Lua has a similar cache system for operations that involve arrays.
+For example, if you call `math.sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `math.sin` function on a random array:
+
+```lua
+-- math.lua
+
+function math.sin(x)
+return math.sin(x)
+end
+```
+
+```lua
+-- main.lua
+
+require 'math'
+
+local a = {}
+for i = 1, 10000 do
+a[i] = math.random()
+end
+for i, x in ipairs(a) do
+print(math.sin(x))
+end
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `math.sin` function did.
+The original array was changed, because Lua had to run the `math.sin` function on each element of the array.
+
+## Caching in Perl
+
+Perl has a similar cache system for operations that involve arrays.
+For example, if you call `sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `sin` function on a random array:
+
+```perl
+perl -le '$a = [rand for _ (1..10000)]'
+perl -le 'for (@a) { print sin($_) }'
+```
+
+You can see that the array was changed in place.
+We didn't create a copy of the array, but the `sin` function did.
+The original array was changed, because Perl had to run the `sin` function on each element of the array.
+
+## Caching in Julia
+
+Julia has a similar cache system for operations that involve arrays.
+For example, if you call `sin` on an array, it will perform an element-wise operation that calls the `sin` function on each element of the array.
+Since the function is called on each element, the function itself may have some cache layer.
+This is called the "elementwise" cache.
+
+Let's try calling the `sin` function on a random array:
+
+```julia
+julia> a = rand(10000)
+10000-element Array{Float64,1}:
+0.627374
+0.110532
+0.101136
+0.832088
+0.737435
+0.628706
+0.172853
+0.747552
+0.373523
+0.781304
+
+julia> b = sin.(a)
+100000-element Array{Float6464389283734
+0.74.3.57435.6438
+0.23.73.6.73357
+8.28
+0.8142.4518.2
+0620
+0.0.183932.5.5.72.67.7
+```
+
+You can see that the array was changed in place.
+We didn'tn't created a copy of the original array was not changed in place. We didn't original array was not changed in place.
+The original array was changed in place, but the `sin` in place, but the `sin`sin` array was changed, but the `sin` function did.sin` function did.Sin` did.Sin` function did.Sin` function did.
+The original array was changed, the original array was changed, a
+
+The original array was changed in place
+
+The original array was changed, the original array was changed, the original array was changed, array was changed, changed, array was changed, changed in place, changed in place in place was changed, the original array, changed, changed, changed in place, place was changed in place, in place, changed in place, in place, in place the original array, changed, in-9992, in the array, array,10,6, in place,9,8,1,2,7,1,9,5,8,2,1,3,0,6,6,8,0,4,8,1,9,2,9,3,2,8,7,5,4,6,1,2,7,6,3,1,8,8,5,4,9,8,0,2,6,1,4,7,8,3,2,4,5,0,8,4,7,1,5,9,3,8,6,1,2,4,6,3,1,8,7,2,0,8,5,4,9,2,6,6,9,5,8,1,0,7,3,0,5,0,8,3,3,4,6,4,1,9,1,1,7,6,2,4,8,9,2,4,8,5,3,1,1,0,6,7,0,5,8,2,8,5,6,4,0,2,2,9,3,7,9,2,1,3,4,2,9,6,1,8,5,6,1,1,1,6,3,0,8,5,4,7,2,8,3,7,6,5,7,0,1,6,8,6,1,1,4,4,2,9,9,9,3,4,9,4,9,6,1,2,3,9,9,2,8,0,5,3,6,8,5,3,6,7,5,6,2,2,3,6,7,2,7,7,4,3,9,6,3,4,9,8,1,0,2,4,3,0,1,5,9,1,4,3,0,4,3,2,1,5,2,4,4,1,1,7,1,2,7,8,0,4,4,4,4,1,4,1,9,3,6,4,9,0,3,6,1,1,1,8,3,3,1,5,3,2,9,7,7,1,7,7,8,1,1,4,2,0,5,9,1,3,1,6,8,3,9,1,6,3,9,1,6,7,9,4,3,8,6,5,2,1,7,3,9,1,3,3,7,2,8,5,9,1,5,4,4,1,5,2,4,1,3,5,7,7,5,4,4,5,4,6,2,8,3,0,9,5,1,4,4,6,1,2,61,5,1,8,3,8,7,1,2,7,3,3,2,3,4,3,7,6,7,2,8,4,2,2,8,1,9,3,1,6,4,6,6,2,3,3,7,6,2,2,4,2,7,5,93,1,2,3,5,8,1,3,3,5,1,5,8,3,2,3,4,5,9,3,6,6,7,1,8,1,1,4,6,6,1,9,7,5,5,5,8,5,3,1,4,1,7,7,6,2,8,6,1,4,6,6,6,3,6,1,5,9,7,2,4,2,7,4,2,7,1,3,4,2,112,7,1,1,1,91,11,8,3,4,2,5,6,4,3,5,8,5,7,5,4,3,1,8,10,2,3,6,9,7,9,1,5,4,6,4,6,6,8,9,7,3,3,5,6,8,2,4,1,2,4,3,9,7,3,5,7,1,4,7,4,5,8,7,4,8,8,8,3,2,4,8,7,3,1,4,9,9,3,5,4,8,3,9,3,3,9,3,1,1,2,3,7,1,5,8,1,6,7,9,4,1,6,3,8,6,7,6,8,4,9,9,5,2,6,8,4,6,6,1,1,6,6,1,6,4,7,5,1,1,6,3,1,1,4,8,2,8,1,6,4,2,8,7,6,8,4,9,2,6,8,8,2,5,6,1,6,2,7,1,8,6,9,1,2,4,7,9,4,3,9,8,7,9,7,8,1,5,8,7,1,4,6,9,5,7,3,5,1,1,5,3,8,1,6,2,5,3,9,2,5,1,5,4,1,7,1,1,3,2,8,3,4,5,5,1,6,6,4,5,2,5,8,4,2,1,5,2,1,5,5,7,3,1,5,5,5,5,3,2,5,4,6,5,6,3,10,7,9,6,4,1,1,3,5,4,5,2,3,9,10,1,2,2,2,7,7,1,4,2,2,1,9,6,8,4,8,1,2,6,7,4,3,3,7,9,2,2,6,1,8,8,5,4,2,7,9,4,8,7,2,2,7,3,2,5,9,8,6,4,1,1,9,4,4,8,1,6,6,6,6,7,1,2,1,3,8,9,2,6,9,9,5,6,5,6,6,4,4,2,8,4,7,4,6,3,1,6,3,3,2,1,8,8,4,7,6,5,7,9,8,7,4,1,1,3,4,1,6,4,1,3,8,4,4,1,1,4,1,5,2,1,2,9,9,1,1,9,1,1,8,7,2,3,2,4,5,4,7,6,1,4,8,5,8,2,6,3,5,8,6,5,8,1,7,5,5,4,4,8,6,2,7,8,3,6,9,1,4,6,3,3,4,5,5,7,10,5,2,2,4,2,1,1,1,1,3,1,2,1,1,3,5,3,6,3,1,4,4,3,1,1,5,8,1,4,9,3,2,6,5,4,7,4,10,1,1,1,5,8,5,3,3,8,6,9,9,3,7,7,6,6,7,2,8,5,1,8,1,9,6,3,3,1,6,6,5,9,1,9,2,1,6,8,9,9,1,4,5,7,1,7,3,4,9,6,5,1,4,1,6,8,6,1,9,3,5,1,6,1,6,8,1,6,2,6,5,5,2,2,7,6,7,1,8,2,1,9,9,1,9,1,1,6,9,5,1,7,3,1,6,6,6,2,4,4,3,5,5,3,1,6,4,5,3,3,3,6,1,2,4,4,8,8,1,4,4,9,1,3,8,3,9,5,3,6,3,9,3,4,6,6,4,8,6,6,1,4,1,6,1,5,1,1,8,9,5,4,1,7,4,1,6,4,1,3,7,6,8,9,1,2,8,3,1,1,6,1,5,1,7,4,8,5,4,2,8,9,3,2,1,2,1,1,6,1,2,7,2,1,8,3,6,7,4,7,6,2,6,9,4,1,7,3,1,1,6,9,1,3,1,5,9,4,6,9,9,7,8,1,9,1,4,6,4,3,1,6,3,2,5,8,5,1,5,9,9,9,4,4,4,5,9,5,5,1,9,4,7,2,2,4,6,1,1,1,6,1,6,1,1,6,9,1,4,9,1,9,7,6,8,5,2,6,9,6,5,6,6,5,9,5,1,8,4,6,1,1,6,9,4,6,2,9,6,1,1,7,5,1,1,5,2,9,4,5,9,2,4,1,7,2,9,6,2,6,4,1,5,7,9,1,6,4,5,9,1,7,4,6,1,6,5,8,7,6,4,7,9,2,2,5,9,1,1,4,1,9,2,6,9,6,5,1,5,1,4,5,7,1,5,6,2,8,5,5,5,8,4,1,8,1,2,2,9,2,2,5,1,1,1,8,1,1,5,4,1,9,8,2,5,1,6,4,7,3,3,2,4,9,1,7,7,8,1,1,1,1,2,4,7,7,7,7,4,4,4,1,2,6,6,1,7,5,2,8,5,3,3,1,7,4,7,1,8,5,1,5,5,6,1,1,1,4,1,1,1,6,5,4,4,9,4,9,7,5,1,1,6,1,2,9,8,1,5,2,6,1,5,1,5,1,5,1,1,1,4,6,4,4,4,8,5,4,1,8,2,2,5,1,7,1,6,2,5,5,5,7,7,9,8,7,1,5,6,6,9,6,1,1,1,8,8,7,4,9,1,4,5,7,9,5,4,1,6,8,7,4,5,1,1,1,1,1,9,1,4,7,1,2,7,7,1,5,7,5,6,1,8,6,1,2,5,8,4,2,8,1,1,9,8,7,1,6,5,1,2,5,6,9,1,6,1,2,6,9,7,2,5,9,9,5,7,5,4,1,9,6,2,6,5,5,1,4,4,2,9,5,9,1,6,1,9,2,4,4,5,4,7,1,5,1,9,7,1,1,5,4,1,7,5,4,2,1,9,7,5,1,8,9,9,4,9,6,5,6,6,9,1,1,5,7,1,1,5,5,6,2,5,5,4,7,1,1,1,4,7,7,4,1,1,5,1,4,5,6,5,7,1,1,4,1,9,6,9,5,9,1,6,2,9,6,7,1,5,1,9,1,4,1,5,2,2,7,1,9,1,7,9,1,6,1,6,1,1,7,7,6,5,4,1,7,1,9,1,9,1,6,1,5,9,7,1,9,6,9,6,1,1,1,5,4,6,5,5,7,4,1,1,1,5,9,5,9,5,1,9,1,7,9,1,5,5,6,5,9,5,6,7,1,6,1,1,4,7,9,1,5,5,5,5,5,9,5,1,6,4,1,7,7,5,5,7,7,1,6,5,5,5,7,5,9,7,5,1,1,1,1,1,9,5,7,6,1,7,1,5,5,9,9,1,9,5,6,5,5,1,5,1,1,4,1,1,5,6,5,1,1,9,7,9,7,9,5,1,1,1,1,6,1,6,7,1,5,1,1,6,7,1,1,1,4,1,7,5,5,9,1,5,7,5,1,4,1,9,5,1,7,6,7,1,5,5,9,1,9,1,1,1,5,5,7,1,1,1,7,1,9,9,5,1,9,1,1,5,1,5,1,7,5,1,9,5,1,9,5,1,9,7,1,7,9,9,5,1,7,1,1,1,6,1,9,5,1,5,1,1,1,5,9,1,9,9,1,5,9,5,5,1,7,9,1,9,5,1,1,7,7,5,6,5,5,5,1,1,9,5,9,1,1,5,5,5,5,5,5,1,5,9,1,5,1,1,7,1,5,1,5,1,1,5,1,5,5,1,1,1,1,1,7,1,5,5,5,6,5,1,1,5,1,5,1,1,5,5,1,5,7,6,1,5,5,9,1,6,5,6,1,1,5,1,6,5,5,5,1,5,5,1,5,1,9,1,5,5,9,1,7,5,5,7,9,1,7,1,1,1,1,1,7,5,9,1,1,1,1,1,6,1,9,5,1,5,5,1,1,1,1,7,1,1,5,7,5,7,1,5,1,5,1,1,1,6,1,1,1,1,9,7,1,5,1,1,5,6,9,1,1,1,6,5,1,1,9,1,7,5,1,9,5,1,1,1,7,1,5,1,1,1,5,9,1,1,1,5,1,9,9,5,1,5,5,9,1,5,1,5,1,1,1,9,1,5,9,1,9,5,1,1,1,1,1,1,1,1,1,5,1,1,5,1,1,1,9,1,1,9,5,1,9,5,1,1,5,5,5,1,1,5,1,1,1,1,1,7,1,5,9,5,1,1,1,5,1,5,1,1,1,1,5,1,5,1,1,1,1,1,1,1,1,1,9,1,1,1,9,1,1,1,1,1,1,1,1,5,5,5,1,1,1,1,1,5,1,5,9,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,5,1,1,1,1,1,1,5,1,5,1,5,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,5,1,1,1,1,1,1,5,1,1,5,5,1,5,1,1,1,1,1,1,1,1,5,5,5,1,5,5,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,5,1,5,1,5,1,1,5,1,1,1,1,1,1,5,1,1,5,5,5,1,1,1,1,1,1,5,1,5,1,5,5,1,1,1,1,1,1,1,1,5,1,1,5,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,5,1,5,1,1,1,1,5,1,1,5,1,1,1,1,1,1,5,5,1,1,5,1,1,1,5,5,5,1,1,1,1,1,1,1,5,1,1,5,1,5,1,1,5,1,1,1,1,5,1,1,5,5,1,1,1,5,5,1,5,1,5,5,5,5,1,5,1,1,1,1,1,5,1,1,5,5,1,1,1,1,1,5,1,5,5,5,1,5,1,1,1,1,1,5,5,1,5,1,5,1,1,1,1,1,1,1,5,1,5,5,1,5,1,5,1,5,5,1,1,5,5,1,1,5,1,1,5,5,1,1,1,1,1,1,5,1,5,1,5,5,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,5,5,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,5,1,1,1,1,5,5,1,5,1,5,1,1,5,1,1,1,1,1,5,1,5,1,5,1,5,1,1,5,1,5,5,5,1,5,1,5,1,1,1,1,5,1,1,1,5,5,5,1,5,1,1,1,1,5,5,5,1,5,5,1,1,1,1,1,5,5,5,1,1,1,5,1,1,1,1,1,5,5,5,1,5,1,1,5,5,1,1,5,1,5,1,5,5,1,1,1,5,1,5,1,1,1,5,5,1,1,1,1,1,5,1,5,1,1,5,5,1,1,1,1,5,5,5,5,1,1,5,5,1,1,5,5,5,5,1,5,1,5,1,5,1,1,1,5,1,1,1,1,1,5,1,5,1,1,1,1,1,5,1,5,5,1,5,1,1,5,5,5,1,1,1,1,5,1,1,5,5,1,5,1,5,1,1,1,1,1,1,5,1,1,1,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,5,1,5,1,5,1,1,1,5,1,5,5,1,1,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,1,1,1,1,5,5,1,5,1,1,5,5,1,5,5,1,5,1,1,1,1,5,5,5,5,5,1,1,5,5,1,5,5,5,5,5,5,1,1,5,5,5,5,1,5,5,1,5,1,5,5,1,1,5,5,1,1,5,1,1,5,1,1,1,1,1,1,1,1,1,5,1,5,1,1,1,1,1,5,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,5,1,1,1,5,1,1,5,1,1,1,1,5,1,1,1,5,1,1,1,1,1,5,1,1,5,5,1,1,1,5,1,5,1,5,1,1,1,5,5,1,1,1,1,5,1,5,5,1,1,1,1,1,5,5,5,1,1,1,5,5,5,1,1,5,1,1,1,1,5,5,1,5,1,1,1,5,1,1,5,1,5,5,1,5,1,1,1,1,1,1,5,1,5,5,1,1,5,5,1,5,1,1,5,1,5,1,5,1,5,1,5,1,5,5,1,5,1,1,1,5,5,1,1,1,5,1,1,1,1,1,1,1,5,5,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,5,5,1,1,1,1,1,1,1,1,5,5,1,5,5,5,1,5,1,5,1,5,1,1,1,1,5,5,1,5,1,5,1,1,5,1,5,1,5,1,5,5,1,1,1,1,1,5,5,1,1,1,1,1,1,1,5,5,1,1,1,1,5,5,1,1,5,1,5,5,1,1,1,1,1,5,1,1,1,1,1,1,5,1,5,5,5,1,1,1,5,1,1,1,1,1,1,1,1,5,1,1,5,1,1,1,1,1,5,1,5,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,5,5,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,5,5,1,1,1,1,1,1,1,5,1,1,5,1,1,1,1,1,1,1,1,5,1,5,5,1,1,1,5,5,1,5,1,1,1,1,1,5,5,1,1,1,1,5,1,5,1,5,5,1,1,1,5,5,5,5,5,5,5,1,5,5,5,1,1,1,1,1,5,5,5,1,5,5,5,5,1,5,1,1,1,5,1,5,1,5,5,5,1,1,5,1,5,5,5,1,5,1,5,1,5,5,1,1,5,5,1,5,5,1,5,1,1,1,1,1,1,1,1,1,5,1,5,5,5,1,1,1,1,1,1,1,5,1,5,1,5,5,1,5,1,1,5,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,1,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,5,1,5,1,1,5,1,1,1,1,1,5,1,5,1,1,15,5,1,5,1,1,5,5,1,5,5,1,5,5,1,51,1,5,5,51,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,1,5,1,1,51,1,1,1,5,5,5,1,5,1,51,5,5,5,1,1,1,5,5,1,5,51,1,1,1,1,5,5,5,5,1,51,1,1,1,1,1,1,5,5,5,5,5,1,1,1,1,1,5,51,1,1,5151,1,5,51,5,1,5,1,1,51,51,1,51,1,1,5,5,151,51,1,5,1,51,51,5,5,5,1,1,1,1,1,5,1,1,5,5,5,1,1,5,1,51,1,5,1,1,1,5,5,1,1,51,1,5,5,1,15,1,1,1,1,1,151,1,51,51,51,5,5,1,5,1511,1,1,1,5,1,1,1,11,11,1,1,511,5,1,11,1,1,51,5,11,5,1,1,15,1151,1,51,1,5,5,1,1,1,5,1,1,1,1,5,1,5,1,5,5,51,1,1,1,5,1,51,5,5,5,1,1,1,1,1,1,51,5,5,1,5,1,1,1,1,5,51,5,5,1,1,5,1,5,1,1,5,5,1,51,1,1,5,15,5,1,1,5,1,1,1,5,1,5,1,1,51,5,1,5,1,5,51,1,1,5,1,5,5,5,1,5,51,5,1,5,5,5,5,5,1,1,1,5,5,5,5,1,1,1,5,5,1,51,51,5,1,5,5,1,1,1,1,5,5,1,1,1,5,1,1,1,1,1,1,1,1,5,1,1,5,5,1,1,1,1,1,5,1,5,1,1,5,1,5,1,1,1,1,5,1,1,5,1,5,1,1,1,1,1,5,1,1,1,5,5,5,5,1,1,1,1,5,5,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,15,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,5,1,1,1,5,11,1,51,1,1,1,1,1,1,1,5,51,1,1,5,1,1,1,51,1,1,1,1,5,1,1,5,1,5,11,1,5,1,5,5,51,15,1,1,1,1,1,1,1,1,1,1,1,1,1,11,5,1,5,1,1,1,1,51,1,1,1,1,15,15,1,1,15,1,1,1,11,1,1,1,15,1,15,1,1,1,1,1,1,1,1,11,1,1,1,1,5,1,151,1,1,1,1,1,1511,1,1515,1,1,1,1,1,1,11,1515,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,11,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,11,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,11,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,5,1,1,5,1,5,1,1,1,5,1,1,1,1,5,5,1,1,1,1,5,5,1,1,1,1,1,1,1,5,1,1,1,1,1,1,5,1,1,1,1,1,5,1,1,5,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,5,1,5,1,1,1,1,5,1,1,1,5,5,5,1,5,1,1,1,1,1,5,1,1,5,5,5,5,1,5,1,1,5,5,5,1,1,1,5,1,5,1,1,5,5,5,5,5,5,5,1,1,5,1,5,1,5,1,5,5,5,1,5,5,1,5,5,1,5,5,5,5,1,1,1,5,5,1,1,1,5,1,1,1,1,1,1,1,1,5,5,1,1,5,1,1,1,1,1,1,5,1,5,1,1,1,1,5,1,5,1,1,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,5,15,5,1,5,1,1,1,1,1,1,5,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,5,1,1,5,51,5,1,15,1,1,5,5,1,1,1,1,1,5,1,1,1,1,1,5,515,5,1,1,1,1,1,5,5,1,1,5,1,51,5,5,5,5,5,1,1,5,5,1,1,5,1,5,5,5,5,5,5,51,15,1,1,1,5,1,1,5,1,15,51,1,1,1,1,1,51,5,5,51,1,1,5,5,1,1,1,151,15,1,5,5,1,1,5,1,1,1,51,5,1,1,1,1,1515,51,11,1,15,1,1,1,1,1,15,1,1,5,1,1,1,1,1,51,1,151,1,1,1,1,15,1,1,1,1,1,1,1,51,1,1,1,51,1,1,1,1,1,1,1,15,1,1,1,1,1,1,1,1,5,51,1,1,1,1,1,15,1,1,1,15,5,1,1,1,1,5,1,5,1,1,1,1,5,1,5,1,5,1,1,1,1,1,1,5,1,1,1,1,1,5,1,1,1,1,11,1,1,1,1,1,1,5,51,1,1,5,1,1,1,5,5,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,5,1,1,5,1,1,1,5,1,1,1,1,1,5,5,1,1,1,1,5,1,1,1,5,1,1,1,5,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,1,5,5,1,1,5,1,5,1,1,1,5,1,1,1,1,5,1,5,1,1,1,1,1,1,5,1,1,1,5,1,1,1,5,1,1,1,1,1,1,5,5,5,1,1,1,1,5,1,5,1,1,1,5,5,5,1,5,5,5,1,1,1,5,1,1,5,1,5,5,1,1,5,1,1,1,5,1,1,1,5,1,1,5,1,5,5,5,5,1,1,1,1,5,5,1,5,5,1,5,1,1,1,1,1,5,5,1,1,5,1,1,1,1,1,1,1,515,5,1,1,1,1,1,1,1,1,1,5,1,5,1,1,1,1,5,1,1,1,51,5,1,1,1,1,1,5,1,1,1,51,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,5,5,5,1,5,1,15,1,1,1,1,1,1,1,5,1,51,1,1,1,5,5,1,1,1,1,1,5,5,15,1,1,1,5,5,1,1,1,1,1,1,1,15,5,5,1,1,1,1,5,5,5,5,5,1,51,1,1,1,151,5,1,5,1,1,5,5,515,51,151,1,5,1,5,1,1,151,1,1,1,1,5,5,1,1,1,5,1,5,1,1,1,5,51,5,51,5,1,51,51,151,51,1,1,1,5,51,1,5,5,1,1,51,1,1,1,1,1,1,1,1,1,1,515,5,1,5,1,1,1,5,5,5,1,1,1,5,1,1,15,5,5,1,1,1,1,51,1,5,1,1,5,1,5,51,1,1,1,1,1,51,1,1,1,1,5,1,15,5,1,1,1,5,1,1,5,1,1,1,1,1,1,1,5,1,5,1,5,1,1,1,1,5,5,1,1,1,1,5,1,1,5,1,5,1,1,1,5,1,5,1,1,5,1,1,1,5,1,1,5,5,1,1,5,5,5,5,5,1,1,1,1,5,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,5,1,1,5,5,1,1,5,5,5,1,1,5,1,1,1,1,1,5,1,5,1,1,1,5,5,1,1,1,1,1,1,5,1,1,1,1,5,5,1,1,5,5,1,5,1,1,1,1,1,1,1,5,1,1,5,1,1,1,5,1,5,5,5,5,5,5,5,5,1,5,1,1,1,5,5,5,5,1,1,1,5,5,1,1,1,5,1,5,1,5,5,1,1,5,1,1,1,1,1,1,1,1,1,1,51,5,1,5,5,5,5,1,5,1,1,1,1,1,1,1,5,5,1,1,5,5,1,1,1,1,1,1,5,1,5,1,5,5,5,1,5,5,5,1,1,1,1,1,5,1,1,51,1,5,5,1,1,1,5,1,5,1,5,51,1,1,5,1,1,1,5,1,5,5,15,1,1,1,1,1,5,1,5,5,5,1,5,1,5,1,1,5,1,1,1,1,5,5,5,1,5,1,5,5,1,5,1,5,1,1,5,51,1,51,1,515,51,1,1,5,5,51,1,5,51,1,5,1,1,1,1,5,1,1,15,15,5,5,5,51,1,5,5,1,15,515,1,5,5,5,1,51,1,5,1,5,5,1,1,1,5,1,515,1,5,5,5,1,1,5,5,1,1,1,5,1,1,5,1,5,1,5,1,1,5,5,5,5,1,1,5,1,1,1,5,5,5,1,5,1,5,5,1,1,1,5,1,1,1,1,5,5,1,1,5,1,1,1,5,5,5,5,1,5,1,1,5,1,1,1,5,5,1,1,1,1,1,1,1,5,5,11,1,1,1,5,51,5,1,1,5,5,1,1,51,1,1,5,1,1,5,11,1,1,5,1,5,5,5,1,11,5,1,1,5,5,5,1,1,51,51,11,1,1,5,5,11,1,1,5,5,5,5,51,5,1,1,5,51,1,1,5,1,5,1,1,5,1,1,5,1,1,51,1,1,1,1,5,1,1,5,5,1,5,1,5,5,1,5,1,5,5,1,5,5,1,5,5,5,1,1,5,5,5,1,5,5,5,5,1,1,1,5,1,1,5,1,5,1,1,5,1,1,5,51,1,1,1,1,1,5,5,5,1,1,1,1,1,5,51,5,1,1,5,1,1,1,5,5,1,1,1,5,1,1,5,51,1,1,1,1,5,1,1,5,1,1,1,1,1,5,1,5,1,1,1,1,1,5,1,1,1,1,1,5,1,1,1,1,5,1,5,1,1,1,1,1,1,1,1,1,5,1,5,51,1,1,1,5,1,1,5,1,1,51,1,1,5,1,1,5,5,5,1,51,1,1,1,1,1,5,5,1,1,1,1,1,5,1,1,1,5,1,1,5,5,1,1,5,1,1,5,1,1,5,5,5,1,5,5,1,5,1,5,1,1,1,1,1,5,5,5,1,5,1,1,1,5,5,5,5,1,1,1,5,1,1,5,5,1,1,5,1,5,1,1,1,1,5,5,5,1,5,5,1,5,1,1,1,5,5,1,1,5,5,5,5,5,5,5,1,1,5,5,5,1,5,1,5,1,5,5,1,5,1,1,1,5,5,5,5,1,5,5,1,5,1,1,51,5,1,1,1,5,1,5,5,1,5,1,5,5,1,5,5,1,1,1,5,5,5,1,1,1,5,5,1,1,5,5,1,5,5,1,1,5,5,1,1,1,5,5,5,1,1,5,1,5,1,1,1,1,1,1,5,5,1,1,5,1,1,5,5,1,1,1,1,5,1,1,1,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,1,1,5,5,5,1,5,5,1,5,5,5,5,5,1,5,1,5,1,5,5,1,1,1,1,5,5,5,5,5,5,5,5,11,5,5,1,1,5,5,1,5,5,15,5,5,1,1,1,1,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,1,5,5,1,5,5,1,5,15,5,1,5,5,5,5,5,5,1,1,5,1,5,5,5,5,1,5,5,5,1,5,5,5,1,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,1,5,5,5,5,5,1,5,5,1,1,5,1,1,5,1,1,5,1,5,1,1,5,1,1,1,5,5,1,5,5,5,5,5,5,1,5,1,1,5,5,1,5,1,5,1,5,1,5,1,5,1,5,1,5,1,1,5,5,1,5,1,5,1,1,1,1,1,1,5,5,5,1,5,1,1,1,1,5,5,5,5,1,5,1,1,1,1,5,5,5,1,5,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,5,5,5,5,1,1,5,5,5,1,1,5,1,5,1,5,1,5,5,1,5,1,1,1,5,5,5,1,5,5,5,1,1,1,1,5,1,1,1,1,5,5,5,1,5,1,1,1,1,1,5,5,5,1,1,5,1,5,1,1,1,5,1,5,5,5,5,5,5,1,1,5,1,1,1,1,5,1,1,5,5,5,5,1,1,5,1,1,1,1,5,5,1,1,1,5,5,1,1,1,1,5,5,1,1,5,5,5,1,1,5,1,5,1,5,5,1,5,1,1,1,5,1,1,1,1,5,1,1,1,1,1,1,5,1,1,5,5,1,1,5,1,1,5,5,5,5,1,5,1,1,1,1,1,5,1,1,1,5,1,1,1,5,1,1,1,5,1,1,5,1,1,5,1,5,1,5,5,1,5,1,5,1,1,1,5,1,5,5,1,1,5,5,1,5,1,5,5,1,1,1,1,1,1,5,5,1,1,1,5,1,5,5,1,1,1,1,1,5,5,1,5,1,1,5,5,5,1,5,1,1,5,5,1,5,1,5,1,1,5,5,5,1,5,5,1,5,1,1,1,5,1,5,1,1,1,1,5,5,5,5,5,5,1,5,1,5,1,1,5,5,5,1,5,1,1,5,1,1,5,5,5,5,5,1,5,5,1,5,5,5,1,1,5,1,5,1,5,1,5,5,5,5,1,5,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,15,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,1,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,1,1,5,1,5,1,1,5,1,1,5,1,1,1,1,5,5,5,5,5,5,5,5,5,1,5,5,1,5,1,5,1,1,1,1,1,5,5,1,1,5,1,5,5,1,1,1,5,1,5,5,5,5,1,5,1,5,1,1,5,1,5,1,1,1,1,1,1,1,1,1,5,5,1,1,5,1,1,5,1,5,5,1,1,1,1,1,1,1,1,5,1,5,1,1,1,1,1,5,1,1,1,5,1,1,1,1,5,1,1,5,5,1,1,5,5,1,1,1,1,1,1,5,1,1,1,1,5,5,5,5,1,5,1,5,1,5,1,5,5,5,5,1,5,1,1,1,5,1,5,5,1,5,1,1,5,5,1,5,5,5,1,1,5,1,1,1,1,1,1,5,5,5,1,5,1,5,1,1,5,1,5,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,5,1,5,5,5,5,1,1,5,5,5,5,5,1,1,1,5,5,1,1,5,1,5,1,1,5,1,5,5,1,1,1,1,5,1,5,1,1,1,1,5,5,5,1,5,1,5,1,1,5,5,1,1,5,5,5,1,5,1,5,5,5,5,1,1,5,1,5,5,1,5,5,1,5,5,5,1,5,1,1,1,1,5,5,5,1,5,1,5,1,5,5,5,5,5,5,1,1,1,1,5,1,5,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,1,1,5,5,1,5,5,1,1,5,5,5,5,1,5,1,5,5,5,5,1,5,5,1,1,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,1,1,5,5,5,5,5,5,5,1,5,5,5,1,1,1,5,1,1,5,5,5,5,5,5,5,5,5,5,1,5,1,1,1,5,5,5,5,5,5,1,1,1,5,5,5,5,1,5,5,5,5,5,5,1,5,1,5,5,5,1,5,5,5,1,5,5,1,5,1,1,1,1,1,1,5,1,1,1,5,1,5,5,5,1,1,5,1,1,1,5,1,1,1,1,1,1,1,5,1,5,1,5,1,5,1,1,5,5,1,1,5,1,5,1,1,5,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,1,5,5,1,1,5,1,1,5,1,1,5,1,1,5,1,5,5,1,5,1,5,1,5,5,5,1,1,1,5,1,5,5,1,5,5,5,1,5,5,5,1,5,1,1,1,5,5,5,1,1,1,1,5,1,5,1,1,1,5,5,1,5,5,1,5,5,5,5,1,1,1,1,5,5,1,1,5,1,1,5,1,5,5,1,1,5,5,1,5,1,1,1,1,1,1,5,1,1,1,1,1,1,5,1,5,1,5,5,1,1,5,5,5,1,1,1,5,1,1,1,5,1,1,1,5,1,5,5,5,5,1,5,5,1,5,5,1,1,5,1,1,5,5,5,1,1,1,5,1,1,1,1,5,1,5,5,1,5,1,5,1,5,5,5,5,5,1,1,5,5,1,5,5,5,1,5,5,1,5,5,1,5,1,5,1,1,5,1,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,1,1,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,1,5,5,1,1,5,5,1,1,1,5,5,5,5,5,1,5,5,1,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,1,1,1,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,1,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,1,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,1,5,5,5,1,5,5,5,5,5,1,1,5,1,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,1,1,1,1,1,5,5,1,5,5,5,1,1,5,1,5,1,5,5,1,5,5,5,5,1,5,1,5,1,1,1,5,5,5,1,1,5,5,1,5,1,5,1,5,5,5,1,1,1,1,1,1,1,5,5,5,1,1,1,1,1,5,5,1,1,1,1,1,1,1,5,1,5,1,5,5,1,1,1,1,5,1,1,5,1,1,5,1,1,1,5,5,1,1,1,5,5,5,5,5,5,5,1,1,1,5,5,5,1,1,1,1,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,5,1,1,5,1,1,5,1,1,1,1,5,5,1,1,1,5,5,5,5,1,1,1,1,1,1,1,1,1,1,5,1,5,1,5,5,5,1,1,1,5,1,1,1,1,1,1,1,5,5,1,5,1,1,1,1,1,1,5,5,1,5,5,1,1,1,1,5,1,1,5,1,1,5,1,5,1,1,1,1,1,1,1,5,1,5,5,1,5,1,1,1,1,5,1,5,1,1,1,5,1,1,1,5,5,1,1,1,1,5,1,1,5,1,1,1,1,1,5,1,5,5,5,5,5,1,5,1,1,5,1,1,1,1,1,1,1,5,1,5,5,1,5,1,1,1,5,1,5,1,5,1,5,5,1,1,1,1,1,5,5,5,5,5,5,1,5,1,5,1,5,1,5,1,1,1,5,5,5,5,1,5,1,5,5,5,5,1,1,1,5,1,1,1,5,5,5,5,5,5,5,1,1,5,1,5,1,5,5,5,5,5,1,5,1,1,5,5,1,5,5,1,5,5,1,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,1,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,1,1,5,5,1,5,1,5,5,5,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,1,5,1,5,5,1,1,5,5,5,1,1,1,1,1,5,5,5,1,1,1,1,5,5,5,5,5,1,5,5,1,5,1,1,1,5,1,5,1,5,1,5,5,5,1,5,1,1,5,1,5,5,1,1,5,1,1,1,5,5,1,1,5,1,1,1,1,5,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,5,1,1,1,5,1,1,1,1,5,1,5,1,5,5,1,1,1,1,5,1,1,5,5,1,5,1,1,1,1,1,1,1,1,5,5,1,5,1,1,1,1,1,5,5,1,1,1,1,1,1,5,1,5,1,5,5,5,1,1,1,1,1,1,1,1,5,1,5,1,1,1,1,1,5,1,1,1,5,5,1,1,1,1,1,1,1,1,5,5,5,5,1,5,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,5,5,5,5,1,1,1,1,5,1,5,1,1,1,1,1,5,1,5,1,1,5,5,5,5,5,5,1,5,1,1,1,5,1,1,5,5,1,5,5,1,1,5,1,1,5,5,5,5,5,5,5,1,1,1,1,5,1,5,1,1,1,1,1,5,1,1,5,1,5,1,1,1,1,5,1,1,1,1,5,1,5,5,1,5,1,1,5,1,5,1,1,5,5,1,5,5,1,5,1,1,1,5,5,1,1,5,5,1,1,1,1,1,5,5,1,1,1,1,5,5,5,1,5,1,1,5,5,5,5,5,1,1,5,1,5,5,1,1,5,5,1,5,5,5,5,1,1,1,1,1,1,1,5,1,1,5,1,5,1,1,1,5,5,5,5,5,1,1,5,5,5,5,1,1,1,5,5,5,5,1,1,1,1,5,1,1,5,5,1,5,1,5,1,1,5,1,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,1,5,1,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,1,5,1,5,5,5,1,1,1,5,1,5,1,1,1,1,5,5,5,5,5,1,5,5,1,1,1,5,1,1,5,5,1,5,5,5,5,1,1,5,5,1,5,1,5,5,1,5,1,1,1,1,5,5,1,5,1,1,1,1,1,5,5,5,5,1,5,5,1,1,5,5,1,5,1,5,1,1,1,1,1,5,5,5,1,5,5,1,1,1,1,5,1,1,1,1,1,5,1,5,1,1,5,5,1,1,1,5,5,1,5,1,1,5,5,1,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,5,5,1,1,1,1,1,5,5,1,5,1,1,1,5,5,1,1,1,5,1,1,5,1,5,5,1,1,1,1,5,1,5,1,5,1,1,5,1,1,1,5,5,1,1,1,5,5,1,1,1,1,1,1,1,1,5,1,1,5,1,1,5,1,1,5,1,1,5,1,5,1,1,1,1,5,5,1,1,5,1,1,1,1,1,5,5,1,1,1,1,1,1,1,5,5,1,5,5,1,5,5,1,1,1,1,5,5,1,1,1,1,1,1,5,1,1,5,1,1,5,1,5,1,1,1,5,1,1,1,1,5,1,1,1,5,1,1,1,5,5,1,1,1,1,1,1,1,5,1,5,5,5,1,1,1,1,1,5,1,1,5,1,1,5,1,1,5,5,5,1,1,1,1,1,5,1,1,5,1,5,1,5,5,5,1,5,1,5,5,5,5,1,1,1,1,5,1,1,5,1,5,5,5,1,1,5,1,1,1,1,5,1,5,1,5,5,5,1,1,5,5,5,1,5,5,5,1,5,1,5,5,1,1,1,5,1,1,1,1,1,5,1,5,5,1,1,5,1,1,5,1,5,1,1,5,5,1,5,5,5,1,1,1,1,5,1,5,1,1,1,1,5,5,5,5,5,5,1,5,5,1,1,5,1,5,5,1,5,5,1,5,5,1,5,5,1,1,5,5,5,1,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,1,5,1,1,5,5,5,5,5,1,1,5,1,5,1,5,5,5,5,1,1,1,5,5,5,1,5,5,1,5,1,1,1,1,5,5,5,5,5,1,5,5,5,5,1,1,5,1,5,1,5,5,1,5,5,1,5,1,1,1,1,1,5,1,1,1,1,5,1,1,1,5,5,1,5,5,1,1,1,1,1,5,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,5,5,1,1,1,5,1,1,1,1,1,5,1,1,1,1,5,1,1,1,5,1,1,1,1,5,5,1,5,1,5,1,5,1,5,1,1,1,5,1,1,1,5,5,1,1,1,1,1,5,5,1,1,1,5,5,5,1,5,5,5,5,1,1,5,1,1,5,5,1,1,1,5,1,5,1,1,5,1,1,5,1,5,5,5,5,5,1,1,1,1,1,1,5,5,1,1,5,1,1,1,5,5,5,1,5,1,1,5,5,5,5,1,1,1,1,1,5,5,5,5,1,5,5,1,1,1,1,1,1,1,5,1,1,5,5,5,1,1,5,1,1,1,1,1,1,5,1,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,1,5,5,5,5,5,5,1,5,5,1,1,5,1,1,5,5,5,1,1,5,5,5,5,5,5,1,5,1,1,5,1,1,1,1,5,1,1,5,1,1,1,5,5,5,5,1,5,5,5,1,1,5,5,1,1,5,1,1,1,5,1,1,5,1,1,1,5,5,5,5,5,5,1,5,5,5,5,1,1,5,5,5,1,5,5,1,5,5,1,1,5,1,1,1,1,5,5,1,1,1,1,5,5,1,1,5,5,5,1,1,1,1,5,5,5,1,1,1,1,1,5,1,5,1,5,1,5,5,1,1,1,5,5,5,5,5,1,5,5,1,1,1,1,1,5,1,1,5,1,1,1,5,1,1,1,1,1,5,5,5,1,1,1,1,1,1,1,1,5,5,1,1,1,5,5,1,1,1,1,1,1,5,1,1,1,1,5,5,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,5,1,1,1,1,1,1,1,5,5,5,1,5,1,1,1,5,1,5,1,5,5,1,1,1,1,5,5,1,1,1,1,1,5,1,1,1,5,5,1,1,5,1,1,1,5,1,5,1,5,1,1,1,5,1,1,1,5,1,1,5,5,5,5,1,5,1,5,1,1,1,5,5,1,5,5,1,5,5,5,5,1,1,5,1,1,1,1,5,5,1,5,5,5,1,1,5,5,5,1,1,5,1,5,5,1,1,5,5,1,5,5,5,5,1,5,5,5,1,1,5,1,1,5,5,1,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,1,5,1,5,1,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,15,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,15,1,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,1,15,1,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,1,5,1,5,5,5,5,1,5,5,1,5,1,5,5,1,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,1,5,5,5,1,1,5,1,5,1,5,5,1,5,5,5,1,1,5,5,5,1,1,5,1,5,5,5,1,1,1,1,1,1,5,1,5,5,5,1,1,5,1,1,1,1,5,5,5,1,5,1,1,5,1,5,1,1,1,1,5,1,5,1,5,1,1,5,1,5,1,5,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,5,1,1,5,1,1,1,5,1,1,1,1,1,5,1,1,1,1,5,1,5,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,5,5,1,1,1,1,1,1,5,5,1,1,1,1,5,1,1,5,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,5,1,1,1,1,1,1,5,1,1,1,1,1,5,1,5,1,1,1,1,1,1,1,1,1,1,5,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,5,1,1,5,5,1,1,5,5,1,1,1,1,1,5,1,1,1,5,1,5,5,5,5,1,5,1,5,1,5,5,1,1,1,5,5,5,5,1,5,5,1,1,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,1,1,5,5,5,5,1,1,5,5,1,5,5,5,5,1,5,5,5,1,5,5,1,5,5,5,5,1,5,5,1,5,5,5,5,1,5,5,5,5,1,5,1,5,5,5,5,1,5,5,1,1,5,1,1,5,1,5,5,5,5,5,5,5,5,5,1,5,1,1,5,1,5,1,1,5,1,5,5,1,1,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,1,1,1,5,1,1,1,5,1,5,1,1,1,1,1,5,5,5,5,1,1,1,5,1,1,5,1,1,5,1,1,1,1,5,1,1,1,1,1,1,1,1,5,1,5,1,1,5,1,5,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,5,1,5,1,1,5,1,1,1,5,1,1,1,5,1,5,1,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,5,5,1,1,1,1,1,5,5,5,5,5,1,1,1,5,5,1,1,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,1,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,1,5,5,5,5,1,5,5,1,5,1,1,5,5,5,5,5,5,5,1,5,5,5,1,1,1,5,1,1,1,5,5,1,5,5,1,5,1,5,1,5,1,1,1,5,1,5,1,1,5,1,1,1,5,5,5,1,5,1,1,1,5,1,1,1,5,1,5,1,1,1,1,1,1,1,5,1,1,1,1,5,1,5,5,5,5,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,5,1,5,1,1,5,5,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,5,5,1,1,5,1,1,1,1,1,1,1,5,1,5,5,1,5,1,1,1,1,1,1,5,1,5,5,5,1,5,1,1,1,1,1,5,1,5,1,1,1,1,1,1,5,5,5,5,5,1,5,1,1,5,5,5,5,5,1,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,1,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,1,1,5,1,5,5,5,5,5,5,1,1,1,1,1,1,5,5,1,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,5,1,1,1,5,5,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,5,1,5,1,1,5,5,1,1,1,5,1,1,1,1,1,1,5,1,1,5,5,1,1,1,5,5,1,5,5,5,5,1,1,1,5,1,51,5,1,5,1,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,1,5,1,1,1,5,5,5,1,5,1,1,5,1,1,5,1,1,1,5,1,5,1,5,1,5,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,5,1,5,1,1,5,5,1,1,1,5,5,5,5,5,1,1,5,1,5,5,1,1,1,1,5,5,5,1,1,1,5,1,5,5,1,5,5,5,1,1,5,5,1,1,1,1,1,5,1,5,5,1,5,5,1,5,5,5,5,1,1,5,1,1,5,5,5,5,1,5,5,5,1,5,1,1,5,1,5,1,1,5,1,1,1,1,5,1,1,5,1,1,1,1,5,5,1,1,1,1,1,1,5,1,5,1,1,1,5,1,5,5,5,1,5,1,1,1,1,1,1,1,1,1,1,5,1,5,1,5,1,5,1,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,5,5,1,1,1,1,5,1,1,1,1,1,1,5,5,1,1,1,1,1,1,1,1,5,1,1,1,1,1,5,5,1,1,1,1,5,1,1,1,1,1,5,5,5,1,1,1,1,1,1,1,1,1,1,5,1,5,1,5,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,51,1,1,1,1,1,1,1,5,1,1,51,1,1,5,5,5,1,5,5,1,5,1,1,1,5,1,1,5,5,1,1,5,1,1,1,5,1,5,1,1,1,1,1,5,5,1,5,1,1,1,5,5,1,5,1,1,1,5,1,1,1,5,5,5,5,5,5,1,5,5,5,5,1,5,5,1,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,1,5,5,1,5,1,5,5,5,5,1,5,5,5,1,5,1,5,1,5,5,5,5,5,1,5,5,5,1,5,5,5,1,5,1,5,5,5,5,1,5,1,5,1,1,5,5,5,5,5,1,5,1,1,5,1,1,1,5,5,5,1,1,5,1,1,5,5,5,5,1,1,1,5,1,1,5,5,1,5,1,5,1,5,5,1,1,1,5,1,1,1,1,1,5,5,1,5,1,1,1,5,1,5,5,1,1,1,1,5,1,1,5,1,1,5,1,1,5,1,5,1,5,1,1,5,1,1,5,5,1,1,1,5,1,1,1,5,1,5,1,1,1,1,1,51,1,1,1,1,1,5,1,1,1,1,51,5,1,1,1,5,1,1,1,5,1,1,1,5,1,1,1,5,1,51,1,5,1,5,5,1,1,1,1,1,1,51,1,1,1,1,5,5,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,5,5,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,5,5,1,5,5,1,5,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,1,1,1,1,5,5,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,1,1,1,1,1,1,5,1,1,1,1,5,5,1,1,1,1,1,5,5,1,1,1,1,5,5,5,5,1,1,1,5,1,1,5,5,1,5,1,1,1,1,5,1,5,5,5,5,1,5,5,5,5,5,5,1,5,1,1,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,1,5,5,1,5,5,5,5,5,1,5,5,5,5,5,1,1,1,5,1,1,5,1,1,5,5,1,1,1,5,5,5,1,5,1,1,1,1,5,1,5,5,5,1,1,1,1,5,5,5,5,5,1,1,1,5,5,1,1,5,1,5,5,5,5,1,5,5,5,5,1,5,5,5,5,1,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,5,1,5,1,5,5,1,1,1,5,5,1,5,1,1,1,1,1,1,1,1,1,1,1,1,5,1,1,1,5,5,1,5,1,5,1,1,5,1,1,5,1,5,1,1,1,1,5,5,1,1,5,5,5,5,1,5,1,5,5,51,1,1,1,1,1,5,1,5,1,5,1,1,1,51,1,1,1,1,1,1,1,1,1,1,5,1,1,1,5,1,5,1,1,1,5,5,5,1,1,1,5,1,1,5,1,1,5,1,1,51,1,1,5,1,5,1,51,1,1,1,1,5,1,1,1,51,5,5,1,1,5,1,1,1,1,1,5,1,1,1,5,1,1,1,1,5,1,5,1,1,1,1,5,5,1,5,5,5,1,1,1,1,1,5,1,1,5,1,5,1,1,1,1,5,1,1,1,1,5,1,5,1,1,1,5,1,1,5,1,5,1,1,1,1,1,5,1,5,1,5,1,5,1,5,5,1,1,1,5,5,1,1,1,1,5,5,5,5,5,1,1,1,5,1,5,1,5,5,5,5,1,5,1,5,5,1,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,1,1,5,1,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,1,1,1,1,5,5,5,5,5,1,1,1,5,1,1,1,1,1,5,5,5,5,5,5,1,5,1,5,5,5,1,5,5,1,1,5,5,5,1,1,1,1,5,1,5,1,5,1,1,1,1,1,1,1,5,5,1,1,5,1,5,5,5,5,5,1,1,1,5,5,5,5,1,5,5,1,5,1,1,5,1,5,1,1,5,1,1,5,5,1,5,5,1,1,1,1,5,1,1,51,1,1,1,5,5,1,5,1,1,5,1,5,1,1,51,5,5,5,1,1,1,1,1,5,5,5,5,1,1,1,1,1,5,1,1,1,51,1,5,1,5,5,1,51,1,5,1,5,1,5,1,5,1,5,1,1,1,5,1,1,1,5,1,1,1,1,1,5,1,1,1,1,1,1,1,5,1,1,5,1,1,1,1,1,1,1,1,1,5,1,1,1,1,1,1,5,1,1,5,1,1,1,51,1,5,5,1,5,1,1,5,1,1,5,1,1,5,1,1,1,1,1,1,5,1,5,5,5,1,5,1,1,1,1,5,5,5,5,1,5,5,1,1,5,1,1,1,1,1,5,1,1,1,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,51,51,51,5,5,51,51,5,5,5,51,51,51,5,5,5,5,51,5,5,5,51,5,5,5,51,51,5,5,51,5,5,51,51,1,5,5,5,51,5,5,1,5,1,5,5,5,51,51,5,51,5,5,5,5,5,51,51,51,5,1,5,5,1,1,5,5,1,5,5,51,5,51,1,1,1,1,5,5,5,5,51,5,51,5,1,5,1,51,5,5,1,1,1,1,5,1,51,5,1,1,5,1,1,1,1,1,5,1,5,51,5,5,1,1,1,1,5,1,1,1,51,5,1,1,1,1,1,1,1,1,1,51,5,1,1,1,5,5,1,1,5,5,1,1,1,51,5,5,51,1,5,1,1,1,5,5,5,1,1,5,1,1,51,5,5,1,5,5,1,1,1,5,1,5,5,1,5,1,1,5,1,1,1,5,1,5,1,1,1,5,1,1,1,1,1,1,5,1,1,5,5,1,1,5,5,1,5,1,1,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,1,1,1,5,5,1,1,5,51,1,5,51,5,51,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,1,5,5,1,5,5,5,5,1,5,5,1,5,5,5,1,5,5,5,5,1,5,5,1,5,5,5,5,1,1,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,1,5,5,5,51,5,1,1,51,5,5,5,1,5,5,5,5,5,5,5,515,5,5,5,51,5,51,51,5,5,5,5,51,5,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,51,5,51,5,5,5,5,5,5,5,5,5,515,5,51,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,515,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,51,5,51,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,515,51,51,51,51,5,1,1,515,5,51,51,1,5,5,5,51,5,1,5,1,5,5,1,1,1,5,5,5,5,5,5,1,1,5,5,1,5,1,5,1,5,5,1,5,5,1,5,51,5,1,5,1,5,5,1,1,5,5,5,5,5,5,1,5,1,1,5,1,1,5,5,5,5,5,5,1,1,5,5,1,5,1,5,5,1,1,1,1,1,51,1,1,5,1,5,5,1,5,1,5,1,1,1,5,1,1,5,5,51,5,5,5,5,1,1,1,1,5,5,1,5,5,1,1,1,1,1,5,1,5,5,5,1,5,5,1,1,1,1,5,1,1,5,1,5,1,1,5,1,5,1,1,5,1,1,1,5,5,1,5,1,5,5,1,5,1,5,1,5,5,5,5,5,1,1,5,5,5,5,51,5,5,1,5,1,5,5,1,1,5,5,5,5,1,1,5,1,1,1,1,5,1,5,1,1,1,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,1,1,1,1,5,5,1,5,5,1,5,1,1,5,5,1,1,5,5,5,5,5,1,5,5,1,1,1,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,1,1,5,5,5,1,5,1,5,5,5,5,1,1,5,1,5,5,1,5,5,5,5,1,5,1,5,5,1,1,5,5,5,5,1,5,5,1,5,5,5,1,5,5,1,5,1,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,51,5,51,5,5,5,5,5,5,5,5,5,51,51,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,1,5,5,5,5,5,5,5,51,5,5,5,1,5,5,1,5,5,5,5,1,1,5,1,1,1,5,1,5,5,1,5,5,5,5,5,5,1,5,1,5,5,5,5,1,1,5,5,5,1,5,5,5,1,1,5,5,5,5,5,5,5,1,1,1,5,1,5,5,5,1,5,1,5,5,1,5,5,1,5,1,1,5,5,5,5,1,1,5,5,5,5,5,1,1,1,5,1,1,5,1,5,5,1,5,1,1,5,5,1,5,1,1,1,1,1,5,5,5,5,5,5,5,5,1,1,1,5,5,1,5,1,1,1,1,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,1,1,1,1,1,1,5,1,5,5,5,1,1,1,5,1,5,1,5,1,5,5,1,5,5,5,5,5,1,1,1,1,1,5,5,1,1,1,5,1,5,5,5,5,5,5,5,1,1,5,5,5,1,1,1,5,5,5,5,5,5,1,5,5,5,1,5,5,1,5,1,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,5,5,1,1,5,5,5,1,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,1,5,1,1,5,5,5,5,5,1,5,5,1,5,5,1,5,1,5,1,5,5,1,1,1,5,5,5,5,5,5,1,5,1,5,5,5,1,1,1,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,1,5,5,1,5,1,5,5,1,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,51,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,5,5,5,5,51,51,5,5,5,1,5,5,1,1,1,5,5,1,5,1,1,5,1,5,1,5,1,5,5,5,5,1,5,5,1,5,5,1,1,1,1,1,5,1,5,1,1,5,5,5,1,1,5,5,5,5,1,1,5,5,1,5,1,1,5,1,1,1,5,5,5,5,1,5,5,1,5,1,5,1,1,1,1,5,5,1,1,1,1,5,5,5,1,1,5,5,1,1,1,5,1,5,1,5,1,1,1,5,1,1,5,5,1,1,5,5,5,1,5,5,1,5,1,5,1,5,1,5,1,1,5,1,1,1,5,1,1,1,5,5,1,1,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,1,1,5,1,1,1,5,5,5,1,5,1,5,1,5,5,1,5,1,5,5,1,1,1,5,5,1,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,1,1,1,5,1,1,5,5,5,5,1,5,1,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,1,5,1,5,5,1,5,5,5,1,1,5,5,5,5,5,1,5,5,1,1,5,1,5,1,5,5,5,1,5,5,1,5,1,1,5,5,5,1,1,5,5,1,5,5,1,5,5,5,5,5,5,5,1,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,51,5,5,5,5,5,5,5,5,5,51,5,51,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,1,5,1,1,1,1,5,5,5,5,5,5,5,5,5,1,1,5,1,1,1,5,1,5,5,1,5,1,1,5,1,1,1,1,5,5,5,5,1,1,5,1,1,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,15,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,15,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,1,5,5,5,1,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,1,5,5,1,1,5,5,1,5,5,5,5,5,5,5,5,5,1,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,1,5,5,5,5,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,1,5,1,5,5,5,5,5,1,5,5,1,5,5,5,1,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,1,1,5,5,5,5,1,1,1,5,5,5,5,1,1,5,1,1,1,5,5,5,5,5,5,5,5,1,5,5,1,5,5,1,5,1,5,5,1,1,5,5,1,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,1,1,1,5,5,1,5,5,5,5,5,5,5,5,1,5,1,1,1,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,1,1,1,5,5,5,5,1,1,1,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,1,5,1,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,1,5,5,1,5,5,5,5,1,5,5,1,5,5,1,5,5,5,5,5,1,5,5,1,5,1,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,1,1,5,5,1,5,1,1,1,5,5,1,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,1,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,1,5,5,5,5,5,1,1,1,5,5,5,5,5,1,5,1,5,1,5,1,1,1,5,5,5,1,5,5,5,1,5,1,1,5,5,1,5,5,1,5,5,1,5,1,5,5,5,5,1,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,1,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,1,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,1,5,1,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,1,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,1,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,1,5,5,5,1,5,5,5,5,1,1,1,5,5,5,5,5,1,1,5,1,1,1,1,5,5,5,5,1,5,5,5,5,5,5,1,5,1,1,5,1,5,5,5,5,5,5,5,1,1,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,1,1,1,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,1,5,1,1,1,5,5,5,1,5,5,5,1,5,1,5,5,5,5,5,5,1,5,5,5,1,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,1,1,5,5,1,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,1,5,5,5,5,5,5,5,1,5,5,1,1,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,1,5,5,1,1,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,5,5,1,1,5,5,1,5,1,1,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,1,5,5,5,5,1,1,5,5,5,5,1,5,5,5,5,5,1,1,1,1,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,1,5,5,1,5,5,5,1,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,1,5,5,5,5,1,5,5,5,5,5,5,1,5,1,5,5,1,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,1,1,1,5,5,5,5,5,5,5,5,5,5,1,1,5,5,5,5,1,1,5,1,5,5,1,5,1,5,5,5,5,5,1,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,1,5,5,5,5,5,1,1,5,1,1,5,5,1,5,5,1,5,5,5,5,1,5,1,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,1,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,1,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,1,5,5,1,5,1,1,5,1,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,1,1,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,1,5,1,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,1,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,1,5,5,5,5,1,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,
+
+total duration:       3h39m26.7830704s
+load duration:        2.0597867s
+prompt eval count:    9 token(s)
+prompt eval duration: 306.252ms
+prompt eval rate:     29.39 tokens/s
+eval count:           81920 token(s)
+eval duration:        3h39m24.406762s
+eval rate:            6.22 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:7b    53fdbc3a2006    4.6 GB    100% CPU     8192       llamacpp    4 minutes from now

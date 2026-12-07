@@ -1,0 +1,203 @@
+Thinking...
+This is an interesting request. I need to create a comprehensive plan for building a 6502 emulator using Gforth, which is a Forth-based programming language/compiler. Let me think about this systematically:
+
+Key considerations:
+1. Gforth capabilities and architecture
+2. 6502 CPU characteristics
+3. Architecture of the emulator (CPU emulation, memory, I/O, etc.)
+4. Step-by-step implementation plan
+5. Testing approach
+
+Let me create a detailed plan covering all aspects.
+...done thinking.
+
+# Plan to Build a 6502 Emulator in Gforth
+
+This plan outlines how to build a functional 6502 CPU emulator using Gforth—a stack-based, interpreted language that supports low-level memory and register manipulation. The project will cover CPU emulation, memory management, I/O subsystems, graphical support (optional), and testing infrastructure.
+
+---
+
+## Phase 1: Setup and Project Structure
+
+### 1.1 Environment Preparation
+- Install [Gforth](http://gforth.info) for your platform.
+- Create a dedicated Gforth source directory (e.g., `6502-emulator/`).
+- Set up basic project files (`makefile`, `README.md`, `version-control`, etc.).
+- Initialize version control (Git).
+
+### 1.2 Project Directory Structure
+```
+src/
+├── cpu.fs       - CPU emulation logic
+├── memory.fs    - RAM/RAM bank handling
+├── io.fs        - I/O port definitions
+├── screen.fs    - Optional terminal/screen interface
+└── main.fs      - Entry point and initialization
+
+config.fs       - Configuration values (word sizes, etc.)
+docs/            - Documentation and examples
+tests/           - Unit test files
+```
+
+---
+
+## Phase 2: CPU Emulation Core
+
+### 2.1 Instruction Set Mapping
+Map all 8-bit 6502 instructions to equivalent Gforth code or macros:
+
+- Use a hash or array table indexed by opcode bytes for quick lookup.
+- For branches and jumps, compute target address using Gforth's word math and stack manipulation.
+
+### 2.2 State Variables
+Model CPU state using Gforth variables:
+
+```forth
+\ Example CPU state words
+: CPU_REG_X ( -- x ) ;
+: CPU_REG_Y ( -- y ) ;
+: CPU_REG_P ( -- p ) ; \ Program counter
+: CPU_A     ;
+: CPU_SP    ;
+```
+
+### 2.3 Instruction Execution
+Create a word `EXE` to fetch and execute each instruction:
+
+- Fetch opcodes from memory.
+- Decode based on current addressing mode.
+- Apply logic using stacks or register variables.
+- Handle interrupts, flags (N, Z, C, B, D), and status bitmaps.
+
+---
+
+## Phase 3: Memory Subsystem
+
+### 3.1 RAM and ROM Emulation
+- Implement a linear memory model of up to 64KB.
+- Store ROM at high addresses for code; RAM below it.
+- Optionally support paging or shadow RAM for expansion.
+
+```forth
+VARIABLE rom   \ 0000–FF7F (ROM)
+VARIABLE ram   \ FF80–FFFF (RAM)
+```
+
+### 3.2 Memory-Mapped I/O
+Map the 6502’s external devices:
+
+- $DD00–DD07 for joystick or keyboard
+- $D011/D014, $DC04, $D801, $D800 for CRT graphics (if supported)
+
+---
+
+## Phase 4: Interrupt and Reset Handlers
+
+### 4.1 Reset Vector
+- On startup, reset CPU state and jump to initial address (e.g., $0100 or a ROM entry point).
+
+### 4.2 IRQ/RTI Handlers
+- Store interrupt vectors in the emulation memory.
+- Push current stack onto return stack; call subroutine handlers.
+- Restore context on RTI.
+
+---
+
+## Phase 5: Input and Output Support (Optional)
+
+### 5.1 Console Interface
+- Use Gforth's console input/output for CLI-based execution.
+- Implement a simple command prompt to run programs or set memory contents.
+
+### 5.2 Optional Graphics
+- If supported, map screen data into a pixel array and draw using terminal escape codes.
+- Implement BASIC-style drawing primitives (lines, circles).
+
+---
+
+## Phase 6: Debugging and Instrumentation
+
+### 6.1 Breakpoint Support
+- Insert breakpoint opcodes ($00) that pause emulation.
+- Allow stepping through instructions or single-step from the prompt.
+
+### 6.2 Memory Inspection
+- Implement words to dump memory in hexadecimal format with offsets.
+- Support writing values or bytes at arbitrary addresses.
+
+---
+
+## Phase 7: Testing Strategy
+
+### 7.1 Unit Tests
+Write tests for each CPU instruction class:
+
+```forth
+TESTS-COLLECTED: "6502-instr-test"
+
+\ Example test: CLC
+['] clc execute
+```
+
+Test categories: arithmetic, logic, control flow, stack, memory addressing modes, and I/O.
+
+### 7.2 Known Test Programs
+- Use official NESTOR or 6502 benchmark programs.
+- Compare output with native emulators (e.g., FCEUX, VICE) to validate correctness.
+
+---
+
+## Phase 8: Advanced Features (Optional Expansion)
+
+### 8.1 Multithreading
+Implement multiple emulator instances for running parallel tests.
+
+### 8.2 Snapshot/Save State
+- Save full CPU and memory state to a file.
+- Restore state on startup from snapshot file.
+
+### 8.3 Machine Code Loading
+- Parse `.NES` or `.ROM` files and inject raw bytes into emulation memory.
+- Include support for external cartridge loaders.
+
+---
+
+## Phase 9: Documentation and Distribution
+
+- Write clear instructions to compile, load, and run the emulator.
+- Include sample 6502 programs and expected outputs.
+- Release under open-source license (e.g., MIT or GPL).
+
+---
+
+## Phase 10: Timeline Estimate
+
+| Phase                     | Duration    |
+|--------------------------|-------------|
+| Environment Setup        | 1–2 days    |
+| CPU Core Implementation  | 7–10 days   |
+| Memory & I/O             | 5–7 days    |
+| Debugging & Instrumentation| 3–4 days  |
+| Test Suite Development   | 5–7 days    |
+| Documentation            | 2–3 days    |
+| Integration and Polish   | 3–5 days    |
+
+**Estimated Total:** ~3–4 weeks for a minimal emulator; 1–2 months for fully featured.
+
+---
+
+## Summary
+
+Building a 6502 emulator in Gforth is feasible by leveraging its stack-based design and low-level access capabilities. Focus on correctness of instruction decoding, emulation of the full CPU state, memory management, interrupt handling, and comprehensive testing. Optional enhancements like graphics support or cartridge loading can significantly expand utility without sacrificing core stability. This project provides a great platform for learning low-level emulation techniques while delivering an educational tool and potential game or retro-compute runner.
+
+total duration:       45.5425143s
+load duration:        9.0755193s
+prompt eval count:    25 token(s)
+prompt eval duration: 184.835ms
+prompt eval rate:     135.26 tokens/s
+eval count:           1566 token(s)
+eval duration:        36.2794s
+eval rate:            43.16 tokens/s
+
+NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+qwen3.5:9b    56671c2ab938    7.7 GB    100% GPU     65536      llamacpp    4 minutes from now

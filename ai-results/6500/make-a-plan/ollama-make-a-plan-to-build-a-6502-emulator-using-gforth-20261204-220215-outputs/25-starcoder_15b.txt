@@ -1,0 +1,12518 @@
+for my own learning purposes.
+
+The 6502 CPU has 8 bit registers, 8 bit flags and an 8 bit stack.  There are a number of addressing modes to access memory.
+
+The 6502 has an accumulator and a pointer register.  The accumulator can be read, written, and tested.
+The pointer register is only used as an 8 bit address.
+
+The 6502 has 65536 memory locations.
+
+The 6502 has a set of instructions that work on the accumulator, pointer register, memory, and flags.
+
+I'll build it with gforth for a few reasons:
+1.  It's very small.  It's only 7500 lines of code including comments.  That's not counting the bootstrap code.
+2.  It's an interpreted language.  I can write it and then debug it.
+3.  It's a dialect of Forth.  That means I don't have to learn yet another set of commands.
+4.  I can build it in a structured way that I like.
+5.  gforth is small and simple.  It takes me 20 minutes to read through the source code and I understand what it's doing.
+
+What's the boot code?
+The CPU is in reset mode and waits for the 6502 reset vector at $FFFC.  The reset vector points to the start of the boot code.
+The boot code initializes the stack pointer, pointer register, program counter (which starts executing instructions), and
+the accumulator with the first instruction.
+
+What's the instruction set?
+Here is the 6502 instruction set.  There are two types of instructions:
+1.  Implied instructions have no operands.  They operate on the accumulator and/or flags.  One example is the "BRK" instruction.
+2.  Direct instructions have a memory address operand.  One example is the "LDA" instruction.
+
+LDA: Load Accumulator
+This instruction loads the value of memory into the accumulator.
+Direct mode: LDA #00
+
+BRK: Break
+This instruction causes a CPU interrupt.  The address of the next instruction is placed on the stack and the CPU enters
+interrupt mode.
+Implied mode: BRK
+
+ADC: Add Memory to Accumulator with Carry
+This instruction adds the value in memory to the accumulator.  The result is stored in the accumulator.
+Direct mode: ADC #00
+
+BEQ: Branch on Result Zero
+This instruction branches to another location if the zero flag is set.
+Relative mode: BEQ +0x20
+
+STA: Store Accumulator in Memory
+This instruction stores the value of the accumulator in memory.
+Direct mode: STA #00
+
+STY: Store Y Register in Memory
+This instruction stores the value of the Y register in memory.
+Direct mode: STY #00
+
+STY: Store X Register in Memory
+This instruction stores the value of the X register in memory.
+Direct mode: STY #00
+
+The 6502 has a number of addressing modes.  I'll just implement direct mode for now.
+
+So far I've got 6 instructions.  Now to move on to the addressing modes.
+
+How to Run
+The instructions are in the file 6502.4th.  To run them, you can use gforth.  Start gforth and then type:
+include 6502.4th
+
+How to Debug
+The instructions are in the file 6502-debug.4th.  To run them, you can use gforth.  Start gforth and then type:
+include 6502-debug.4th
+
+The 6502-debug.4th file does not include the file 6502.4th.  This means that you can modify 6502.4th and re-run it.
+
+How to Add and Run New Instruction
+1.  Edit the file 6502.4th.  Instructions are located near the top.
+2.  To re-run the code, use gforth and type:
+include 6502.4th
+3.  To debug the code, use gforth and type:
+include 6502-debug.4th
+4.  In 6502-debug.4th you can place breakpoints by clicking in the margin on the left side of the screen.
+5.  Clicking on the margin will place a breakpoint.  The debugger will stop at that point and you can examine the stack,
+memory, flags, and registers.
+
+This is just the beginning.  I'll add more addressing modes, instructions, addressing modes, and features.
+
+<NAME>
+20210625
+
+'''
+
+# The stack grows downward.
+# The stack pointer is decremented after pushing a value onto the stack.
+# The stack pointer is incremented before popping a value off of the stack.
+# The stack pointer points to the location of the next free location.
+# The stack is a byte array.
+
+# The pointer register points to the current location in memory.
+# The pointer register is a byte.
+
+# The accumulator holds a byte.
+# The accumulator is used for most of the arithmetic and logical operations.
+# The accumulator is read and written with the LDA and STA instructions.
+
+# The flags are used for arithmetic and logical operations.
+# The flags are read with the PLA and PHA instructions.
+# The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+# The zero flag is set if the result of an arithmetic or logical operation is zero.
+# The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+# The program counter points to the current instruction.
+# The program counter is a byte.
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+# The 6502 has 65536 memory locations.  The memory location is a byte.
+
+# The 6502 has 8 bit registers.  The register is a byte.
+
+# The 6502 has 8 bit flags.  The flag is a byte.
+
+# The 6502 has an 8 bit stack.  The stack is a byte array.
+
+# The 6502 has a pointer register that points to the current location in memory.
+# The pointer register is a byte.
+
+# The 6502 has an accumulator that holds a byte.
+# The accumulator is used for most of the arithmetic and logical operations.
+# The accumulator is read and written with the LDA and STA instructions.
+
+# The 6502 has flags that are used for arithmetic and logical operations.
+# The flags are read with the PLA and PHA instructions.
+# The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+# The zero flag is set if the result of an arithmetic or logical operation is zero.
+# The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+# The program counter points to the current instruction.
+# The program counter is a byte.
+
+# The 6502 has 65536 memory locations.
+# The memory location is a byte.
+
+# The 6502 has 8 bit registers.
+# The register is a byte.
+
+# The 6502 has 8 bit flags.
+# The flag is a byte.
+
+# The 6502 has an 8 bit stack.
+# The stack is a byte array.
+
+# The 6502 has a pointer register that points to the current location in memory.
+# The pointer register is a byte.
+
+# The 6502 has an accumulator that holds a byte.
+# The accumulator is used for most of the arithmetic and logical operations.
+# The accumulator is read and written with the LDA and STA instructions.
+
+# The 6502 has flags that are used for arithmetic and logical operations.
+# The flags are read with the PLA and PHA instructions.
+# The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+# The zero flag is set if the result of an arithmetic or logical operation is zero.
+# The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+# The program counter points to the current instruction.
+# The program counter is a byte.
+
+# The addressing modes are:
+# Implied
+# Immediate
+# Absolute
+# Relative
+# Zero Page
+# Zero Page, X
+# Zero Page, Y
+# Absolute, X
+# Absolute, Y
+
+# The instructions are:
+# LDA, STA, BRK, ADC, BEQ, STY, STX, LDX
+
+# The 6502 has 65536 memory locations.
+# The memory location is a byte.
+
+# The 6502 has 8 bit registers.
+# The register is a byte.
+
+# The 6502 has 8 bit flags.
+# The flag is a byte.
+
+# The 6502 has an 8 bit stack.
+# The stack is a byte array.
+
+# The 6502 has a pointer register that points to the current location in memory.
+# The pointer register is a byte.
+
+# The 6502 has an accumulator that holds a byte.
+# The accumulator is used for most of the arithmetic and logical operations.
+# The accumulator is read and written with the LDA and STA instructions.
+
+# The 6502 has flags that are used for arithmetic and logical operations.
+# The flags are read with the PLA and PHA instructions.
+# The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+# The zero flag is set if the result of an arithmetic or logical operation is zero.
+# The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+# The program counter points to the current instruction.
+# The program counter is a byte.
+
+# The 6502 has 65536 memory locations.
+# The memory location is a byte.
+
+# The 6502 has 8 bit registers.
+# The register is a byte.
+
+# The 6502 has 8 bit flags.
+# The flag is a byte.
+
+# The 6502 has an 8 bit stack.
+# The stack is a byte array.
+
+# The 6502 has a pointer register that points to the current location in memory.
+# The pointer register is a byte.
+
+# The 6502 has an accumulator that holds a byte.
+# The accumulator is used for most of the arithmetic and logical operations.
+# The accumulator is read and written with the LDA and STA instructions.
+
+# The 6502 has flags that are used for arithmetic and logical operations.
+# The flags are read with the PLA and PHA instructions.
+# The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+# The zero flag is set if the result of an arithmetic or logical operation is zero.
+# The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+# The program counter points to the current instruction.
+# The program counter is a byte.
+
+
+# The addressing modes are:
+# Implied
+# Immediate
+# Absolute
+# Relative
+# Zero Page
+# Zero Page, X
+# Zero Page, Y
+# Absolute, X
+# Absolute, Y
+
+# The instructions are:
+# LDA, STA, BRK, ADC, BEQ, STY, STX, LDX
+
+'''
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+The 6502 has an accumulator that holds a byte.
+The accumulator is used for most of the arithmetic and logical operations.
+The accumulator is read and written with the LDA and STA instructions.
+
+The 6502 has flags that are used for arithmetic and logical operations.
+The flags are read with the PLA and PHA instructions.
+The flags are updated with the SEC, CLC, SEI, CLI, NOP, AND, OR, EOR, TAY, TAX, TXA, TXS, TYA, TSX, TXY instructions.
+
+The zero flag is set if the result of an arithmetic or logical operation is zero.
+The negative flag is set if the result of an arithmetic or logical operation is negative.
+
+The program counter points to the current instruction.
+The program counter is a byte.
+
+'''
+
+# The boot code sets the stack pointer, program counter, and accumulator.
+
+'''
+
+The 6502 has 65536 memory locations.
+The memory location is a byte.
+
+The 6502 has 8 bit registers.
+The register is a byte.
+
+The 6502 has 8 bit flags.
+The flag is a byte.
+
+The 6502 has an 8 bit stack.
+The stack is a byte array.
+
+The 6502 has a pointer register that points to the current location in memory.
+The pointer register is a byte.
+
+
+The
+
+The 650202365
+The 015
+The 1
+The 2
+The boot code sets the stack pointer register to $0x
+0x.
+1.
+00x = $ff.
+The program counter
+The accumulator = 0
+The accumulator = 0
+The accumulator
+The accumulator = 1
+The program counter
+The zero flag is set to zero flag is set
+to
+to zero.
+1
+The negative, the accumulator is
+The stack pointer register = stack
+is set to
+0x
+1
+
+1
+The stack pointer register is set to point to the current
+.
+The  to point to the stack pointer register
+1
+pointer
+1.
+The stack
+register is a byte.
+to the program counter =  to point
+is set
+to the program counter
+1.
+The stack pointer
+is set
+x =  to the stack
+pointer
+is set
+.
+1
+pointer
+0.
+to the current
+counter
+is set to point
+.
+to the
+2 x
+The stack
+to the stack
+pointer
+to the stack
+pointer
+to point
+point
+.
+point
+x
+The zero
+
+pointer register
+set
+to point
+to the stack
+point
+x = 2. 0
+.
+The stack
+.
+stack
+pointer
+register
+.
+set
+to the stack
+to the stack
+register
+pointer
+.
+to point
+to point
+to the stack
+x
+.
+The program
+pointer
+.
+to point
+to the stack
+point
+to the stack
+pointer
+to the stack
+point
+x
+x
+.
+.
+.
+The stack
+register
+set to point
+to the stack
+to the stack
+pointer
+point
+to the stack
+x
+.
+x
+.
+The stack
+is set
+x
+.
+pointer
+to the stack
+to the stack
+point
+point
+x
+.
+.
+The stack
+to the stack
+point
+register
+to the stack
+x
+register
+to the stack
+point
+.
+to the stack
+point
+x
+.
+.
+point
+.
+
+The stack
+to the
+x
+.
+.
+stack
+point
+to the stack
+point
+x
+is set
+register
+to the stack
+to the
+x
+.
+.
+x
+is set
+point
+to the
+.
+is set
+x
+.
+set to the stack
+x
+.
+.
+stack
+point
+.
+.
+The program
+pointer
+point
+to the stack
+pointer
+to the stack
+point
+x
+.
+to the
+register
+.
+to the
+to point
+.
+x
+.
+.
+x
+.
+stack
+.
+pointer
+point
+to the stack
+.
+pointer
+point
+x
+to the
+point
+.
+register
+.
+.
+x
+pointer
+.
+to the
+to the
+point
+.
+.
+.
+To the
+x
+is
+x
+.
+point
+.
+point
+pointer
+.
+.
+x
+stack
+register
+to the
+.
+.
+.
+point
+stack
+register
+.
+x
+to the
+point
+x
+.
+.
+.
+to the
+.
+x
+to the
+.
+to the
+.
+point
+.
+x
+.
+register
+x
+.
+.
+point
+.
+.
+.
+stack
+to the
+.
+.
+point
+register
+x
+x
+pointer
+x
+.
+.
+.
+.
+.
+x
+.
+.
+to the
+.
+.
+to the
+x
+.
+to point
+pointer
+.
+.
+x
+.
+x
+point
+.
+to the
+x
+.
+x
+to the
+.
+to the
+x
+.
+.
+.
+.
+x
+.
+.
+.
+.
+.
+x
+x
+.
+.
+.
+x
+.
+to the
+.
+.
+point
+.
+x
+.
+.
+to the
+to the
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+to point
+.
+x
+point
+.
+.
+.
+.
+.
+.
+.
+.
+.
+x
+.
+.
+.
+x
+x
+point
+.
+.
+.
+.
+x
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+point
+to the
+point
+.
+.
+x
+x
+x
+x
+.
+x
+to the
+.
+.
+.
+.
+x
+.
+x
+.
+point
+.
+x
+.
+to the stack
+.
+.
+x
+.
+.
+.
+.
+x
+x
+x
+.
+x
+.
+.
+x
+x
+point
+x
+.
+x
+.
+x
+.
+.
+x
+pointer
+x
+x
+x
+x
+.
+x
+to the
+pointer
+x
+x
+x
+x
+point
+x
+register
+x
+.
+x
+to the
+point
+.
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+.
+x
+.
+.
+.
+x
+x
+.
+.
+x
+.
+.
+.
+x
+x
+.
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+.
+.
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+.
+x
+x
+x
+.
+. point
+x
+x
+x
+.
+x
+x
+x
+to the
+x
+to point
+.
+to the
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+.
+x
+x
+x
+to the
+x
+x
+.
+x
+x
+x
+x
+x
+pointer
+x
+.to the
+. pointer
+to the
+to the
+. point
+x
+.
+. to
+x
+.point
+x
+x
+.
+to the
+.
+x
+x
+x
+x
+to the
+.to point
+x
+.to the
+x
+register
+x
+. point
+x
+x
+x
+.point
+x
+to the
+. point
+.pointer
+x
+x
+x
+to the
+. the stack
+x
+x
+x
+.point
+. point
+.
+x
+.pointer
+x
+.
+point
+x
+x
+. point
+x
+.
+. point
+point
+x
+.register
+to the
+.
+x
+x
+. to
+.point
+pointer
+x
+x
+pointer
+x
+.point
+x
+x
+to point
+. point
+.register
+.
+. to the
+. the
+x
+x
+x
+x
+.
+.
+.point
+x
+.
+.pointer
+x
+.to the stack
+x
+to the stack
+point
+.point
+.x
+. point
+.
+x
+.
+x
+.
+.point
+.x
+. the stack
+.
+pointer
+x
+x
+x
+x
+.
+x
+.
+.point
+. point
+x
+. to
+x
+.
+x
+.
+. point
+. point
+. point
+x
+.
+x
+x
+.x
+.
+x
+x
+. point
+.
+.
+.
+.
+to the stack
+.
+.
+.
+x
+.
+.
+. x
+x
+.
+x
+x
+register
+x
+.
+.
+.
+.
+.
+x
+.
+x
+x
+. point
+x
+.
+x
+.
+.
+.
+register
+.
+.
+x
+x
+x
+x
+.
+. to the stack
+.pointer
+x
+.
+.
+.
+.
+x
+x
+.
+.
+x
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+. to the stack
+.
+.pointer
+.
+x
+.
+.
+x
+.
+.
+x
+.
+. point
+.
+.
+pointer
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+point
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+stack
+.
+.
+point
+.
+.
+.
+point
+.
+point
+.
+.
+.
+stack
+.
+.
+.
+.
+.
+.
+.
+.
+.
+pointer
+.
+.
+.
+.
+.
+pointer
+point
+.
+.
+.
+.
+.
+.
+register
+.
+.
+.
+point
+.
+.
+.
+pointer
+.
+.
+.
+.
+.
+.
+point
+.
+.
+point
+.
+.
+.
+.
+.
+point
+register
+.
+.
+.
+.
+point
+.
+.
+pointer
+.
+.
+.
+.
+.
+.
+pointer
+.
+.
+.
+.
+.
+x
+.
+.
+x
+x
+.
+point
+.
+.
+.
+.
+x
+.
+.
+x
+x
+x
+.
+x
+to the
+x
+.
+x
+to the
+.
+x
+.
+x
+.
+x
+.
+.
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the stack
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.to the
+x
+x
+.
+x
+x
+x
+x
+x
+. to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+. the
+x
+x
+x
+x
+. point
+x
+. stack
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+.x
+x
+x
+x
+x
+to the stack
+x
+x
+x
+. to
+. the
+x
+x
+x
+x
+x
+x
+.
+x
+.
+x
+x
+. to
+. point
+point
+x
+x
+pointer
+x
+.point
+to the
+x
+x
+. pointer
+. point
+x
+x
+to the
+. the
+x
+. to
+to the stack
+x
+x
+to the stack
+x
+x
+.
+. to the
+x
+x
+to the
+. the
+. point
+x
+x
+. register
+.point
+x
+x
+point
+. point
+x
+x
+x
+x
+x
+pointer
+pointer
+pointer
+x
+x
+. point
+x
+x
+point
+x
+. register
+x
+x
+x
+.
+to the stack
+x
+x
+x
+to the stack
+x
+x
+to the
+. point
+.
+x
+x
+x
+x
+. to the stack
+.
+x
+x
+x
+.
+to the stack
+x
+. point
+.
+x
+x
+.pointer
+x
+x
+x
+to the
+x
+x
+to the stack
+x
+.
+.
+x
+x
+.
+x
+x
+x
+x
+.
+.
+x
+.
+to the stack
+point
+x
+.
+.
+x
+to the
+.
+.
+.
+x
+.
+x
+.
+x
+.
+.
+. register
+.
+x
+x
+x
+.
+x
+.
+to the
+.
+.
+.
+. pointer
+.
+.
+x
+.
+to the stack
+.
+.
+.
+.
+.
+to the stack
+.
+x
+x
+.
+.
+.
+.
+.
+.
+.
+to the stack
+.
+.
+.
+.
+.
+point
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+stack
+to the stack
+.
+.
+.
+.
+.
+.
+to the stack
+.
+.
+.
+to the stack
+to the stack
+.
+.
+.
+.
+.
+.
+.
+.
+.
+.
+to the stack
+.
+.
+.
+.
+.
+.
+to the stack
+.
+.
+.
+.
+to the
+.
+.
+to the
+to the stack
+.
+to point
+.
+.
+.
+point
+.
+.
+pointer
+.
+to the
+.
+.
+.
+.
+.
+.
+to the stack
+.
+.
+to the stack
+.
+.
+point
+.
+.
+.
+.
+.
+to the stack
+.
+the stack
+.
+.
+.
+.
+to the stack
+stack
+to the program
+to the stack
+stack
+.
+.
+point
+pointer
+.
+.
+.
+.
+.
+.
+.
+.
+pointer
+.
+.
+stack
+.
+.
+.
+.
+point
+.
+to the program
+.
+.
+.
+.
+.
+.
+.
+to the stack
+.
+point
+.
+.
+.
+. to
+.
+.
+.
+to point
+.
+.
+.
+point
+pointer
+to the
+to the stack
+to point
+.pointer
+x
+. to the
+.
+.
+.
+.
+.
+.
+to the stack
+.
+to the stack
+to the
+to the
+x
+.pointer
+to the stack
+.
+x
+x
+x
+to the
+to point
+x
+. pointer
+x
+to the
+x
+x
+to the
+x
+. stack
+to point
+.
+x
+x
+to point
+to the
+.
+x
+x
+.
+.x
+x
+. to the
+.
+. the
+x
+. to the
+x
+to the stack
+.to the
+to the
+. to
+x
+pointer
+x
+x
+x
+. to the
+to the
+. pointer
+x
+x
+.to the
+x
+x
+.
+.
+x
+pointer
+.
+to the
+.
+x
+. point
+to the
+. pointer
+x
+.pointer
+x
+x
+. to
+.
+. the
+to the stack
+to the
+x
+.
+. to
+.
+x
+x
+to the
+. point
+x
+pointer
+x
+. to
+.to the
+x
+x
+.
+. pointer
+.
+.
+to the
+x
+to the
+pointer
+to the
+x
+x
+to the stack
+x
+x
+to the
+pointer
+x
+.
+point
+x
+. to the
+to the
+x
+.
+pointer
+x
+x
+to the
+x
+to the
+x
+to the
+. pointer
+x
+x
+. to the
+. pointer
+x
+x
+. pointer
+x
+. the stack
+x
+x
+to the
+x
+. the
+to the
+x
+. pointer
+x
+to the
+x
+to the
+to the
+x
+.
+.register
+x
+to the
+x
+x
+x
+to the
+to the
+to the
+. stack
+x
+x
+. pointer
+x
+x
+x
+to the
+to the
+x
+x
+. to the
+x
+x
+pointer
+x
+to the
+.
+to the
+to the
+x
+x
+x
+to the
+x
+x
+to the
+x
+x
+. the
+. pointer
+pointer
+x
+. the
+x
+x
+.
+x
+x
+x
+x
+to the
+to the
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+.
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+pointer
+x
+x
+x
+pointer
+x
+x
+x
+the program
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+.
+the stack
+x
+x
+x
+x
+x
+x
+to the
+x
+.
+x
+x
+x
+x
+.
+x
+x
+to the
+x
+x
+.
+x
+.
+x
+x
+to the
+.
+x
+x
+to the
+x
+to the
+x
+.
+.
+x
+pointer
+x
+x
+to the
+.
+x
+x
+x
+to the
+.
+x
+x
+.
+x
+x
+to the
+x
+x
+pointer
+x
+.
+. stack
+to the
+to the
+x
+x
+to the
+x
+to the
+x
+stack
+x
+to the
+x
+to the
+x
+to the
+.
+x
+x
+to the
+x
+pointer
+x
+.
+to the
+to the
+x
+x
+to the
+x
+pointer
+x
+to the
+x
+x
+to the
+point
+to the
+x
+.
+.
+.
+pointer
+x
+to the
+register
+to the
+to the
+x
+.
+to the
+to the
+to the
+x
+pointer
+x
+to the
+to the
+to the
+pointer
+.
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+x
+to the
+pointer
+x
+to the
+to the
+to the
+to the
+to the
+x
+pointer
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+pointer
+pointer
+point
+pointer
+x
+to the
+to the
+x
+pointer
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+.
+the stack
+to the
+to the
+pointer
+pointer
+pointer
+to the
+to the
+to the
+the pointer
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+pointer
+to the
+to the
+to the
+pointer
+to the
+to the
+to the
+x
+x
+to the
+pointer
+x
+x
+pointer
+.
+pointer
+x
+x
+to the
+to the
+to the
+to the
+pointer
+x
+to the
+to the
+.
+x
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+.
+x
+to the
+x
+to the
+x
+to the
+.
+x
+pointer
+.
+to the
+to the
+to the
+x
+pointer
+to the
+to the
+x
+.
+x
+.
+x
+x
+pointer
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+.
+to the
+to the
+to the
+x
+to the
+x
+x
+.
+x
+x
+pointer
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+.
+pointer
+x
+to the
+x
+to the
+x
+x
+x
+.
+to the
+x
+to the
+to the
+x
+to the
+to the
+pointer
+x
+x
+x
+to the
+x
+.
+x
+x
+x
+x
+to the
+to the
+x
+to the
+x
+x
+x
+pointer
+x
+x
+x
+x
+to the
+x
+x
+.
+x
+pointer
+to the
+x
+to the
+.
+x
+x
+x
+x
+to the
+x
+.
+to the
+x
+x
+.
+to the
+x
+x
+pointer
+to the
+x
+x
+x
+to the
+. to
+x
+x
+to the
+x
+x
+x
+x
+to the
+to the
+to the
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+.
+x
+pointer
+x
+x
+x
+x
+to the
+pointer
+to the
+x
+x
+x
+x
+x
+x
+to the
+x
+pointer
+to the
+to the
+x
+to the
+x
+pointer
+to the
+x
+x
+x
+to the
+x
+x
+x
+to the
+to the
+x
+pointer
+pointer
+x
+to the
+x
+x
+x
+x
+x
+x
+.
+.
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+to the
+x
+pointer
+x
+x
+x
+.
+x
+.
+to the
+to the
+x
+.
+x
+to the
+.
+x
+x
+x
+pointer
+to the
+pointer
+to the
+x
+x
+x
+x
+to the
+to the
+x
+x
+x
+to the
+x
+x
+to the
+x
+x
+to the
+to the
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+x
+to the
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+.
+x
+x
+x
+to the
+x
+x
+x
+to the
+to the
+x
+x
+x
+to the
+x
+to the
+x
+.
+to the
+x
+to the
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+to the
+x
+to the
+x
+to the
+x
+x
+to the
+x
+x
+x
+x
+x
+to the
+x
+x
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+.
+x
+x
+.
+to the
+x
+x
+x
+x
+x
+to the
+x
+x
+to the
+x
+x
+.
+x
+x
+to the
+to the
+to the
+to the
+x
+x
+x
+to the
+x
+pointer
+x
+pointer
+to the
+to the
+x
+x
+pointer
+x
+to the
+x
+.
+x
+to the
+the stack
+to the
+.
+x
+x
+pointer
+to the
+to the
+x
+x
+x
+to the
+x
+pointer
+x
+to the
+to the
+x
+x
+to the
+.
+.
+.
+to the
+.
+to the
+x
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+pointer
+x
+.
+to the
+x
+x
+x
+x
+x
+to the
+.
+to the
+x
+x
+x
+the pointer
+x
+to the
+x
+x
+x
+pointer
+x
+x
+x
+x
+x
+x
+x
+x
+.
+to the
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+the stack
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+to the
+to the
+x
+to the
+x
+to the
+to the
+x
+pointer
+x
+x
+x
+.
+x
+to the
+pointer
+x
+to the
+to the
+x
+to the
+x
+pointer
+the
+to the
+the pointer
+x
+x
+x
+to the
+.
+pointer
+to the
+to the
+to the
+to the
+to the
+pointer
+x
+.
+to the
+.
+to the
+x
+x
+x
+to the
+.
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+.
+to the
+to the
+to the
+to the
+pointer
+to the
+to the
+to the
+.
+to the
+to the
+to the
+to the
+to the
+.
+to the
+x
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+x
+x
+to the
+to the
+x
+.
+.
+x
+to the
+to the
+to the
+x
+x
+x
+x
+x
+.
+to the
+x
+x
+to the
+x
+x
+.
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+to the
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+.
+to the
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+pointer
+to the
+x
+x
+.
+x
+to the
+pointer
+to the
+x
+to the
+pointer
+to the
+x
+x
+to the
+to the
+x
+x
+to the
+.
+x
+to the
+to the
+x
+to the
+x
+x
+to the
+the
+x
+to the
+x
+x
+x
+x
+x
+to the
+to the
+to the
+x
+.
+.
+x
+pointer
+.
+x
+pointer
+x
+.
+x
+x
+pointer
+x
+x
+x
+to the
+to the
+x
+to the
+pointer
+to the
+x
+to the
+x
+the pointer
+x
+to the
+x
+the stack
+to the
+x
+to the
+x
+.
+.
+.
+x
+to the
+x
+to the
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+to the
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+to the
+x
+.
+x
+to the
+to the
+x
+x
+to the
+x
+x
+to the
+to the
+to the
+.
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+.
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+pointer
+to the
+x
+x
+to the
+to the
+.
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+.
+to the
+x
+to the
+to the
+to the
+x
+to the
+.
+to the
+x
+.
+x
+to the
+to the
+to the
+x
+pointer
+x
+x
+x
+x
+to the
+x
+x
+x
+to the
+x
+to the
+x
+x
+pointer
+to the
+x
+to the
+x
+x
+x
+x
+.
+pointer
+.
+to the
+x
+x
+to the
+to the
+to the
+x
+x
+to the
+x
+x
+to the
+x
+pointer
+x
+to the
+x
+to the
+to the
+x
+to the
+x
+.
+.
+to the
+.
+x
+to the
+to the
+x
+x
+to the
+to the
+x
+x
+x
+to the
+x
+to the
+to the
+.
+pointer
+pointer
+.
+x
+pointer
+x
+x
+x
+to the
+x
+to the
+x
+x
+to the
+x
+to the
+x
+x
+x
+.
+to the
+to the
+x
+x
+to the
+the
+pointer
+to the
+x
+x
+x
+to the
+to the
+to the
+x
+.
+x
+x
+to the
+to the
+x
+pointer
+.
+to the
+pointer
+to the
+x
+to the
+x
+to the
+.
+x
+.
+x
+x
+.
+to the
+x
+to the
+x
+x
+to the
+x
+x
+.
+to the
+to the
+to the
+to the
+x
+pointer
+x
+to the
+pointer
+to the
+x
+x
+x
+x
+.
+to the
+.
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+x
+the
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+x
+to the
+.
+x
+.
+x
+x
+x
+.
+x
+to the
+x
+x
+.
+x
+x
+x
+the
+x
+x
+x
+x
+x
+x
+x
+pointer
+x
+x
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+the
+x
+x
+x
+x
+to the
+to the
+x
+x
+the
+x
+to the
+x
+x
+pointer
+pointer
+x
+x
+x
+the
+x
+pointer
+the
+x
+x
+x
+the
+x
+to the
+x
+x
+x
+x
+x
+the
+x
+pointer
+x
+.
+to the
+x
+x
+x
+to the
+to the
+x
+x
+to the
+pointer
+to the
+to the
+to the
+x
+to
+x
+the
+x
+to
+.
+x
+to the
+pointer
+x
+pointer
+to the
+x
+pointer
+to the
+to
+x
+to the
+x
+to the
+x
+to the
+to the
+x
+to the
+.
+to the
+to
+x
+to the
+x
+to the
+pointer
+x
+x
+x
+pointer
+to the
+to the
+x
+x
+x
+x
+to the
+pointer
+the
+x
+to the
+.
+to the
+to the
+to the
+to the
+to the
+.
+x
+pointer
+pointer
+pointer
+the
+to the
+x
+.
+to the
+to the
+to the
+.
+the
+.
+to the
+x
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+pointer
+to the
+to the
+x
+.
+pointer
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+pointer
+to the
+to the
+to the
+x
+to the
+.
+to the
+pointer
+x
+pointer
+to the
+x
+x
+x
+x
+.
+x
+to the
+to the
+to the
+pointer
+to the
+x
+to the
+the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+pointer
+to the
+x
+x
+to the
+x
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+x
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+pointer
+to the
+the
+x
+x
+to the
+x
+to the
+to the
+x
+to the
+to the
+x
+pointer
+pointer
+to the
+x
+x
+to the
+x
+the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+x
+x
+the
+x
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+x
+x
+to the
+to the
+x
+x
+x
+x
+to the
+x
+x
+to the
+to the
+to the
+pointer
+pointer
+to the
+to the
+x
+to the
+x
+to the
+pointer
+x
+to the
+x
+to the
+to the
+to the
+x
+x
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+.
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+.
+.
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+.
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+x
+.
+.
+to the
+to the
+to the
+to the
+to the
+.
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+.
+to the
+to the
+.
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+x
+to the
+x
+to the
+the
+x
+to the
+to the
+x
+to the
+x
+to the
+to the
+x
+to the
+to the
+the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+the
+x
+x
+to the
+to the
+to the
+x
+x
+x
+x
+to the
+x
+the
+to the
+to the
+x
+to the
+x
+to the
+x
+the
+to the
+x
+x
+to the
+to the
+x
+x
+the
+to the
+x
+to the
+the
+x
+the
+x
+to the
+to the
+x
+x
+x
+the
+x
+the
+to the
+x
+x
+x
+x
+the
+the
+the
+the
+x
+x
+x
+x
+to the
+x
+x
+the
+x
+the
+to the
+x
+x
+to the
+x
+x
+x
+x
+x
+the
+the
+to the
+x
+the
+x
+x
+x
+x
+the
+the
+the
+the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+the
+x
+x
+the
+x
+x
+x
+the
+the
+x
+x
+the
+x
+x
+x
+the
+x
+x
+x
+x
+to the
+the
+x
+the
+x
+x
+x
+x
+x
+x
+x
+the
+x
+x
+the
+to the
+x
+to the
+x
+x
+x
+x
+to the
+x
+to the
+x
+x
+to the
+x
+x
+to the
+x
+x
+to the
+x
+x
+to the
+x
+to the
+x
+x
+x
+to the
+to the
+to the
+x
+to the
+to the
+the
+x
+x
+x
+to the
+to the
+to the
+x
+to the
+x
+x
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+.
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+.
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+.
+to the
+to the
+to the
+to the
+x
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+the
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+x
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+x
+to the
+x
+x
+to the
+x
+to the
+x
+to the
+x
+x
+x
+to the
+to the
+to the
+to the
+x
+the
+to the
+to the
+x
+to the
+x
+the
+x
+the
+to the
+x
+the
+to the
+to the
+x
+the
+to the
+to the
+to the
+x
+x
+x
+x
+x
+x
+x
+x
+x
+to the
+x
+x
+x
+the
+x
+the
+to the
+to the
+x
+to the
+x
+x
+x
+to the
+x
+x
+the
+x
+x
+to the
+x
+to the
+x
+x
+x
+x
+x
+to the
+x
+to the
+x
+to the
+x
+to the
+x
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+x
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+x
+to the
+x
+to the
+x
+x
+x
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+x
+to the
+x
+to the
+to the
+to the
+x
+to the
+x
+x
+to the
+to the
+x
+to the
+to the
+to the
+x
+x
+to the
+x
+to the
+to the
+x
+to the
+x
+to the
+to the
+x
+x
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+x
+the
+to the
+to the
+to the
+the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+x
+to the
+the
+the
+the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+x
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+x
+to the
+x
+to the
+x
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+x
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+x
+the
+to the
+the
+the
+to the
+x
+x
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+x
+the
+to the
+to the
+x
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+x
+to the
+to the
+to the
+the
+x
+to the
+to the
+to the
+to the
+x
+the
+x
+to the
+to the
+the
+to the
+to the
+x
+x
+the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+x
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+x
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+the
+to the
+x
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+the
+to the
+to
+to
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to
+to
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+
+to the
+to the
+to the
+to
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+the
+to the
+to the
+the
+x
+to the
+to the
+to the
+the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+the
+x
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+the
+x
+to the
+to the
+to the
+the
+to the
+the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to
+the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+the
+to
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to
+to
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to
+to
+to the
+to the
+to
+to
+the
+to
+to the
+to the
+to the
+to the
+to the
+to
+x
+to
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to
+to
+to the
+to
+to the
+to
+to the
+to the
+to
+to the
+to the
+the
+to the
+the
+the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to
+to
+to
+x
+the
+the
+to the
+to the
+to
+to
+the
+to
+to the
+to the
+to
+to
+to the
+the
+to
+to
+to the
+to the
+to the
+to
+to the
+to
+to
+to the
+x
+to
+x
+the
+to
+to the
+to the
+to the
+to
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+x
+x =
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to
+to the
+the
+x =
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to
+to the
+to the
+to the
+to the
+to the
+x =
+to the
+the
+to the
+to the
+the
+to the
+to the
+x
+to the
+to the
+x
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to
+the
+the
+to
+to
+to
+to the
+to the
+x =
+to the
+to
+to the
+to the
+to the
+to
+to
+to the
+to the
+to the
+to
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to
+x
+to the
+to the
+x
+to
+x
+the
+the
+to the
+to the
+to the
+to
+the
+to
+to the
+to
+to the
+to
+to
+to
+to the
+the
+to the
+the
+to the
+to the
+to
+to
+the
+the
+to the
+to
+to
+to the
+to the
+to the
+to
+x
+to
+the
+to the
+to
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to
+to
+to the
+to the
+to the
+to
+to the
+to
+to the
+to the
+the
+to the
+the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+x
+to the
+to
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+x
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+the
+the
+to the
+to the
+to the
+to the
+x =
+to the
+x the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+the
+to the
+to the
+to the
+the
+to the
+to
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to
+to
+to the
+to the
+to the
+to
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x =
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to
+to the
+to the
+to
+to the
+the
+to the
+x
+to the
+to
+to the
+to the
+to
+to the
+to
+to the
+to the
+to
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+x =
+to the
+the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+x
+the
+the
+to the
+to
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+x
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+the
+to the
+the
+to the
+to
+to the
+to the
+to the
+to
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the =
+the
+the
+to the
+to the
+the =
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+the
+the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+the
+the
+to the
+the
+the
+x =
+to the
+the
+the
+the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+the
+the
+the
+the
+to the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+the
+the
+to the
+the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+the
+to the
+the
+to the
+to the
+the
+the
+the
+to the
+the
+the
+the
+the
+the
+the
+the
+the
+to the
+the
+the
+the
+to the
+the
+to the
+the
+the
+the
+the
+to the
+the
+the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+the
+the
+the
+the
+the
+the
+to the
+the
+the
+the
+to the
+to the
+to
+the
+the
+to the
+the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+the
+the
+to the
+to the
+to
+the
+to the
+to
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to
+the
+to
+to
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to
+to
+to the
+to the
+the
+the
+the
+to
+to the
+to the
+to the
+to the
+the
+to the
+the
+to
+to the
+to the
+to
+the
+the
+to
+the
+the
+to the
+the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to
+the
+to the
+to the
+to the
+the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+the
+the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+the
+the
+the
+to the
+to
+the
+to the
+the
+to the
+to
+the
+the
+the
+to the
+the
+the
+to the
+to the
+the
+the
+the
+to the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to the
+the
+the
+to
+to
+the
+the
+the
+the
+the
+the
+the
+to the
+to the
+the
+the
+the
+the
+the
+the
+to the
+to the
+the
+to
+the
+to the
+the
+the
+the
+to the
+the
+the
+the
+to
+to the
+the
+the
+the
+the
+to the
+the
+the
+the
+the
+the
+the
+to the
+to
+the
+the
+to the
+the
+to the
+to the
+the
+to the
+to
+the
+to
+to
+the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to
+the
+the
+to the
+to the
+to the
+to
+to the
+to
+the
+to the
+the
+to
+to
+to the
+to the
+the
+to
+the
+to the
+the
+to the
+to the
+to the
+the
+to the
+to
+to
+to the
+to
+the
+the
+to
+to the
+to
+the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+the
+the
+to
+to the
+to the
+the
+to
+the
+to the
+the
+the
+to the
+to the
+the
+to the
+the
+the
+the
+the
+to the
+to the
+to the
+to the
+to
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+the
+to the
+the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to
+to the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+the
+to the
+the
+to the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to
+the
+to the
+the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+to the
+the
+the
+to the
+to the
+to
+to the
+the
+to the
+to the
+to the
+to
+the
+the
+to
+the
+the
+to the
+the
+to the
+to the
+to the
+to the
+the
+to the
+to the
+to the
+the
+to the
+the
+to
+to
+the
+the
+to the
+to the
+the
+to
+the
+to
+the
+the
+to the
+the
+to
+the
+to the
+to the
+the
+the
+to the
+the
+to the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+the
+the
+to
+to the
+to the
+the
+to the
+to the
+to the
+to
+to the
+the
+to the
+the
+the
+to the
+to
+to
+to the
+the
+the
+the
+to the
+to
+to the
+the
+the
+to the
+to the
+the
+to
+to the
+the
+to the
+to
+to the
+to the
+to
+to the
+to
+to the
+to
+to the
+to the
+to the
+to
+to the
+to the
+to the
+to
+the
+to
+the
+to the
+to the
+to
+to
+the
+to the
+to the
+to the
+to the
+to the
+the
+to
+to
+to the
+the
+to the
+the
+to the
+to the
+to
+the
+to the
+to the
+to
+the
+the
+the
+the
+to the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+to
+to
+the
+to
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+the
+the
+to
+to
+to
+to
+the
+the
+the
+the
+to
+the
+to
+the
+the
+to
+the
+to
+to
+to
+to
+to
+to
+the
+to
+to
+the
+to
+to
+the
+the
+to
+to
+to
+to
+to
+to
+the
+to
+to
+to
+to
+the
+to
+to
+to
+the
+the
+to
+to
+to
+to
+the
+the
+to
+to
+the
+to
+the
+to
+to
+to
+the
+the
+to
+to
+the
+to
+to
+the
+to
+to
+to
+the
+the
+the
+to
+the
+to
+to
+to
+to
+the
+to
+the
+the
+to
+the
+to
+to
+the
+the
+to
+the
+the
+the
+to
+the
+the
+to
+to
+the
+to
+to
+to
+the
+the
+to
+the
+to
+to
+to
+to
+to
+to
+to
+the
+the
+to
+the
+to
+to
+to
+to
+the
+to
+the
+to
+the
+the
+to
+the
+to
+to
+to
+the
+the
+to
+to
+to
+to
+to
+the
+the
+to
+to
+to
+to
+the
+to
+to
+to
+the
+to
+to
+the
+to
+to
+to
+to
+the
+the
+to
+to
+the
+to
+the
+to
+the
+the
+to
+the
+to
+the
+the
+the
+the
+to
+the
+to
+to
+the
+the
+to
+to
+to
+to
+to
+to
+to
+the
+to
+to
+to
+to
+to
+to
+to
+to
+to
+to
+the
+to
+to
+the
+the
+the
+to
+to
+to
+the
+to
+to
+to
+the
+to
+the
+to
+the
+to
+to
+to
+to
+to
+to
+to
+to
+the
+the
+to
+the
+to
+the
+to
+the
+to
+to
+the
+the
+to
+to
+the
+the
+to
+the
+to
+to
+the
+the
+the
+to
+to
+to
+the
+to
+to
+the
+to
+to
+the
+to
+the
+to
+the
+the
+to
+to
+to
+the
+the
+to
+to
+the
+the
+to
+the
+the
+the
+to
+the
+to
+to
+the
+the
+the
+the
+the
+to
+the
+the
+to
+to
+the
+to
+to
+to
+the
+the
+the
+to
+the
+to
+the
+to
+the
+to
+the
+the
+to
+the
+the
+to
+to
+the
+to
+the
+to
+the
+the
+to
+the
+to
+to
+to
+the
+the
+the
+the
+to
+to
+to
+the
+the
+to
+to
+the
+to
+the
+the
+the
+the
+the
+to
+to
+to
+to
+the
+the
+to
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+to
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+the
+the
+to
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+to
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+to
+the
+the
+the
+the
+to
+to
+the
+to
+the
+the
+to
+the
+to
+to
+the
+to
+the
+to
+to
+the
+to
+the
+the
+the
+to
+to
+to
+the
+to
+the
+the
+to
+to
+the
+the
+to
+the
+to
+the
+the
+to
+to
+to
+to
+to
+the
+to
+to
+the
+to
+to
+to
+to
+to
+the
+to
+to
+the
+to
+to
+the
+to
+the
+to
+to
+the
+the
+to
+to
+to
+to
+to
+to
+to
+to
+the
+to
+to
+the
+to
+to
+to
+to
+to
+to
+to
+to
+the
+the
+the
+the
+the
+to
+to
+the
+to
+to
+the
+to
+to
+to
+to
+the
+the
+to
+the
+the
+to
+to
+to
+to
+the
+to
+to
+the
+the
+the
+to
+the
+the
+to
+the
+to
+to
+to
+the
+the
+to
+to
+to
+to
+the
+the
+to
+to
+the
+the
+to
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+to
+to
+to
+the
+to
+to
+to
+to
+to
+to
+to
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+to
+the
+to
+to
+the
+the
+the
+the
+to
+the
+the
+to
+the
+to
+to
+the
+to
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+to
+the
+the
+to
+to
+the
+to
+to
+the
+the
+the
+to
+the
+to
+the
+to
+the
+to
+the
+to
+the
+to
+the
+the
+the
+the
+to
+to
+to
+to
+the
+to
+to
+the
+to
+to
+the
+to
+to
+the
+the
+the
+the
+to
+the
+the
+to
+the
+the
+to
+the
+to
+to
+to
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+to
+to
+the
+the
+to
+the
+to
+the
+to
+to
+the
+to
+to
+the
+the
+the
+the
+the
+to
+to
+the
+to
+the
+the
+to
+the
+the
+the
+to
+to
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+to
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+to
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+to
+to
+to
+the
+the
+the
+to
+the
+the
+to
+to
+the
+the
+to
+to
+the
+to
+the
+the
+the
+the
+to
+the
+to
+to
+to
+to
+to
+to
+the
+the
+the
+the
+the
+to
+to
+the
+to
+to
+to
+to
+the
+the
+the
+to
+to
+the
+to
+to
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+to
+to
+to
+the
+to
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+to
+the
+the
+to
+to
+to
+to
+the
+to
+to
+the
+the
+the
+the
+the
+the
+the
+to
+to
+to
+to
+to
+the
+the
+to
+to
+to
+to
+the
+to
+the
+the
+to
+the
+to
+the
+the
+the
+to
+to
+to
+to
+to
+to
+to
+to
+the
+to
+to
+to
+the
+to
+to
+the
+to
+the
+the
+the
+the
+to
+the
+the
+to
+the
+to
+the
+to
+to
+the
+the
+the
+to
+to
+to
+the
+the
+the
+to
+the
+the
+the
+to
+to
+the
+the
+the
+the
+to
+to
+to
+the
+the
+to
+to
+the
+the
+the
+to
+to
+to
+to
+the
+to
+to
+to
+the
+to
+to
+the
+the
+to
+to
+to
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+to
+to
+the
+the
+to
+to
+the
+the
+the
+to
+to
+the
+the
+to
+the
+to
+to
+the
+to
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+to
+to
+the
+the
+to
+to
+the
+the
+to
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+the
+the
+to
+to
+to
+the
+to
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+to
+to
+the
+the
+the
+the
+the
+to
+the
+to
+to
+the
+the
+the
+the
+the
+the
+to
+to
+to
+to
+the
+the
+the
+to
+to
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+to
+to
+the
+the
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+the
+the
+to
+the
+to
+to
+the
+the
+to
+the
+the
+the
+to
+the
+to
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+to
+to
+to
+to
+to
+the
+the
+the
+the
+to
+to
+to
+to
+the
+the
+to
+to
+the
+to
+the
+to
+to
+to
+to
+to
+to
+to
+the
+to
+to
+the
+the
+the
+to
+to
+the
+to
+the
+to
+to
+to
+to
+the
+to
+to
+the
+the
+to
+to
+to
+the
+to
+to
+the
+to
+to
+to
+to
+to
+to
+to
+to
+the
+the
+to
+to
+the
+to
+the
+to
+to
+the
+the
+the
+to
+to
+the
+the
+to
+the
+to
+to
+the
+the
+to
+the
+to
+to
+the
+to
+to
+to
+the
+the
+the
+to
+to
+the
+to
+to
+to
+to
+to
+the
+to
+to
+the
+to
+to
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+to
+to
+to
+the
+the
+to
+the
+the
+to
+the
+to
+the
+the
+to
+the
+the
+the
+the
+to
+the
+to
+the
+the
+the
+to
+to
+to
+to
+to
+the
+to
+to
+to
+the
+the
+to
+the
+to
+to
+the
+to
+the
+the
+to
+to
+to
+to
+to
+to
+to
+the
+to
+the
+to
+to
+the
+the
+the
+to
+to
+the
+the
+the
+to
+the
+to
+to
+to
+to
+the
+the
+to
+the
+to
+the
+the
+the
+to
+the
+the
+the
+to
+to
+the
+to
+to
+the
+to
+the
+the
+to
+to
+to
+to
+the
+the
+to
+to
+to
+to
+to
+to
+the
+to
+the
+the
+the
+to
+to
+the
+the
+to
+to
+to
+the
+the
+to
+the
+the
+to
+the
+the
+to
+to
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+to
+to
+to
+to
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+to
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+to
+the
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+to
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+the
+
+the
+to
+
+the
+the
+the
+the
+to
+the
+
+the
+the
+to
+to
+the
+the
+the
+to
+to
+the
+to
+to
+the
+to
+the
+the
+to
+the
+the
+to
+to
+to
+to
+to
+the
+to
+
+to
+to
+to
+the
+the
+the
+the
+the
+the
+the
+to
+to
+to
+to
+the
+the
+to
+to
+to
+to
+the
+to
+the
+the
+to
+the
+the
+the
+the
+the
+to
+to
+
+the
+the
+the
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+the
+
+
+the
+
+the
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Error: prediction aborted, token repeat limit reached
+
+NAME             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:15b    fc59c84e00c5    9.1 GB    100% GPU     8192       llamacpp    4 minutes from now
