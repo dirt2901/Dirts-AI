@@ -1,13 +1,13 @@
 # What a run writes
 
-Four artifacts, all next to the runner, all named with the run id:
+Four artifacts, all inside the `results/` subfolder next to the runner (created on first run), all named with the run id:
 
 | File | Contents |
 | --- | --- |
-| `ollama-run-<runid>.csv` | one row per model reached, 27 columns |
-| `ollama-run-<runid>.done` | completion or stop marker, counters, endpoint, prompt length + fingerprint |
-| `ollama-run-<runid>-failed.txt` | one line per problem: failed run, still-resident model, unverified unload, row not written, not-installed name |
-| `ollama-run-<runid>-outputs/` | `prompt.txt` (the prompt), and `<index>-<model>.txt` per model: thinking text and answer, kept separate |
+| `results/ollama-run-<runid>.csv` | one row per model reached, 27 columns |
+| `results/ollama-run-<runid>.done` | completion or stop marker, counters, endpoint, prompt length + fingerprint |
+| `results/ollama-run-<runid>-failed.txt` | one line per problem: failed run, still-resident model, unverified unload, row not written, not-installed name |
+| `results/ollama-run-<runid>-outputs/` | `prompt.txt` (the prompt), and `<index>-<model>.txt` per model: thinking text and answer, kept separate |
 
 `<runid>` is `yyyyMMdd-HHmmssfff-xxxx`: local time to the millisecond plus four
 random hex characters, checked against existing files before use. Two runs started

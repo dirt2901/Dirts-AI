@@ -259,14 +259,14 @@ Parameters, same meaning on both runners:
 
 ## Output
 
-Written next to the script:
+Written to the `results/` subfolder next to the script (created on first run):
 
 | File | Contents |
 | --- | --- |
-| `ollama-run-<runid>.csv` | one row per model written |
-| `ollama-run-<runid>.done` | completion or stop marker, counts, endpoint, prompt length + fingerprint |
-| `ollama-run-<runid>-failed.txt` | failed runs, models still resident, unverified unloads, rows not written |
-| `ollama-run-<runid>-outputs/` | response text per model |
+| `results/ollama-run-<runid>.csv` | one row per model written |
+| `results/ollama-run-<runid>.done` | completion or stop marker, counts, endpoint, prompt length + fingerprint |
+| `results/ollama-run-<runid>-failed.txt` | failed runs, models still resident, unverified unloads, rows not written |
+| `results/ollama-run-<runid>-outputs/` | `prompt.txt` and the response text per model |
 
 The `.done` file starts with a counts headline, and the console prints the
 identical line:

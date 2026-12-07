@@ -112,7 +112,8 @@ bottom in this order:
    `-Model` → `MODELS_OVERRIDE` → `-ListFile` → `models.txt` → all installed;
    each name resolved against the inventory.
 6. **Run id and files** — `New-RunId` (millisecond stamp + 4 random hex), a
-   collision loop, the `-outputs` directory, and the prompt's SHA-256 fingerprint.
+   collision loop, the `results/` subfolder (created if missing) and the
+   `-outputs` directory inside it, and the prompt's SHA-256 fingerprint.
 7. **The loop** — per model: build the JSON body, one `Invoke-RestMethod` POST,
    read residency, unload, save the reply, validate metrics, `Write-Row`, count
    failures, and `break` if the unload was not verified.

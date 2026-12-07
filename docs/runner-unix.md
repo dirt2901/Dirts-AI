@@ -78,7 +78,8 @@ working directory, so a launcher and a manual call behave the same.
     `not loaded`, or `unknown` when the size is missing.
 18. **`build_parser` / `ask`** — argument definitions and the stdin prompt.
 19. **`main`** — the sequence described in [README.md](README.md#what-a-run-does-in-order):
-    endpoint → proxies/redirects → version → inventory → prompt → plan → run id →
+    endpoint → proxies/redirects → version → inventory → prompt → plan → results/
+    subfolder + run id →
     per-model request, residency, unload, reply file, metric validation, verified
     row write, stop-on-unverified-unload → verdict headline → `.done` → exit code.
     The headline is `N succeeded, N failed, N skipped - <verdict>` with three

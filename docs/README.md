@@ -66,8 +66,9 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
    `not_installed` and skipped. **Nothing is ever pulled.**
 10. **Create the run id**: millisecond timestamp plus four random hex characters,
     checked against existing files so two runs cannot collide. The prompt never
-    appears in a file name. The `-outputs/` directory is created and the prompt is
-    saved in it as `prompt.txt`.
+    appears in a file name. The `results/` subfolder is created next to the
+    runner, and the run's `-outputs/` directory inside it, where the prompt is
+    saved as `prompt.txt`.
 11. **For each model, one request**: `POST /api/chat` with a single user message
     (default), or `POST /api/generate` with the raw prompt in Generate mode.
     `stream=false`, `keep_alive=300`, optional `num_ctx`. Wall time is measured
@@ -114,4 +115,5 @@ bash enter-prompt-tiny-models-spreadsheet-unload.mac
 ```
 
 Each asks for the prompt, runs its list one model at a time, and writes the CSV
-next to the scripts. See [outputs.md](outputs.md) for what you get.
+into the `results/` subfolder next to the scripts. See [outputs.md](outputs.md)
+for what you get.

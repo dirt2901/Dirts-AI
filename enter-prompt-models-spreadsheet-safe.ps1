@@ -532,12 +532,20 @@ function New-RunId {
     $suffix = -join (1..4 | ForEach-Object { '0123456789abcdef'[(Get-Random -Maximum 16)] })
     return "$stamp-$suffix"
 }
+# Every artifact of a run goes in one results/ subfolder next to the runner, so
+# runs never litter the script folder.
+$resultsDir = Join-Path $PSScriptRoot 'results'
+try {
+    New-Item -ItemType Directory -Path $resultsDir -Force -ErrorAction Stop | Out-Null
+} catch {
+    throw "Cannot create the results folder $resultsDir : $($_.Exception.Message)"
+}
 do {
     $runId = New-RunId
-    $csvFile = Join-Path $PSScriptRoot "ollama-run-$runId.csv"
-    $failedFile = Join-Path $PSScriptRoot "ollama-run-$runId-failed.txt"
-    $outDir = Join-Path $PSScriptRoot "ollama-run-$runId-outputs"
-    $doneFile = Join-Path $PSScriptRoot "ollama-run-$runId.done"
+    $csvFile = Join-Path $resultsDir "ollama-run-$runId.csv"
+    $failedFile = Join-Path $resultsDir "ollama-run-$runId-failed.txt"
+    $outDir = Join-Path $resultsDir "ollama-run-$runId-outputs"
+    $doneFile = Join-Path $resultsDir "ollama-run-$runId.done"
 } while ((Test-Path -LiteralPath $csvFile) -or (Test-Path -LiteralPath $outDir))
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 

@@ -487,16 +487,24 @@ def main(argv=None) -> int:
         print("error: The model list is empty.", file=sys.stderr)
         return 1
 
-    # A run id, not the prompt, names the files: no prompt text in paths, and
-    # millisecond stamp plus random suffix so two runs cannot collide.
+    # Every artifact of a run goes in one results/ subfolder next to the runner,
+    # so runs never litter the script folder. A run id, not the prompt, names
+    # the files: no prompt text in paths, and a millisecond stamp plus a random
+    # suffix so two runs cannot collide.
+    results_dir = SCRIPT_DIR / "results"
+    try:
+        results_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        print("error: cannot create %s: %s" % (results_dir, exc), file=sys.stderr)
+        return 1
     while True:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         millis = int(time.time() * 1000) % 1000
         run_id = "%s%03d-%s" % (stamp, millis, secrets.token_hex(2))
-        csv_file = SCRIPT_DIR / ("ollama-run-%s.csv" % run_id)
-        failed_file = SCRIPT_DIR / ("ollama-run-%s-failed.txt" % run_id)
-        out_dir = SCRIPT_DIR / ("ollama-run-%s-outputs" % run_id)
-        done_file = SCRIPT_DIR / ("ollama-run-%s.done" % run_id)
+        csv_file = results_dir / ("ollama-run-%s.csv" % run_id)
+        failed_file = results_dir / ("ollama-run-%s-failed.txt" % run_id)
+        out_dir = results_dir / ("ollama-run-%s-outputs" % run_id)
+        done_file = results_dir / ("ollama-run-%s.done" % run_id)
         if not csv_file.exists() and not out_dir.exists():
             break
     out_dir.mkdir(parents=True, exist_ok=False)
