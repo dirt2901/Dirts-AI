@@ -13,6 +13,7 @@ fails the pipeline stops there and exits with that code. Nothing is guessed and
 no step is skipped silently.
 
 Usage:
+    python3 get-updates.py            # asks for a size; Enter = 1 GB
     python3 get-updates.py 100
     python3 get-updates.py 100 --dry-run
     python3 get-updates.py 50 --yes --keep-loaded
@@ -21,6 +22,7 @@ Launchers for each platform:
     get-updates.bat / .sh / .mac  <size in GB>
 """
 import argparse
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -41,8 +43,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Run the model scripts in order: update, rank, pick, load, "
                     "and add the installed models to the tier lists.")
-    parser.add_argument("size_gb", type=str, metavar="SIZE_GB",
-                        help="Download budget in gigabytes for the pick step.")
+    parser.add_argument("size_gb", nargs="?", default=None, metavar="SIZE_GB",
+                        help="Download budget in gigabytes for the pick step. "
+                             "Always asked for; this value is the default and "
+                             "pressing Enter uses it (1 when omitted).")
     parser.add_argument("--api", default="http://127.0.0.1:11434",
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
@@ -57,6 +61,27 @@ def main(argv=None):
     parser.add_argument("--keep-loaded", action="store_true",
                         help="Leave the installed models resident.")
     args = parser.parse_args(argv)
+
+    size = args.size_gb
+    # Always ask, and let a command-line value act as the default: Enter keeps
+    # it, typing another number overrides it. With no console (EOF) the
+    # command-line value, or 1 GB, is used.
+    default = size if size else "1"
+    try:
+        answer = input("Download size in GB [%s]: " % default).strip()
+    except EOFError:
+        answer = ""
+    size = answer if answer else default
+    try:
+        size_value = float(size)
+    except ValueError:
+        print("error: '%s' is not a number of gigabytes" % size, file=sys.stderr)
+        return 2
+    if not math.isfinite(size_value) or size_value <= 0:
+        print("error: the size must be a positive number of gigabytes (got %s)" % size,
+              file=sys.stderr)
+        return 2
+    print("Using %s GB for this run." % size)
 
     missing = [name for name, _ in STEPS if not (SCRIPT_DIR / name).is_file()]
     if missing:
@@ -79,7 +104,7 @@ def main(argv=None):
     commands = [
         [sys.executable, str(SCRIPT_DIR / STEPS[0][0])] + update_args,
         [sys.executable, str(SCRIPT_DIR / STEPS[1][0])],
-        [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), args.size_gb],
+        [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), size],
         [sys.executable, str(SCRIPT_DIR / STEPS[3][0])] + load_args,
         [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + common,
         [sys.executable, str(SCRIPT_DIR / STEPS[5][0])] + common,
