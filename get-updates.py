@@ -5,6 +5,7 @@
   2. ollama-by-size.py        rank it by download size with a running total
   3. get-new-ollama-models.py  pick what fits in a size budget
   4. load-ollama-new-models.py pull, verify and pre-load them
+  5. update-model-lists.py    add them to models-large/small/tiny.txt
 
 Each step runs as its own process with its own checks and exit code; if a step
 fails the pipeline stops there and exits with that code. Nothing is guessed and
@@ -30,12 +31,14 @@ STEPS = [
     ("ollama-by-size.py", "rank it by download size with a running total"),
     ("get-new-ollama-models.py", "pick the models that fit the size budget"),
     ("load-ollama-new-models.py", "pull, verify and pre-load them"),
+    ("update-model-lists.py", "add them to the large/small/tiny model lists"),
 ]
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Run the model scripts in order: update, rank, pick, load.")
+        description="Run the model scripts in order: update, rank, pick, load, "
+                    "and add the installed models to the tier lists.")
     parser.add_argument("size_gb", type=str, metavar="SIZE_GB",
                         help="Download budget in gigabytes for the pick step.")
     parser.add_argument("--api", default="http://127.0.0.1:11434",
@@ -46,7 +49,7 @@ def main(argv=None):
                         help="Only scrape the first N catalog entries (quick look).")
     parser.add_argument("--dry-run", action="store_true",
                         help="Run steps 1-3 and show what would be installed, "
-                             "without pulling anything.")
+                             "without pulling anything or changing the lists.")
     parser.add_argument("--yes", action="store_true",
                         help="Do not ask before the installs.")
     parser.add_argument("--keep-loaded", action="store_true",
@@ -76,16 +79,18 @@ def main(argv=None):
         [sys.executable, str(SCRIPT_DIR / STEPS[1][0])],
         [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), args.size_gb],
         [sys.executable, str(SCRIPT_DIR / STEPS[3][0])] + load_args,
+        [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + common,
     ]
 
     ran = 0
     for number, ((script, purpose), command) in enumerate(zip(STEPS, commands), start=1):
-        if args.dry_run and number == len(STEPS):
+        if args.dry_run and number >= 4:
             print("")
             print("=== Step %d of %d: %s - skipped (--dry-run) ==="
                   % (number, len(STEPS), script))
-            print("Nothing was pulled. The list to install is models-to-install.txt.")
-            break
+            if number == len(STEPS):
+                print("Nothing was pulled and the model lists were not changed.")
+            continue
         print("")
         print("=== Step %d of %d: %s - %s ===" % (number, len(STEPS), script, purpose))
         print("    %s" % " ".join(command[1:]))
@@ -104,6 +109,7 @@ def main(argv=None):
     print("  models-to-install.txt               what fits the budget")
     if not args.dry_run:
         print("  new-models-installed.txt            installed and loaded")
+        print("  models-large/small/tiny.txt          updated with the new models")
     return 0
 
 
