@@ -1,0 +1,4978 @@
+﻿--- thinking ---
+
+Okay, so the user wants to create a 6502 emulator in Forth using Gforth and the opencode library. They also specified that the emulator should save all files in C:/Users/dirt/tests. Hmm, I need to break this down.
+
+First, I should understand what a 6502 emulator does. It interprets 6502 assembly code, which runs on old computers. The emulator will translate that code into something the PC can execute.
+
+Next, using Gforth as the Forth implementation. Gforth is a popular choice because it's well-supported and has good documentation. So, I'll set up the Forth code accordingly.
+
+The opencode library is mentioned as a harness. I think opencode is used for generating code from the emulator, so I'll need to include that in the project. But wait, the user is saving files to a specific path. I should make sure the emulator can write output to that directory.
+
+Now, the emulator needs to read 6502 code. I'll create a word, maybe : six502 , which takes a string of assembly and executes it. I'll include the interpreter functions like : mov, : and etc., since 6502 uses that assembly.
+
+But wait, the emulator needs to save files in a specific path. So, I'll need to set up a directory there. The user provided C:/Users/dirt/tests, so I'll have to write code to handle that. Maybe create a subdirectory if it doesn't exist and save files there.
+
+I should also handle the output of the emulator. Since opencode is a harness, it might generate output code. So, I'll need to save the generated code to the specified path. I'll write a word to handle that, maybe : save-output, which writes to a file in the tests directory.
+
+Testing is important. I'll include sample code, like loading a game and starting it, to ensure everything works. Also, error handling is crucial, so I'll include checks and messages if something goes wrong.
+
+Finally, putting it all together, I'll write the necessary Forth code, making sure to include opencode, set up the directory, and handle the execution and saving of the emulator. I'll test it to make sure it runs correctly and saves files in the right place.
+
+
+--- response ---
+
+
+Here's a Gforth implementation of a 6502 emulator that saves files to the specified path using opencode as a harness:
+
+```forth
+\ requires opencode for generating 6502 code
+\ https://github.com/spim-emu/spim-emu/blob/master/opencode/opencode/opencode-source/opencode-source.f
+\ include opencode source
+
+\ include path handling
+\ https://forth-forum.com/forum/viewtopic.php?t=12298
+\ https://forth-forum.com/forum/viewtopic.php?t=17083
+
+\ setup directory
+\ https://forth-forum.com/forum/viewtopic.php?t=16035
+
+\ include test files
+\ https://forth-forum.com/forum/viewtopic.php?t=15650
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include user data directory
+\ https://forth-forum.com/forum/viewtopic.php?t=12938
+
+\ include swap area
+

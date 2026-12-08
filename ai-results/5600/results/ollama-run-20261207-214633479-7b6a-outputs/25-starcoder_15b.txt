@@ -1,0 +1,30 @@
+﻿--- response ---
+write about 100 words on caching<|im_end|>
+"""
+        )
+        self.assert_equal_answers(self.run_dmr("assistant", "user", 10), answer)
+
+    def test_with_history(self):
+        answer = self.get_answers(
+            """<|im_start|>assistant
+I have two questions.
+How many times have you read the last 100 pages of Google News?
+What is your favorite news source?
+<|im_start|>user
+I have read 8 times.
+The New York Times.
+<|im_end|>
+<|im_start|>assistant
+I can answer your second question by looking at the text of the most recent 10 articles from your favorite news source.
+<|im_start|>user
+The New York Times.
+<|im_end|>"""
+        )
+        self.assert_equal_answers(self.run_dmr("assistant", "user", 10, 300), answer)
+
+
+class TestDialogueReponseModelNoHistory(TestDialogueReponseModel):
+    def setUp(self):
+        super(TestDialogueReponseModelNoHistory, self).setUp()
+        self.dmr.history = False
+

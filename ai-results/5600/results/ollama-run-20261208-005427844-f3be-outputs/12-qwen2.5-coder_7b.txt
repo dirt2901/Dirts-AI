@@ -1,0 +1,117 @@
+﻿--- response ---
+Creating a C89 compiler in Gforth using OpenCode as a harness is a complex task that involves multiple steps. Below is a high-level overview of how you might approach this, along with some sample code snippets to get you started. Note that this is a simplified version and may not cover all aspects of a full C89 compiler.
+
+### Step 1: Install Required Tools
+1. **Gforth**: A Forth interpreter that can be used as a harness.
+2. **OpenCode**: A parser and generator for C89 syntax.
+3. **GCC**: To compile the generated code.
+
+### Step 2: Set Up the Project
+Create a directory structure in `C:/Users/dirt/tests` and place the necessary files there.
+
+```
+C:/Users/dirt/tests/
+    ├── forth/
+    │   └── c89.fth
+    ├── src/
+    │   └── parser.c
+    ├── build/
+    │   └── c89.exe
+    └── Makefile
+```
+
+### Step 3: Write the Forth Code (`c89.fth`)
+This Forth code will act as the harness for the C89 compiler.
+
+```forth
+\ c89.fth
+
+include "parser.fth"
+
+: compile-code ( -- )
+    \ Parse the input
+    parse-code
+    \ Generate the C code
+    generate-code
+    \ Save the C code to a file
+    save-code
+    \ Compile the C code using GCC
+    compile-c-code
+    \ Run the compiled program
+    run-program
+;
+
+: main ( -- )
+    \ Main entry point
+    compile-code
+;
+```
+
+### Step 4: Write the C Code Parser (`parser.c`)
+This C code will parse the input C89 code and generate the corresponding Forth code.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void parse_code() {
+    // Placeholder for parsing logic
+    printf("Parsing C89 code...\n");
+    // Generate Forth code based on the parsed input
+    printf("Generating Forth code...\n");
+}
+
+int main() {
+    parse_code();
+    return 0;
+}
+```
+
+### Step 5: Write the Makefile
+This Makefile will help you build the C89 compiler.
+
+```makefile
+CC = gcc
+CFLAGS = -Wall -O2
+
+FORTH_DIR = forth
+SRC_DIR = src
+BUILD_DIR = build
+
+FORTH_FILES = $(FORTH_DIR)/c89.fth
+SRC_FILES = $(SRC_DIR)/parser.c
+BUILD_FILES = $(BUILD_DIR)/c89.exe
+
+all: $(BUILD_FILES)
+
+$(BUILD_DIR)/%.exe: $(SRC_FILES) $(FORTH_FILES)
+    $(CC) $(CFLAGS) -o $@ $(SRC_FILES) $(FORTH_FILES)
+
+clean:
+    rm -f $(BUILD_FILES)
+```
+
+### Step 6: Build the Compiler
+Navigate to the project directory and run the Makefile.
+
+```sh
+cd C:/Users/dirt/tests
+make
+```
+
+This will compile the C89 parser and generate the Forth code, which will then be compiled into an executable.
+
+### Step 7: Run the Compiler
+Run the generated executable to compile and execute your C89 code.
+
+```sh
+build/c89.exe
+```
+
+### Note
+- This is a very simplified example and does not cover all aspects of a C89 compiler.
+- The `generate-code` and `compile-c-code` functions in the Forth code need to be implemented to handle the actual compilation and code generation.
+- You may need to adapt the parser and generator to handle specific C89 constructs.
+
+This should give you a starting point for creating a C89 compiler in Gforth using OpenCode as a harness.

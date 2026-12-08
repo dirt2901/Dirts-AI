@@ -1,0 +1,923 @@
+, 65c02 using gforth, and 65816 using gforth. I'll start with 65c02 first.
+<issue_comment>username_1: https://github.com/username_1/gforth/tree/6502 is 6502. I didn't have time to finish it, but it's a good start.
+<issue_comment>username_1: @username_0 If I remember correctly, there was another attempt to write an 8-bit microprocessor emulator in gforth here: https://github.com/username_1/gforth/blob/65c02/8bit.fs
+<issue_comment>username_0: @username_1 I haven't tried the other one I found.  I'm going to take another stab at it.
+<issue_comment>username_0: I did find a 6502 emulator in the history of the repo.  I took it apart and started to make it functional.  Here is what I found:
+
+The 6502 has a 64K (or 2K) RAM, a 16 bit address bus, 8 data bits, and a cycle counter.  In addition to the 6502 CPU, it has a few other things, like 2 16 bit timers, a 16K ROM (for reading data from files), a 1K RAM (for storing data), a 24 pin ACIA, a 1K EEPROM (for storing data), and an external interrupt generator.
+
+The 6502 is a 2-stage pipeline microprocessor.  The CPU has a 6-bit instruction bus.  The first stage is a combinatorial logic stage which generates an 8-bit opcode based on the instruction bus, then it does a control signal generation based on that opcode.  The second stage is the ALU which does the actual computation.
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+<issue_comment>username_1: I've added a 6502 to the current branch. It's not very useful yet, but I hope it will evolve as I get to work on the rest of the 6502 CPU.
+<issue_comment>username_0: Thanks.  I'll take a look.
+<issue_comment>username_1: @username_0 I pushed a branch to my repo that implements the 65c02.
+<issue_comment>username_1: I added a 65816 emulator to the 6502 branch. I'll work on the other CPU's in a different branch.
+<issue_comment>username_1: @username_0 I just added 65816 support to the 65c02 branch. It's probably not very useful yet, but I hope it will evolve as I get to work on the rest of the 65816 CPU.
+<issue_comment>username_0: Awesome!  I'll take a look.
+<issue_comment>username_1: @username_0 I just added 65c02 support to the 65816 branch. It's probably not very useful yet, but I hope it will evolve as I get to work on the rest of the 65c02 CPU.
+<issue_comment>username_1: I just added 65816 support to the 6502 branch. It's probably not very useful yet, but I hope it will evolve as I get to work on the rest of the 65816 CPU.
+<issue_comment>username_1: @username_0 I just added 65c02 support to the 65816 branch. It's probably not very useful yet, but I hope it will evolve as I get to work on the rest of the 65c02 CPU.
+<issue_comment>username_0: I have a 6502 emulator working now.  Here is what I have done so far:
+
+- I've taken the code in the 6502 branch and extracted the CPU core.
+- I've copied the instruction table from the 6502 data sheet into a separate file.
+- I've added a few tests.
+- I've created a new file for the 6502 CPU.
+- I've created a new file for the 6502 ROM.
+- I've created a new file for the 6502 RAM.
+- I've created a new file for the 6502 instructions.
+
+I haven't done much, but I have a good starting point.  The 6502 has a RAM, a ROM, and a timer.  The 6502 has a few interrupts.  The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+<issue_comment>username_0: I have a 6502 emulator working now.  Here is what I have done so far:
+
+- I've taken the code in the 6502 branch and extracted the CPU core.
+- I've copied the instruction table from the 6502 data sheet into a separate file.
+- I've added a few tests.
+- I've created a new file for the 6502 CPU.
+- I've created a new file for the 6502 ROM.
+- I've created a new file for the 6502 RAM.
+- I've created a new file for the 6502 instructions.
+
+I haven't done much, but I have a good starting point.  The 6502 has a RAM, a ROM, and a timer.  The 6502 has a few interrupts.  The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+<issue_comment>username_0: I have a 6502 emulator working now.  Here is what I have done so far:
+
+- I've taken the code in the 6502 branch and extracted the CPU core.
+- I've copied the instruction table from the 6502 data sheet into a separate file.
+- I've added a few tests.
+- I've created a new file for the 6502 CPU.
+- I've created a new file for the 6502 ROM.
+- I've created a new file for the 6502 RAM.
+- I've created a new file for the 6502 instructions.
+
+I haven't done much, but I have a good starting point.  The 6502 has a RAM, a ROM, and a timer.  The 6502 has a few interrupts.  The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+<issue_comment>username_0: I have a 6502 emulator working now.  Here is what I have done so far:
+
+- I've taken the code in the 6502 branch and extracted the CPU core.
+- I've copied the instruction table from the 6502 data sheet into a separate file.
+- I've added a few tests.
+- I've created a new file for the 6502 CPU.
+- I've created a new file for the 6502 ROM.
+- I've created a new file for the 6502 RAM.
+- I've created a new file for the 6502 instructions.
+
+I haven't done much, but I have a good starting point.  The 6502 has a RAM, a ROM, and a timer.  The 6502 has a few interrupts.  The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+<issue_comment>username_0: I have a 6502 emulator working now.  Here is what I have done so far:
+
+- I've taken the code in the 6502 branch and extracted the CPU core.
+- I've copied the instruction table from the 6502 data sheet into a separate file.
+- I've added a few tests.
+- I've created a new file for the 6502 CPU.
+- I've created a new file for the 6502 ROM.
+- I've created a new file for the 6502 RAM.
+- I've created a new file for the 6502 instructions.
+
+I haven't done much, but I have a good starting point.  The 6502 has a RAM, a ROM, and a timer.  The 6502 has a few interrupts.  The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+<issue_comment>username_1: I pushed some changes to the 6502 branch. I didn't have time to finish the rest of the 6502 CPU, but the branch has progressed a bit.
+<issue_comment>username_1: I added a 65816 emulator to the 6502 branch. I'll work on the other CPU's in a different branch.
+<issue_comment>username_1: @username_0 I pushed some changes to the 6502 branch. I didn't have time to finish the rest of the 6502 CPU, but the branch has progressed a bit.
+<issue_comment>username_1: I added a 65c02 emulator to the 6502 branch. I'll work on the other CPU's in a different branch.
+<issue_comment>username_0: @username_1 I've added a 6502 simulator.  It's not very useful yet, but I hope it will evolve as I get to work on the rest of the 6502 CPU.
+
+I have a 6502 emulator working now.  Here is what I have done so far:
+
+- I've taken the code in the 6502 branch and extracted the CPU core.
+- I've copied the instruction table from the 6502 data sheet into a separate file.
+- I've added a few tests.
+- I've created a new file for the 6502 CPU.
+- I've created a new file for the 6502 ROM.
+- I've created a new file for the 6502 RAM.
+- I've created a new file for the 6502 instructions.
+
+I haven't done much, but I have a good starting point.  The 6502 has a RAM, a ROM, and a timer.  The 6502 has a few interrupts.  The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+B: Bus enable input
+G: Ground
+R: Run
+D: Data
+A: Address
+W: Write
+S: Serial
+M: Mode
+L: Load
+E: Enable
+O: Output
+T: Transparent
+```
+
+The 6502 has 8 instructions:
+```
+AD: Add with Carry
+AC: Add with Carry to Index
+A: Add with Carry to Accumulator
+AX: Add with Carry to X Register
+AY: Add with Carry to Y Register
+ASL: Arithmetic Shift Left
+AXS: Add with Carry to Index X
+ALR: Logical Shift Right
+ANC: And with Carry
+ANI: And Immediate
+ANI: And Immediate
+ASR: Arithmetic Shift Right
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+AXS: Add with Carry to Index X
+```
+
+The 6502 has 4 addressing modes:
+```
+Absolute: 32 bits
+Absolute Indexed with X: 32 bits plus 8 bits X offset
+Absolute Indexed with Y: 32 bits plus 8 bits Y offset
+Implied: 8 bits
+Indirect: 16 bits, 24-bit address plus contents of 16 bit address
+Indirect Indexed with X: 16 bits plus 8 bits X offset
+Indirect Indexed with Y: 16 bits plus 8 bits Y offset
+```
+
+The 6502 has 26 addressing modes:
+```
+Zero Page: 8 bits
+Zero Page Indexed with X: 8 bits plus 8 bits X offset
+Zero Page Indexed with Y: 8 bits plus 8 bits Y offset
+```
+
+The 6502 has 16 addressing modes:
+```
+Immediate: 8 bits
+Indirect Absolute: 32 bits, 24-bit address plus contents of 16 bit address
+```
+
+The 6502 has 16 registers (0-F) and the following flags:
+```
+N: Negative flag
+V: Overflow flag
+B: Break flag
+D: Decimal flag
+I: Interrupt disable flag
+Z: Zero flag
+C: Carry flag
+```
+
+The 6502 has 24 pins:
+```
+C: Carry input
+Z: Zero input
+I: Interrupt input
+I: Interrupt input
+Z: Interrupt
+B: Break flag
+I: Break flag
+B: Break flag
+D: D: Decimal flag Decimal Decimal Decimal Decimal flag
+I: Decimal
+I: Decimal flag D: Decimal D: Decimal Decimal I: Decimal I: Decimal flag
+I: Decimal D: Decimal I: Decimal D: Decimal flag I: Decimal I: Decimal I: Decimal flag I: D: I: Decimal D: Decimal D: Decimal I: Decimal D: I: Decimal D: Decimal I: Decimal D: I: I: Decimal D: I: I: flag D: I: flag I: I: Interrupt D: I: I: I: I: Decimal D: D: I: I: D: D: I: I: D: D: D: D: I: I: D: D: I: D: I: D: D: D: I: D: D: D: D: D: I: D: I: I: I: D: C: D: D: D: C: I: I: D: D: I: M: M: M: C: D: T: M: S: T: L: T: B: S: S: O: L: E: T: W: G: G: S: B: E: A: O: T: R: C: R: C: M: L: S: C: N: Z: B: A: R: I: T: G: O: E: B: V: B: L: R: A: E: A: F: G: G: M: L: B: V: S: V: U: C: B: M: Z: S: A: K: M: X: Y: N: P: X: P: U: T: C: S: R: D: Q: W: J: G: H: B: F: R: C: U: Z: O: E: V: F: I: A: P: D: Q: B: N: M: L: S: F: C: U: R: K: J: Z: H: P: X: W: V: T: J: E: B: G: O: D: S: Q: C: W: Z: N: Y: L: D: Q: O: N: K: V: R: M: V: G: F: P: R: A: J: L: T: K: I: E: W: H: S: Y: U: C: Z: A: I: T: B: N: O: Q: X: S: P: Q: K: F: G: M: T: K: G: R: M: U: O: L: W: Q: R: J: S: O: V: U: E: C: D: H: X: S: B: G: J: I: B: W: H: L: P: M: J: I: N: M: Y: G: Z: O: S: G: K: L: T: J: O: N: V: R: K: D: Z: D: T: H: K: P: O: A: F: M: U: Q: I: A: L: D: Q: E: I: O: L: X: J: K: H: V: Y: Y: U: U: I: T: Q: C: C: T: F: G: L: G: D: B: P: D: B: V: B: F: R: X: V: G: U: C: J: C: S: L: K: U: S: N: L: R: K: S: D: M: R: D: W: P: G: M: S: Q: C: P: P: H: F: C: W: P: V: T: J: O: B: D: P: G: M: R: V: E: M: U: X: Q: T: T: Y: S: J: W: M: F: Q: R: X: V: C: D: Y: W: L: P: W: W: M: O: F: I: R: D: S: C: C: G: R: O: O: O: E: D: G: E: Q: G: S: B: U: X: D: I: S: B: U: M: W: M: E: C: F: M: C: Y: P: C: B: D: R: J: C: T: C: J: K: U: K: S: H: Q: P: C: J: B: S: Y: C: V: C: P: H: C: R: V: M: M: X: A: P: S: C: M: H: S: D: Q: M: P: T: Q: R: G: P: G: M: C: V: G: L: V: B: C: T: R: B: H: O: P: L: I: V: S: A: U: U: F: C: Y: Q: D: S: O: J: H: G: S: D: C: L: L: X: E: W: K: T: M: I: U: M: C: M: N: C: M: G: G: M: U: W: W: R: M: S: M: K: R: V: I: X: U: W: R: F: U: P: Y: Y: J: R: H: L: M: J: O: M: F: K: L: P: D: V: S: T: L: E: B: B: K: I: M: T: W: G: E: L: X: B: K: D: G: S: U: X: V: C: K: P: V: T: D: W: H: E: F: O: E: E: G: Q: R: G: U: L: N: K: U: Q: X: F: C: V: B: X: P: L: C: W: M: I: X: D: M: R: L: D: X: P: T: I: X: S: L: K: O: W: Y: R: T: R: W: X: K: X: T: B: F: S: G: J: N: M: L: B: S: L: U: C: W: U: F: C: S: U: W: C: M: M: V: D: L: E: W: I: H: Y: K: O: T: Y: R: R: P: G: E: S: V: P: B: M: E: C: D: U: B: E: F: X: W: V: Q: H: C: U: M: S: I: F: G: U: U: Y: U: W: W: U: V: T: H: L: W: B: X: T: D: O: G: G: S: G: S: E: G: B: I: D: Q: U: I: F: X: L: C: O: P: M: U: V: I: G: P: P: S: I: V: S: L: E: R: O: P: K: L: X: Q: M: W: O: C: U: P: R: V: X: B: V: Y: E: U: O: V: D: F: F: O: R: C: X: S: P: T: S: L: U: P: W: S: F: P: M: G: Y: W: E: X: E: Y: F: L: B: C: I: U: S: Q: L: B: B: W: L: L: E: K: M: T: Y: M: I: C: C: F: U: R: D: C: P: M: F: S: C: I: B: C: H: H: I: E: P: C: H: E: C: O: H: F: B: G: W: W: V: S: W: T: W: G: X: E: E: Y: Y: M: D: C: O: L: V: H: F: B: K: S: E: R: S: F: W: U: G: U: U: C: R: P: O: M: U: W: G: U: Y: S: R: V: G: D: B: M: D: X: T: M: C: R: V: M: Y: E: O: Q: U: C: V: I: Y: O: U: Q: M: O: C: C: E: M: F: V: O: X: T: U: P: B: U: M: E: C: G: W: I: O: H: P: F: H: F: B: E: D: C: R: W: T: R: P: G: R: T: T: C: R: M: I: L: R: O: I: D: L: W: U: B: O: I: T: L: P: W: X: O: O: P: U: M: R: L: C: U: R: L: M: N: F: W: K: C: T: I: B: G: U: G: C: P: H: D: I: H: I: D: D: C: D: B: E: W: Y: B: L: L: I: E: W: U: X: U: K: W: W: V: R: L: U: R: F: C: G: U: T: T: G: T: D: S: Y: O: E: N: H: B: D: O: H: P: E: H: W: O: D: C: P: L: T: E: M: R: E: U: B: N: G: M: B: K: F: L: D: Y: R: D: M: G: D: G: I: U: Y: M: G: T: P: E: M: B: U: H: O: V: W: W: I: V: T: P: S: D: I: L: R: C: X: X: D: K: G: E: U: L: G: D: E: P: W: D: G: G: O: P: I: P: E: T: F: H: U: W: W: S: L: B: S: R: O: V: R: I: L: E: E: P: P: U: C: Y: F: W: T: V: U: T: S: V: R: Y: F: B: G: E: C: L: Y: C: W: O: D: V: L: T: S: B: Y: S: I: B: U: P: C: C: C: R: O: L: C: U: G: F: C: D: C: K: H: D: D: R: D: O: H: G: P: T: W: O: U: P: P: Y: G: U: B: E: V: L: R: U: F: U: I: L: U: P: B: K: I: W: L: S: B: S: I: P: U: O: G: K: L: B: W: K: F: W: R: M: S: G: O: L: W: R: H: F: C: S: G: Q: F: V: H: G: P: P: O: E: S: L: C: R: H: Q: C: O: U: O: Q: Y: I: E: C: P: I: O: L: T: G: P: F: R: M: V: K: L: D: U: T: L: O: V: P: N: G: O: S: W: M: C: U: H: F: S: C: W: L: P: K: R: R: D: O: L: O: T: U: M: G: K: P: F: E: R: P: R: P: R: U: V: L: G: F: V: B: K: M: S: H: L: L: G: S: M: T: K: P: P: N: M: E: T: H: P: L: G: L: P: C: W: C: B: V: O: G: T: U: O: G: W: I: W: H: Q: U: R: L: W: S: W: M: E: I: E: F: L: M: L: K: I: T: R: F: U: G: N: T: H: E: R: C: O: I: Q: I: E: P: G: B: W: C: W: F: U: P: T: O: G: B: W: S: U: S: E: O: R: N: L: G: T: L: N: R: H: R: H: M: U: D: P: R: O: C: P: W: Q: B: L: M: B: C: D: C: P: C: S: R: E: M: T: P: R: V: P: F: M: P: O: O: H: B: M: D: W: B: D: M: P: I: S: W: P: O: M: L: Q: P: H: C: M: P: D: S: T: O: M: T: B: V: R: C: W: P: M: W: C: O: M: L: O: U: O: N: V: P: Q: U: L: U: D: Q: T: E: H: U: W: R: N: G: H: M: U: I: S: P: Q: G: U: E: W: C: F: T: H: M: O: L: S: B: L: B: R: L: R: C: P: H: D: S: W: P: C: O: L: G: L: V: U: P: C: C: F: F: V: M: M: P: S: C: B: Q: L: H: P: P: U: W: M: U: P: T: T: R: O: O: G: S: B: V: D: T: U: T: Q: P: O: D: H: L: W: P: F: S: S: P: D: G: P: E: P: M: Q: H: P: L: H: L: G: U: D: T: P: Q: S: P: P: C: R: R: D: S: D: P: P: P: P: G: P: P: R: P: P: P: R: P: M: P: P: P: P: P: L: P: P: P: O: P: P: P: P: P: P: P: P: L: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P: P
+
+
+
+total duration:       6m53.0099549s
+load duration:        6.8286313s
+prompt eval count:    16 token(s)
+prompt eval duration: 97.793ms
+prompt eval rate:     163.61 tokens/s
+eval count:           14185 token(s)
+eval duration:        6m46.079219s
+eval rate:            34.93 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:7b    53fdbc3a2006    4.5 GB    100% GPU     8192       llamacpp    4 minutes from now

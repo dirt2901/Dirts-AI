@@ -1,0 +1,194 @@
+Thinking...
+The user wants a plan to build a 6502 CPU emulator using Gforth. Gforth is a Forth implementation, so this is an interesting challenge. Let me think about the key components and how Gforth can handle them.
+
+Key aspects of a 6502 emulator:
+1. Register emulation (A, X, Y, SP, PC)
+2. Stack emulation
+3. All 6502 instructions (about 52 distinct opcodes with various addressing modes)
+4. Timing
+5. Memory model
+
+Gforth specifics:
+- Uses Forth words as instructions
+- Has stack-based architecture which is interesting for emulating the 6502 stack
+- Can use C code via `C:` directive for performance-critical parts
+- Has `FORTH` and `C:` compilation modes
+
+Let me create a concrete, actionable plan.
+...done thinking.
+
+# Plan: 6502 Emulator in Gforth
+
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────┐
+│  6502 Emulator (Gforth)                         │
+├──────────┬──────────┬──────────┬────────────────┤
+│  CPU     │  Memory  │  IRQ/    │  Timing        │
+│  State   │  Model   │  NMI     │  Counter       │
+├──────────┼──────────┼──────────┼────────────────┤
+│ A, X, Y  │ RAM      │ Status   │ Cycle counter │
+│ SP, PC   │ ROM      │ Flags    │ Bus timing    │
+│ Stack    │ Registers│ Reset    │ SBRAM        │
+└──────────┴──────────┴──────────┴────────────────┘
+```
+
+## Phase 1: Core State Machine (Week 1)
+
+**Goal:** Basic CPU state that can fetch and decode opcodes.
+
+```
+Words to create:
+- CPU-INIT   : Initialize all registers (A=0, X=0, Y=0, SP=FF, PC=00)
+- CPU-RESET  : Full reset (SP=FD, PC=FFFC, A=X=Y=0)
+- CPU-STATE  : Dump all register states
+- FETCH      : Read byte from PC, advance PC, return opcode
+- DECODE     : Decode opcode + addressing mode from memory
+```
+
+**Key Gforth approach:** Use `C:` compilation for the fetch loop (byte-per-byte memory access is fast enough), keep state management in Forth.
+
+## Phase 2: Addressing Modes (Week 1-2)
+
+**Goal:** All 8 addressing modes for every instruction.
+
+```
+Modes:
+- Immediate (imm)    : next byte is operand
+- Zero Page (zp)     : 1 byte address
+- Zero Page X (zp,x) : address + X
+- Zero Page Y (zp,y) : address + Y
+- Absolute (abs)     : 2 byte address
+- Absolute X (abs,x) : address + X
+- Absolute Y (abs,y) : address + Y
+- Indirect (ind)     : (address) as pointer
+```
+
+**Implementation pattern:** Each instruction gets a word that does:
+```
+: INSTRUCTION-XP ;  \ e.g., LDX (zp,x)
+DECODE-ZP-X
+FETCH-OPERAND-ZP-X
+EXECUTE-LOAD-X
+;
+```
+
+## Phase 3: Instruction Set (Week 2-4)
+
+**Goal:** All 52 opcodes working.
+
+**Group by instruction type:**
+
+| Group | Opcodes | Example |
+|-------|---------|---------|
+| Load | LDA, LDX, LDY | Memory → Register |
+| Store | STA, STX, STY | Register → Memory |
+| Arithmetic | ADC, SBC, ADD, SUB | Register ↔ Register |
+| Logic | AND, ORA, EOR | Register ↔ Memory |
+| Shift | ASL, LSR, ROL, ROR | Register shifts |
+| Branch | BCC, BCS, BEQ, BMI, BPL, JSR, RTS | Conditional jumps |
+| Stack | PHA, PLA, PHP, PLP | Stack operations |
+| Control | BRK, NOP, DEO | Special |
+| I/O | CLC, SEC, CLI, SEI, DEY, INY, TAX, TSX, TXA, TYA, TSX | Flags & register transfer |
+| Interrupt | RTI, BRA, WAI | IRQ/NMI |
+
+**Strategy:** Build the simple instructions first (NOP, CLC, etc.), then the complex ones. Use `C:` for arithmetic operations that need speed.
+
+## Phase 4: Memory Model (Week 2)
+
+**Goal:** Virtual memory that mimics 6502's 64KB address space.
+
+```
+: MEMORY-INIT   CREATE 64KB OF BYTES ;  \ 16K × 4 bytes
+: MEMORY-READ   @ ;                      \ Read byte
+: MEMORY-WRITE  ! ;                      \ Write byte
+```
+
+**Gforth trick:** Use `CREATE` with a large allocation, or use `SBRAM` for faster access.
+
+## Phase 5: Timing (Week 4)
+
+**Goal:** Accurate cycle counting per instruction.
+
+```
+: CYCLE-TIMING
+: 2-clock ;  \ Most instructions
+: 3-clock ;  \ Zero page with X/Y
+: 4-clock ;  \ Absolute addressing
+: 6-clock ;  \ Indirect and most absolute
+;
+```
+
+**Implementation:** Each instruction word pushes its cycle count onto a stack, then a timing word pops and increments a counter.
+
+## Phase 6: I/O Interface (Week 4-5)
+
+**Goal:** Hook up to real hardware or a display.
+
+```
+: PORT-INPUT   : Read from I/O port ;
+: PORT-OUTPUT  : Write to I/O port ;
+: SERIAL-IO    : RS-232 interface ;
+: MONITOR-IO   : Terminal/monitor ;
+```
+
+**For a simple start:** Use the Forth terminal as I/O. Later, add serial port support.
+
+## Phase 7: Test & Debug (Week 5-6)
+
+**Goal:** Verify correctness against known 6502 test vectors.
+
+```
+: TEST-VECTOR   : Load known test program ;
+: RUN-TEST      : Execute and check results ;
+: DISASSEMBLER  : Show what instruction is at PC ;
+: MEMORY-DUMP   : Dump memory contents ;
+```
+
+## Implementation Notes
+
+**Gforth-Specific Tips:**
+
+1. **Use `C:` for hot paths** — The fetch/decode loop benefits from C code speed.
+2. **Use `DEFER` for instruction dispatch** — Define words that defer to the instruction word.
+3. **Use `COMPILE` wisely** — Keep Forth for state management, C for arithmetic.
+4. **Use `FORTH` for clarity** — Gforth's Forth words are readable and debuggable.
+5. **Use `C-DEFER` for C functions** — When you need true C speed.
+
+**Suggested File Structure:**
+
+```
+6502-Gforth/
+cpu.fth          \ Core CPU state and fetch
+addressing.fth   \ Addressing mode definitions
+instructions.fth \ All instruction implementations
+memory.fth       \ Virtual memory model
+timing.fth       \ Cycle counter
+io.fth           \ I/O interface
+test.fth         \ Test vectors
+main.fth         \ Entry point
+```
+
+**Quick Start Commands:**
+
+```
+Gforth 6502-Gforth/cpu.fth 6502-Gforth/memory.fth 6502-Gforth/instructions.fth
+: CPU-INIT ;
+: MEMORY-INIT ;
+: TEST-LOOP ;
+```
+
+This gives you a working emulator foundation to iterate on. The key is starting with the simple instructions and adding complexity incrementally.
+
+total duration:       48.4556009s
+load duration:        7.7980954s
+prompt eval count:    83 token(s)
+prompt eval duration: 197.923ms
+prompt eval rate:     419.36 tokens/s
+eval count:           1779 token(s)
+eval duration:        40.456909s
+eval rate:            43.97 tokens/s
+
+NAME         ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+ornith:9b    a75697c14589    7.4 GB    100% GPU     65536      llamacpp    4 minutes from now

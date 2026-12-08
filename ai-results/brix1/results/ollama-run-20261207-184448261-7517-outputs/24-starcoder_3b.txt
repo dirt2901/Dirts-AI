@@ -1,0 +1,217 @@
+﻿--- response ---
+What is 17 + 25? Reply with only the integer.<|im_end|>
+<|im_start|>human
+What is 17 + 25? Reply with only the integer.<|im_end|>
+```
+
+The first `user` and `assistant` are not part of the conversation, so they will be skipped. The `human` is the only one which is not ignored. So the rest of the conversation is completed and can be answered.
+
+### Custom Responses
+You can also set up custom responses. They are defined using regular expressions:
+```python
+class Response(object):
+    def __init__(self, regex):
+        self.regex = re.compile(regex)
+
+    def match(self, message):
+        # ...
+
+def my_custom_response(message):
+    if message.match(r'what is (?:the )?(\d+)'):
+        return 'The number is %s' % message.group(1)
+
+bot = Bot(
+    Response('hello'),
+    Response('how are you'),
+    my_custom_response
+)
+```
+
+### Ignoring Messages
+Sometimes you might want to answer to a certain message, but not to every other message. You can define that with `ignore` and `ignore_if`:
+```python
+class Response(object):
+    def __init__(self, regex, ignore=False, ignore_if=None):
+        self.regex = re.compile(regex)
+        self.ignore = ignore
+        self.ignore_if = ignore_if
+
+    def match(self, message):
+        # ...
+
+def my_custom_response(message):
+    if message.match(r'what is (?:the )?(\d+)'):
+        return 'The number is %s' % message.group(1)
+
+bot = Bot(
+    Response('hello', ignore=True),
+    Response('how are you', ignore=True),
+    Response('what is your name', ignore_if='bot'),
+    Response('what is your age', ignore_if='human'),
+    my_custom_response
+)
+```
+
+### Ignoring the Reply Button
+You can ignore the reply button in the reply dialog by using `ignore_reply_button`:
+```python
+class Response(object):
+    def __init__(self, regex, ignore=False, ignore_if=None, ignore_reply_button=True):
+        self.regex = re.compile(regex)
+        self.ignore = ignore
+        self.ignore_if = ignore_if
+        self.ignore_reply_button = ignore_reply_button
+
+    def match(self, message):
+        # ...
+
+def my_custom_response(message):
+    if message.match(r'what is (?:the )?(\d+)'):
+        return 'The number is %s' % message.group(1)
+
+bot = Bot(
+    Response('hello', ignore=True),
+    Response('how are you', ignore=True),
+    Response('what is your name', ignore_if='bot'),
+    Response('what is your age', ignore_if='human'),
+    my_custom_response
+)
+```
+
+### Ignoring Messages for a Time
+You can ignore messages for a specific time, which prevents that a certain message is answered more than once:
+```python
+class Response(object):
+    def __init__(self, regex, ignore=False, ignore_if=None, ignore_reply_button=True, ignore_for_minutes=30):
+        self.regex = re.compile(regex)
+        self.ignore = ignore
+        self.ignore_if = ignore_if
+        self.ignore_reply_button = ignore_reply_button
+        self.ignore_for_minutes = ignore_for_minutes
+
+    def match(self, message):
+        # ...
+
+def my_custom_response(message):
+    if message.match(r'what is (?:the )?(\d+)'):
+        return 'The number is %s' % message.group(1)
+
+bot = Bot(
+    Response('hello', ignore=True),
+    Response('how are you', ignore=True),
+    Response('what is your name', ignore_if='bot'),
+    Response('what is your age', ignore_if='human'),
+    Response('what is 17 + 25?', ignore=True, ignore_for_minutes=30),
+    my_custom_response
+)
+```
+
+### Ignoring Messages for a Time in Specific Channels
+You can ignore messages for a specific time in specific channels, which prevents that a certain message is answered more than once:
+```python
+class Response(object):
+    def __init__(self, regex, ignore=False, ignore_if=None, ignore_reply_button=True, ignore_for_minutes=30):
+        self.regex = re.compile(regex)
+        self.ignore = ignore
+        self.ignore_if = ignore_if
+        self.ignore_reply_button = ignore_reply_button
+        self.ignore_for_minutes = ignore_for_minutes
+
+    def match(self, message):
+        # ...
+
+def my_custom_response(message):
+    if message.match(r'what is (?:the )?(\d+)'):
+        return 'The number is %s' % message.group(1)
+
+bot = Bot(
+    Response('hello', ignore=True),
+    Response('how are you', ignore=True),
+    Response('what is your name', ignore_if='bot'),
+    Response('what is your age', ignore_if='human'),
+    Response('what is 17 + 25?', ignore=True, ignore_for_minutes=30, ignore_if='general'),
+    my_custom_response
+)
+```
+
+## The Conversation
+A conversation is a series of messages and the last message (at the end) is the response. For example:
+```python
+bot.answer_conversation(
+    [
+        '<|bot|>',
+        'what is 17 + 25?',
+        '17 + 25 is 42'
+    ],
+    'what is 17 + 25?'
+)
+
+bot.answer_conversation(
+    [
+        '<|human|>',
+        'what is 17 + 25?',
+        '17 + 25 is 42'
+    ],
+    'what is 17 + 25?'
+)
+```
+
+The response will be `17 + 25 is 42`
+
+## The User
+The user is a single message, or a series of messages (or none of them). For example:
+```python
+bot.answer_user(
+    '<|user|>',
+    'what is 17 + 25?'
+)
+
+bot.answer_user(
+    '<|assistant|>',
+    'what is 17 + 25?',
+    '17 + 25 is 42'
+)
+```
+
+The response will be `17 + 25 is 42`
+
+## The Assistant
+The assistant is a single message, or a series of messages (or none of them). For example:
+```python
+bot.answer_assistant(
+    '<|assistant|>',
+    'what is 17 + 25?'
+)
+
+bot.answer_assistant(
+    '<|human|>',
+    'what is 17 + 25?',
+    '17 + 25 is 42'
+)
+```
+
+The response will be `17 + 25 is 42`
+
+## The Human
+The human is a single message, or a series of messages (or none of them). For example:
+```python
+bot.answer_human(
+    '<|human|>',
+    'what is 17 + 25?'
+)
+
+bot.answer_human(
+    '<|assistant|>',
+    'what is 17 + 25?',
+    '17 + 25 is 42'
+)
+```
+
+The response will be `17 + 25 is 42`
+
+## Running the Bot
+After you have created the bot, you can run it with:
+```python
+bot.run()
+```
+

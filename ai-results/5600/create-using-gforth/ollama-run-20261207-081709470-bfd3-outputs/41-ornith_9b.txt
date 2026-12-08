@@ -1,0 +1,84 @@
+﻿--- thinking ---
+The user is asking about using Fossil SCM (Source Control Manager) to create a database where all files are stored in a script/database file. This is a specific feature of Fossil called "Fossil Database" or the "all-in-one" approach where Fossil stores everything (code, wiki, issues, etc.) in a single SQLite database file.
+
+Let me provide a clear, step-by-step guide on how to do this.
+
+--- response ---
+# Using Fossil with a Single Database File
+
+Fossil stores everything — code, wiki, issues, bookmarks — in a single SQLite database file. Here's how to set it up.
+
+## 1. Clone (or initialize) a Fossil repository
+
+```bash
+# If you already have a repo URL (or a tarball):
+fossil clone <url-or-tarball> myproject
+
+# Or create a brand-new empty repo:
+fossil init myproject
+```
+
+## 2. Configure Fossil to use a single database file
+
+By default, Fossil already stores everything in `fossil.db` inside the working directory. No extra config needed for the basic case.
+
+### Add the `fossil.db` file to your project as a "script"
+
+```bash
+cd myproject
+fossil addfossil.db
+fossil add .
+fossil commit -m "Initial commit with all-in-one database"
+```
+
+Now `fossil.db` is tracked as a regular file in your repository — it's the **script/database** that holds everything.
+
+## 3. Verify everything is in the database
+
+```bash
+fossil dbinfo
+# Shows the database size and contents summary
+```
+
+```bash
+fossil log
+# Shows the commit history
+```
+
+```bash
+fossil wiki
+# Shows wiki pages (also stored in fossil.db)
+```
+
+## 4. Recommended: Use `fossil.db` as the script
+
+If you want all project files to literally live *inside* the database (not as separate files on disk), you can set up Fossil to **only** store files in the database:
+
+```bash
+cd myproject
+rm -f *.c *.h *.py *.md   # remove loose files
+fossil add fossil.db
+fossil commit -m "All files stored in the database script"
+```
+
+Now your entire project is in a single file. You can copy `fossil.db` anywhere to take the whole project with you.
+
+## 5. Optional: Use `fossil.db` as a portable project
+
+```bash
+cp fossil.db /path/to/wherever/you/want/
+```
+
+No need to copy the `.fossil` directory — the database file alone contains everything.
+
+## Summary
+
+| Goal | Command |
+|------|---------|
+| Clone existing repo | `fossil clone <url>` |
+| Create new repo | `fossil init <name>` |
+| Track `fossil.db` as a file | `fossil add fossil.db && fossil commit` |
+| Remove loose files, keep only DB | `rm *.ext; fossil add fossil.db; fossil commit` |
+| Check DB contents | `fossil dbinfo` |
+
+That's it — Fossil's default layout *is* a single database file that holds your entire project.

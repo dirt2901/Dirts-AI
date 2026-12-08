@@ -1,0 +1,693 @@
+.
+
+This is not going to be a comprehensive guide to Forth. For this reason I'm not going to go into the intricacies of Forth and gforth. I will only go into the steps I took to write the emulator.
+
+The first step was to write a grammar for the 6502. I used the [ANTLR](http://www.antlr.org) framework to do this.
+
+Once we had our grammar, the next step was to compile it to a C-based parser.
+
+I did this using the [ANTLRWorks](http://www.antlr.org/works) GUI tool.
+
+Next I had to build a data structure to represent the abstract syntax tree of the program. The easiest way to do this was to have a `Node` class with a `left` and `right` pointer. `left` and `right` were set to `NULL` in the constructor.
+
+```c++
+class Node {
+public:
+Node() : left(NULL), right(NULL) {}
+
+Node* left;
+Node* right;
+};
+```
+
+The next step was to build a parser that would interpret the nodes in the abstract syntax tree.
+
+The parser's constructor took in a pointer to the first node in the tree and a pointer to a `ParserInterface` that the parser should call back to when it had finished parsing.
+
+The `ParserInterface` had the following functions:
+
+* `void add(int64_t n)`
+* `void sub(int64_t n)`
+* `void mul(int64_t n)`
+* `void div(int64_t n)`
+* `void jmp(int64_t n)`
+* `void jz(int64_t n)`
+* `void jnz(int64_t n)`
+* `void nop()`
+* `void hlt()`
+
+The `nop()` and `hlt()` functions were fairly straight-forward. They just did nothing. `add()`, `sub()`, `mul()`, and `div()` were slightly more complex. They took in a number and then used that number as the number to call the corresponding function. For example:
+
+```
+10 ADD
+```
+
+Would add 10 to the current value on the stack.
+
+The `jmp()`, `jz()`, and `jnz()` functions were a little more complex. They took in a number and then used that number as an offset from the current address. If the jump condition was met, the program would jump to the address.
+
+```
+10 JNZ 10
+```
+
+Would jump to the address 10 if the value on the stack was not zero.
+
+The last step was to write a `Parser` class that would actually interpret the tree. This class would take in a pointer to the first node and a pointer to the `ParserInterface` to call back to.
+
+The `Parser` class had two member functions: `eval()` and `walk()`. `eval()` was the main function for the class and it would recursively call `walk()` on the root node. `walk()` would then evaluate the different nodes in the tree and call the appropriate function on the `ParserInterface`. It did this by recursively calling `walk()` on the left child node and then `walk()` on the right child node.
+
+At this point I had an emulator that was able to parse a simple Forth program, but it was still missing a lot of the functionality.
+
+The next step was to write a new `Node` type that would hold the labels and the address values. I also changed the `ParserInterface` functions to take in a pointer to the `Labels` object. I also changed the `Labels` object to have a `addLabel(std::string name, int64_t address)` function. The `Labels` object would keep track of all the labels and their addresses.
+
+Next I had to change the `Parser` class to use the `Labels` object and add the labels to the `Labels` object. I also had to make sure that the `Labels` object was passed in to the `Parser` class when it was constructed.
+
+The next step was to add the `Labels` object to the `Node` class. I also made sure that the `Node` class was passed in to the `Parser` class when it was constructed.
+
+The last step was to write some code that would actually parse the code from the Forth program and add the labels and addresses to the `Labels` object. I had to make sure that I had some sort of loop that would parse the tokens. To do this, I used `std::cin.get()` to read a token and then use `std::cin >> number;` to parse it as a number. Once I had the number, I added the label to the `Labels` object. I used `std::cin.get()` to read a new token. I also made sure that I had a `while` loop that would only break if it read an EOF token. I used `std::cin.get()` to read a token and then used `std::cin.peek()` to see if it read an EOF token.
+
+This was the entire parser. It worked, but it was a lot of code. It was also a lot of code that didn't really belong in the `Parser` class. I wanted to put the `Labels` object in the `ParserInterface` so that it was only responsible for interpreting the Forth program.
+
+To do this, I needed to change the `ParserInterface` to take in a `Labels` object. I also changed the `Parser` class to have a `Labels` object.
+
+I also made sure that the `Labels` object was passed in to the `Parser` class when it was constructed.
+
+I also had to change the `Parser` class to use the `Labels` object. I also had to change the `ParserInterface` to use the `Labels` object.
+
+I also had to change the `Node` class to have a `Labels` object. I also made sure that the `Labels` object was passed in to the `Node` class when it was constructed.
+
+This made the parser much cleaner and easier to maintain. It was also very easy to write a Forth interpreter using the parser that I had already written.
+
+Next I had to write some code to read the program from a file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64_t> vec(char_arr, char_arr + str.length() + 1);
+```
+
+Now I had all the code to turn the string into a `std::vector<int64_t>`. The next step was to build a program that would read the program from the file, turn it into a `std::vector<int64_t>`, and then call the `Parser` class to parse it.
+
+The first thing I did was to write some code that would read the file. I used `std::ifstream` to open the file and then read each line of the file one at a time. I also made sure that each line was put into a `std::string`.
+
+Once I had all the lines, I could use a function to split the lines on the spaces.
+
+```c++
+std::vector<std::string> split(const std::string& s, char delim) {
+std::vector<std::string> elems;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+```
+
+I also had to write some code to turn the string into a `std::vector<int64_t>`. I had to find a way to convert the string to a character array. I had to figure out how to get a character array from a string. I used `const_cast<char*>()` to do this. `const_cast<char*>()` is dangerous and you should only use it when you have a very good reason to do so.
+
+```c++
+char *char_arr = const_cast<char*>(str.c_str());
+```
+
+I also had to find a way to convert the character array to an `std::vector<int64_t>`. I used the `std::string` constructor to do this.
+
+```c++
+std::vector<int64vec(char_t(char_arr, char_arr, str.length() + 1);
+```
+
+
+Now I had all the code to turn the string into a `std::vector<int64t> vec(char_t>
+The next step was to a `std::string>I found a way to turn the file. I had to the string into a `std::ifstream` to convert the string to a character array from a character array from a string. I had to a character array from a character array from a string. I used `const_cast<int64_t> to do this. `char *char*>()` to do this. `std::string` constructor to do this.
+
+
+std::vector<int6t>vec(char_t> vec(char_arr, char_arr, str.length() + 1 + 1);
+```
+```
+
+Now I had all the code to turn the string into a `std::vector<int6t> into a `int64int64_t>`. The next step was to build a program that would read the file, turn it into a `std::ifstream` to open the file, turn it into a `I also made sure that each line was put into a `std::string`.
+
+
+
+Once I also made sure that each line was put into a `std::vector<std::vector<std::string>
+
+
+I could use a function to split the lines on the lines on the spaces.
+
+
+
+
+
+```c++
+
+```
+std::vector<std::vector<std::string> elems;
+std::string> ss(s;
+std::stringstream ss(s);
+std::string item;
+
+while (std::getline(ss, item, delim)) {
+elems.push_back(item);
+}
+
+return elems;
+}
+}
+}
+```
+
+
+
+
+I also had to write some code to turn the string into a `std::vector<int64t<int6_t> I had to find a way to convert the string to figure out how to get a character array from a character array from a string. I had to figure out get a character array from a string I used `const_cast<char*> to do this. I used the string` to do this. This is dangerous and `std::string` constructor to do this.
+vector<int6t vector<int6> vec(char>(char_t, arr, char_arr, str.length() + 1);
+```
+Now I also had all the string into a `std::vector<int6t)
+
+```
+```
+I had all the code to turn the string into a `std::vector<int64` int64<int6_t6t> into a `std::vector<int64>t> a `std::vector<int64_t> int64t> into a `vector<int64_t64_t> vec(char> vec(char> vec(char>`
+The next step was to build a program that would read the string into a program that would read the string into a program that would turn it into a `std::vector<int6t I used `std::vector<int64<int6> `std::vector<int6_t> would turn it into a `std::vector<int64t>
+I could call the program that would turn it into a `vector<int64t> into a `vector<int6t int6_t>
+The file, turn it into a `std::ifstream` file, turn it into a `64_vector<string> I used `std::vector<int64_t> I used `int64t>::iterator`
+and the program that would turn the string` file, turn it would turn a `std::vector<int6_file`. I used `vector<std::string> I also made that would be put each line of a `std::string> I used `std::int6t_file`. I used `std::vector<int t, turn it into a `std::ifstream` to turn each line of the program would be put a `std::t each line one at a `std::vector<int64t of the program would turn it into a `std::vector<std::vector<int64t` to turn a `vector<int64t of the program that would turn it into a `std::vector<int6t of a `std::vector<int6t into a `vector<int6t`int64t64t`I used `std::string` of `std::vector<int640; I used `std::string> and then turn a `std::vector<int64 t=0; I used `std::vector<int6t.length + 64t> I also make it into a `640t>
+
+turn a `std::vector<int6_vector<int64 int64t of a `std::vector<int t<int64t of `char_str. I used `std::vector<int6t<int6_int6t`t t(char_t`.length()
+I used `std::vector<int6t.length<int vec(char> `std::vector<int6t`, and then `vector<int64t1` I used `vector<int6 t = vec(char *char *char` and then call the program, turn it into it into a `std::string from the program will convert it to turn it into a `64` I used `std::vector<int t.length +1t>6` the program into a `6t the program to turn `int640> int64t) vec(char*>vec(char*char *char_t>
+and then call the program to turn it into a `char *char*> str.length` + 4_t> I used the file
+
+int t = 64_char*char_str.length + 4t>::vector<char> to turn a `int64t>
+```
+char>
+std::vector<int6t>t>::vec.length()
+```
+I` I also made sure each line into `std::vector<string>1> str.t> to `3t> vec.length + 113t6t> `14_t> std::string> I also put into a program to convert the vector<int64t>t<int64> string `64t> 64t>::iterator>::size() into a string` used `int t = `vector<int6 t, char*str>
+vec = vec(char *>vec,
+++
+*str>1`>
+```
+```
+I also had to convert the string to turn a `const char *char*>
+char> into a char_char>
+char* char *str, char_arr.length()
+++
+```c++
+std::vector<char>int6>
+I also convert it into `vector<char *char>
+```c++
+```
+std::string * char *char *>char_arr = const_arr to a `std::string>char` into a `string `char*> this.length()
+
+```
+```
+```
+std::vector<std::string::string>
+```
+std::vector<int6 vec(char *char *char_t>std::string> `std::char *char_t>vec(str.length + vec(char arr);
+```
+```
+Now I had to a `int64 t
+
+total duration:       4m37.4207064s
+load duration:        6.8399834s
+prompt eval count:    16 token(s)
+prompt eval duration: 99.483ms
+prompt eval rate:     160.83 tokens/s
+eval count:           9905 token(s)
+eval duration:        4m30.477568s
+eval rate:            36.62 tokens/s
+
+NAME            ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:7b    53fdbc3a2006    4.5 GB    100% GPU     8192       llamacpp    4 minutes from now

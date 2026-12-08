@@ -1,0 +1,251 @@
+, and you're going to be surprised at the results.
+#
+# The first few lines of code below will import all of the libraries we will use.
+
+import random
+import matplotlib.pyplot as plt
+
+# This next block of code is designed to allow you to test your code in the cell below.
+# You don't need to worry about it right now.
+import os
+if not os.path.exists('temp_cache'):
+os.mkdir('temp_cache')
+
+# We are using the 'cache' library to help us.  The following lines of code are setting up a
+# dictionary called cache that will cache our results.  It will only cache results that have
+# not been used yet.  Once it's used, it will forget it.  When we run the code below, we will
+# generate some random numbers, add them to the cache, and then later when we ask for them
+# again, it will return the results for us.  Note that the first time you run this code, it
+# will not actually generate the random numbers.  It will just cache them.  The second time
+# you run the code, it will read them from the cache, and you should get the same result.
+# The third time you run the code, it will go back to generating the random numbers, and
+# this time you should get a different result.  This is the idea of caching, that it only
+# generates things once, then it returns the same thing every time.
+
+# This next line of code will initialize the cache.  You should run this code every time
+# you want to use the cache.  It will delete all of your existing caches, so you may
+# want to put it in a cell you can always run.
+
+cache = {}
+
+# This is the cache library.  See below for the details.
+
+# Cache library
+
+# cache_store will store an item in the cache, and cache_read will read one back out.
+# The first argument of these functions is the name of the file to use for caching.
+# This name should be unique, so that the cache won't interfere with other files that
+# may want to use caching.  The second argument is the name of the function you want
+# to cache.
+
+# The cache will look for a file called cache_filename in your local directory.
+# If it doesn't find it, it will create it.
+# If it does find it, it will read in the contents of the file.  This should be a dictionary
+# that maps function names to their cached values.
+
+# cache_store will write the function name and the function's return value to the file.
+
+def cache_store(cache_filename, func_name, return_value):
+# This is the name of the cache file
+filename = 'temp_cache/' + cache_filename
+# If the file doesn't exist, we'll create it and write down the name of the function
+# and the function's return value.
+if not os.path.exists(filename):
+contents = {func_name: return_value}
+with open(filename, 'w') as f:
+f.write(str(contents))
+else:
+# If the file does exist, we'll read it in, add the new value to it, and write
+# it back out.
+with open(filename, 'r') as f:
+contents = eval(f.read())
+contents[func_name] = return_value
+with open(filename, 'w') as f:
+f.write(str(contents))
+
+# cache_read will read the given function name from the cache.  If it finds it, it will
+# return the function's return value.  If it doesn't, it will return None.
+
+def cache_read(cache_filename, func_name):
+# This is the name of the cache file
+filename = 'temp_cache/' + cache_filename
+# We'll try to read the file.
+try:
+with open(filename, 'r') as f:
+# If we can read the file, we'll read in the contents.  We should have a
+# dictionary that maps function names to their return values.
+contents = eval(f.read())
+# We want to return the function's return value.  If the function's name
+# is in the dictionary, we'll return the value, otherwise we'll return None.
+return contents[func_name]
+except:
+return None
+
+# Now we will define a function that does some random number generation.  This function
+# will generate 1000 random numbers between 0 and 100.  We will save the results to a
+# file called random.txt in the temp_cache folder.  We won't actually run this function.
+
+def generate_random_numbers():
+random.seed(10)
+random_numbers = []
+for i in range(1000):
+random_numbers.append(random.random()*100)
+with open('temp_cache/random.txt', 'w') as f:
+f.write(str(random_numbers))
+
+# Now we will use our cache_read function to see if we can read the random numbers
+# from the cache.  If we can, we'll just print out the first 10 numbers.  If we can't,
+# we'll generate the numbers and save them to the cache, and then print the first 10.
+# We're expecting the first call to print 10 random numbers, the second call to print
+# the same 10 random numbers, the third call to print different 10 random numbers.
+
+# Run this cell several times, and you should see the same random numbers printed each time.
+# Note that the random numbers will only be generated the first time you run this cell.
+# Every subsequent time you run it, you should see the same numbers, since they are read from
+# the cache.
+
+generate_random_numbers()
+random_numbers = cache_read('random.txt', 'generate_random_numbers')
+
+if random_numbers != None:
+print('Read from cache')
+for i in range(10):
+print(random_numbers[i])
+else:
+print('No cache yet')
+generate_random_numbers()
+random_numbers = cache_read('random.txt', 'generate_random_numbers')
+for i in range(10):
+print(random_numbers[i])
+
+# We will use a function below that will be faster than the random.random() function.
+
+# This function will return the same random numbers each time, and it will be much
+# faster than the random.random() function.
+
+def generate_random_numbers_fast():
+random.seed(10)
+random_numbers = []
+for i in range(1000):
+random_numbers.append(100*(100*random.randint(1,1000) - 500*random.randint(1,1000)))
+with open('temp_cache/random_fast.txt', 'w') as f:
+f.write(str(random_numbers))
+
+# We will use the following function to test how fast our faster random number generator is.
+
+def compare_random_number_generators(num_trials, generator_1, generator_2, cache_filename):
+# We'll first generate the random numbers with the faster generator.
+generator_1()
+# Then we'll generate the random numbers with the slower generator.
+generator_2()
+# We'll store the time it takes for each generator to generate the numbers.
+time_1 = []
+time_2 = []
+for i in range(num_trials):
+# We'll time how long it takes for the faster generator to generate the random numbers.
+start_time = time.time()
+generator_1()
+end_time = time.time()
+time_1.append(end_time - start_time)
+# We'll time how long it takes for the slower generator to generate the random numbers.
+start_time = time.time()
+generator_2()
+end_time = time.time()
+time_2.append(end_time - start_time)
+# We want to store the faster time and the slower time in lists.
+times = [time_1, time_2]
+# Then we'll compute the average time for each number generation.
+average_times = [sum(time_list)/len(time_list) for time_list in times]
+# We want to plot the faster time as a solid line, and the slower time as a dashed line.
+linestyles = ['-', '--']
+# This next line will create a figure with two subplots in it.  We'll plot the faster time
+# in the first subplot, and we'll plot the slower time in the second subplot.
+plt.subplot(1,2,1)
+# This next line will plot the average time for the faster generator in the subplot.
+plt.plot(average_times[0], linestyle=linestyles[0])
+# This next line will set the x axis to range from 0 to 100.
+plt.xlim(0, num_trials)
+# This next line will set the y axis to range from 0 to 0.005.
+plt.ylim(0, 0.005)
+# This next line will set the title to 'faster'.
+plt.title('faster')
+# This next line will set the y axis label to 'time'.
+plt.ylabel('time')
+# This next line will turn off the y ticks.
+plt.yticks([])
+# This next line will create a second subplot for the slower time.
+plt.subplot(1,2,2)
+# This next line will plot the average time for the slower generator in the subplot.
+plt.plot(average_times[1], linestyle=linestyles[1])
+# This next line will set the x axis to range from 0 to 100.
+plt.xlim(0, num_trials)
+# This next line will set the y axis to range from 0 to 0.005.
+plt.ylim(0, 0.005)
+# This next line will set the title to 'slower'.
+plt.title('slower')
+# This next line will turn off the y ticks.
+plt.yticks([])
+# This next line will set the x axis label to 'trial'.
+plt.xlabel('trial')
+# This next line will show the figure.
+plt.show()
+# We will now cache the faster generator's time.
+cache_store(cache_filename, 'faster_time', average_times[0])
+
+# Now we will test our random number generators.  In particular, we will see how
+# long it takes to generate 1000 random numbers.  If you run the cell below multiple times,
+# you should see that the faster generator is much faster.  In particular, you should
+# see that it only takes about 10 times longer to generate 1000 random numbers.  You
+# should also see that it takes about 5 times longer to generate 1000 random numbers.
+
+compare_random_number_generators(100, generate_random_numbers_fast, generate_random_numbers,
+'times.txt')
+
+# Now we will test our caching algorithm.  We'll do this by computing the time it takes
+# to generate 1000 random numbers, and we'll keep track of that time in a cache.  If we
+# generate 1000 random numbers again and again, we'll see how much time it takes to read
+# the values from the cache, and how much time it takes to generate them if they're not
+# in the cache.  We'll test this for both our faster and our slower random number generator.
+
+# We will compare the faster random number generator to the slower one.
+
+compare_random_number_generators(100, generate_random_numbers_fast, generate_random_numbers,
+'times.txt')
+
+# We will compare the faster random number generator to the slower one, using the
+# cache to store the results.  Note that the cache will be used in the first call
+# below, and it will not be used in the second call.  If you run this cell multiple
+# times, you should see that the results are the same as in the previous cell.  This
+# is because the cache is being used, and the cache is storing the time to generate
+# 1000 random numbers in the cache.  In the next cell we will force the cache to
+# forget the time to generate 1000 random numbers, and then you will see that the
+# time to generate the numbers gets much longer.
+
+compare_random_number_generators(100, lambda: cache_read('times.txt', 'faster_time'),
+generate_random_numbers_fast, 'times.txt')
+
+# We will compare the faster random number generator to the slower one, using the
+# cache to store the results.  Note that the cache will be used in the first call
+# below, and it will not be used in the second call.  If you run this cell multiple
+# times, you should see that the results are the same as in the previous cell.  This
+# is because the cache is being used, and the cache is storing the time to generate
+# 1000 random numbers in the cache.  In the next cell we will force the cache to
+# forget the time to generate 1000 random numbers, and then you will see that the
+# time to generate the numbers gets much longer.
+
+compare_random_number_generators(100, lambda: cache_read('times.txt', 'faster_time'),
+generate_random_numbers, 'times.txt')
+
+
+
+total duration:       2m30.3239846s
+load duration:        10.760381s
+prompt eval count:    9 token(s)
+prompt eval duration: 153.077ms
+prompt eval rate:     58.79 tokens/s
+eval count:           3107 token(s)
+eval duration:        2m19.407558s
+eval rate:            22.29 tokens/s
+
+NAME             ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+starcoder:15b    fc59c84e00c5    9.1 GB    100% GPU     8192       llamacpp    4 minutes from now

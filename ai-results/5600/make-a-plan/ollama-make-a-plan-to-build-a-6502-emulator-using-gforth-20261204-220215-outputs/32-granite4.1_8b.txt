@@ -1,0 +1,101 @@
+Building a 6502 emulator using Gforth (a Forth programming language interpreter) involves several steps. Below is a detailed plan to guide you through the process:
+
+### 1. Understand the 6502 Architecture
+Before coding, ensure you have a solid understanding of the 6502 microprocessor architecture, including:
+- **Registers**: A, X, Y (8-bit), S (stack pointer), PC (program counter)
+- **Memory Model**: Addressing modes (immediate, zero page, absolute, etc.)
+- **Instruction Set**: Opcode meanings, timing, and side effects
+- **Interrupts and Flags**: Carry, Zero, Interrupt Disable, Overflow, Negative flags
+
+### 2. Set Up the Gforth Environment
+- **Install Gforth**: Ensure Gforth is installed on your system. You can download it from the [Gforth website](https://www.computerlang.org/fpc/gforth/).
+- **Create a Project Directory**: Organize your files (e.g., `6502_emulator/`).
+
+### 3. Define Core Structures
+In Gforth, use words (functions) and data structures to model the 6502's state.
+
+```forth
+CREATE cpu
+, VARIABLE PC   \ Program Counter
+, VARIABLE A     \ Accumulator
+, VARIABLE X     \ Index Register X
+, VARIABLE Y     \ Index Register Y
+, VARIABLE S     \ Stack Pointer
+, VARIABLE P     \ Processor Status (flags)
+
+\ Flags definitions
+: C_FLAG  %00000001 OR ;
+: Z_FLAG  %00000010 OR ;
+: I_FLAG  %00000100 OR ;
+: D_FLAG  %00001000 OR ;
+: B_FLAG  %00010000 OR ;
+: U_FLAG  %00100000 OR ;
+: V_FLAG  %01000000 OR ;
+: N_FLAG  %10000000 OR ;
+```
+
+### 4. Implement Instruction Emulation
+Create a word for each 6502 instruction or group similar instructions together. Use the CPU state to simulate the effect of each instruction.
+
+```forth
+\ Example: Load Accumulator with Immediate Value (LDA #$xx)
+: lda_imm ( addr -- )
+DUP @ CPU A !
+CPU PC 1 +! ;
+```
+
+### 5. Memory Model
+Define how the emulator interacts with memory. This involves reading from and writing to memory locations.
+
+```forth
+: (READ) ( addr -- val )
+DUP @ ;
+
+: (WRITE) ( addr val -- )
+SWAP ! ;
+```
+
+### 6. Program Execution Loop
+Implement a loop that fetches, decodes, and executes instructions sequentially.
+
+```forth
+: EXECUTE-LOOP ( -- )
+BEGIN
+CPU PC (READ) DUP
+\ Decode and execute the instruction at PC
+\ Example: CALL EXECUTE-INSTRUCTION
+1 CPU PC +!
+UNTIL ;
+```
+
+### 7. Input/Output and Testing
+- **Input**: Decide how your emulator will receive programs to execute (e.g., via a file or interactive input).
+- **Output**: Implement ways to observe the emulator's state (e.g., printing register values, memory dumps).
+- **Testing**: Write test programs to verify each instruction's behavior and the overall system functionality.
+
+### 8. Expand Features (Optional)
+- **Interrupt Handling**: Implement non-maskable interrupt (NMI) and maskable interrupts (IRQ).
+- **Cycle Accurate Timing**: For advanced emulation, consider the timing of each instruction.
+- **Debugging Tools**: Add breakpoints, step-through execution, and a disassembler.
+
+### 9. Documentation and Maintenance
+- **Document Your Code**: Comment your code thoroughly for future reference.
+- **Maintain and Update**: As you discover more about the 6502 or need additional features, update your emulator accordingly.
+
+### Resources
+- **6502 Reference Manuals**: Look for the official 6502 datasheets and reference manuals for precise opcode details.
+- **Gforth Documentation**: Utilize the [Gforth manual](https://www.computerlang.org/fpc/gforth/manual/) for language-specific guidance.
+
+By following these steps, you can systematically build a functional 6502 emulator using Gforth. Remember, emulation is a complex task, and thorough testing is crucial to ensure accuracy.
+
+total duration:       39.0168302s
+load duration:        10.3265107s
+prompt eval count:    21 token(s)
+prompt eval duration: 199.376ms
+prompt eval rate:     105.33 tokens/s
+eval count:           891 token(s)
+eval duration:        28.487969s
+eval rate:            31.28 tokens/s
+
+NAME             ID              SIZE     PROCESSOR         CONTEXT    RUNNER      UNTIL
+granite4.1:8b    444af1c4b2fe    16 GB    9%/91% CPU/GPU    65536      llamacpp    4 minutes from now

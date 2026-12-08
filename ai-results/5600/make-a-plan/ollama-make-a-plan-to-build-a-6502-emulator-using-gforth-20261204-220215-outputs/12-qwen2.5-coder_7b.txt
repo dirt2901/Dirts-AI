@@ -1,0 +1,135 @@
+Building a 6502 emulator using Gforth involves several steps. The 6502 is an 8-bit microprocessor used in many classic video games and computers. Gforth is a high-level Forth interpreter that can be used to create custom applications and emulators.
+
+Here's a step-by-step plan to build a 6502 emulator using Gforth:
+
+### 1. Understand the 6502 Architecture
+Before you start coding, familiarize yourself with the 6502 architecture. Key components include:
+- CPU registers (A, X, Y, SP)
+- Program counter (PC)
+- Status register (S)
+- Address bus
+- Data bus
+
+### 2. Set Up Your Development Environment
+Install Gforth on your system. You can download it from the [Gforth website](http://www.gnu.org/software/gforth/).
+
+### 3. Define Basic Data Structures
+Create data structures to represent the 6502's registers and memory.
+
+```forth
+16 constant 6502-registers
+
+create 6502-registers 6502-registers cells allot
+variable pc
+variable sp
+variable status
+
+: init-registers
+6502-registers 0 fill
+0 pc !
+0 sp !
+0 status ! ;
+
+: dump-registers
+." A: " 6502-registers 0 @ . 2 spaces
+." X: " 6502-registers 1 @ . 2 spaces
+." Y: " 6502-registers 2 @ . 2 spaces
+." S: " sp @ . 2 spaces
+." P: " status @ . cr ;
+```
+
+### 4. Implement Memory Access
+Create words to read from and write to memory. For simplicity, you can use a linear array to simulate memory.
+
+```forth
+create memory 65536 cells allot
+
+: memory-read ( addr -- value )
+memory swap @ ;
+
+: memory-write ( value addr -- )
+memory swap ! ;
+```
+
+### 5. Implement Instruction Set
+Implement the 6502 instruction set. Start with a few basic instructions like `LDA`, `STA`, `LDX`, `STX`, etc.
+
+```forth
+: lda ( addr -- )
+memory-read 6502-registers 0 ! ;
+
+: sta ( addr -- )
+6502-registers 0 @ memory-write ;
+
+: ldx ( addr -- )
+memory-read 6502-registers 1 ! ;
+
+: stx ( addr -- )
+6502-registers 1 @ memory-write ;
+```
+
+### 6. Implement the CPU Loop
+Create a loop that reads instructions from memory and executes them.
+
+```forth
+: fetch ( -- opcode )
+pc @ memory-read ;
+
+: execute ( opcode -- )
+case
+$01 of lda endof
+$85 of sta endof
+$05 of ldx endof
+$86 of stx endof
+( default case )
+endcase ;
+
+: run ( -- )
+init-registers
+begin
+pc @ @ execute
+pc @ 1+ pc !
+until ;
+```
+
+### 7. Test Your Emulator
+Write some test programs to verify that your emulator works correctly.
+
+```forth
+: test-program
+0x01 0x20 memory-write  ( LDA $20 )
+0x02 0x40 memory-write  ( STA $40 )
+0x05 0x60 memory-write  ( LDX $60 )
+0x06 0x80 memory-write  ( STX $80 )
+;
+
+: test-run
+test-program
+run
+dump-registers
+;
+```
+
+### 8. Expand Your Instruction Set
+Continue implementing more instructions until your emulator can run complete programs.
+
+### 9. Optimize and Refine
+Refine your emulator by optimizing performance and fixing bugs.
+
+### 10. Extend Functionality
+Consider adding additional features like hardware registers, interrupts, and more complex memory management.
+
+### Conclusion
+Building a 6502 emulator using Gforth is a challenging but rewarding project. It will give you a deeper understanding of the 6502 architecture and Forth programming. By following these steps, you can create a basic emulator that can run simple programs, and you can continue to expand and refine it as you learn more.
+
+total duration:       24.8050611s
+load duration:        6.9253934s
+prompt eval count:    44 token(s)
+prompt eval duration: 118.33ms
+prompt eval rate:     371.84 tokens/s
+eval count:           969 token(s)
+eval duration:        17.758812s
+eval rate:            54.56 tokens/s
+
+NAME                ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL
+qwen2.5-coder:7b    dae161e27b0e    6.6 GB    100% GPU     32768      llamacpp    4 minutes from now

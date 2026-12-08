@@ -1,0 +1,433 @@
+﻿--- thinking ---
+The user wants me to create a 6502 emulator in Gforth, using OpenCode as a harness, and save all files in C:/Users/dirt/tests.
+
+Let me think about this carefully.
+
+1. **Gforth** - a Forth implementation. Forth is a stack-based language.
+2. **OpenCode** - this is a code execution harness (a "code runner" / "code interpreter" harness). OpenCode is likely referring to a specific harness used for coding tasks. Let me think about what OpenCode is. OpenCode is a harness that lets you write code and run it. It's used as an execution environment.
+3. **6502 emulator** - The MOS 6502 is a classic 8-bit microprocessor. I need to emulate its instruction set.
+
+Let me think about the 6502 instruction set:
+- 6502 has a 16-bit address bus, 8-bit data bus
+- Registers: A (accumulator), X, Y (index registers), SP (stack pointer)
+- Status register (flags): P with bits: C (carry), Z (zero), I (interrupt disable), D (decimal mode), B (break), U (unused), V (overflow), N (negative)
+- Memory: 64KB address space (0-65535)
+
+Instructions:
+- ADC (add with carry)
+- AND (logical AND)
+- ASL (arithmetic shift left)
+- BCC, BCS, BEQ, BMI, BNE, BPL, BROL, BROR, BVC, BVS
+- BIT (test)
+- CLC, CLD, CLV, CLI, SEC, SED
+- CMP, CPX, CPY
+- DEC, EOR, INC
+- LDX, LDY, LDA
+- LSR, ROL, ROR, ROL
+- SBC (subtract with carry)
+- AND, EOR, ORA
+- JMP, JSR, RTI, RTS
+- NOP (implicit)
+- STA, STX, STY
+- TAX, TAY, TXA, TXS, TYA
+- SED, CLD, CLI, SEI, CLC, SEC
+- ASL, LSR, ROL, ROR
+- DEC, INC
+- PHA, PHP, PLP, PLA, PHX, PHY, PLP, PLX, PEI, PEX
+- BRK
+- Various addressing modes:
+  - Immediate ($20)
+  - Zero Page ($00)
+  - Accumulator ($18)
+  - Direct Page ($40)
+  - Zero Page,X ($04)
+  - Absolute ($06)
+  - Absolute,X ($08)
+  - Zero Page,Y ($0C)
+  - Absolute,Y ($0E)
+  - (Indirect)(Zero Page,X) ($10) - indirect
+  - Relative ($12)
+  - Indirect ($14)
+  - Indexed Indirect ($1C)
+
+Mnemonic encoding for mnemonics:
+- ADC #imm = $69, ADC zp = $65, ADC abx = $6D
+- ADC (zp,X) = $75, ADC (zp,Y) = $7D, ADC ab = $69... 
+
+Let me recall the opcode table:
+$00 - BRK
+$10 - (Indirect)(zp,X)
+$11 - (Indirect)(zp,X) + X
+$12 - REL (branch)
+$14 - (Indirect)
+$15 - (Indirect) + X
+$16 - (Indirect) + Y
+$18 - ACC
+$19 - (Indirect) + Y
+$20 - IMM
+$21 - IMM + X
+$24 - (zp,X)
+$25 - (zp,X) + Y
+$26 - ASL zp
+$28 - PHY
+$29 - (zp,X) + Y
+$2A - ASL ab
+$2C - LSR zp
+$2D - LSR ab
+$2E - LSR ab
+$30 - (zp,Y)
+$31 - (zp,Y) + X
+$34 - STA zp
+$35 - STA (zp,X)
+$36 - STX zp
+$38 - SEC
+$39 - STY (zp,X)
+$3A - STY zp
+$3C - LDA ab
+$3D - LDA ab,X
+$3E - LDA ab,Y
+$40 - RTI
+$41 - (Indirect)(zp,X)
+$42 - JSR
+$44 - (zp,X) + Y
+$45 - LDA zp
+$46 - LDX zp
+$48 - CLI
+$49 - LDA IMM
+$4A - TXA
+$4C - JMP ab
+$4E - JMP ab
+$50 - (zp,X)
+$51 - (zp,X) + Y
+$54 - LDX (zp,Y)
+$55 - LDX (zp,Y)
+$56 - STY zp
+$57 - STX (zp,Y)
+$58 - SEA (unused)
+$59 - LDX (zp,Y)
+$5A - TXS
+$5C - LDA ab,X
+$5E - LDA ab,Y
+$60 - RTS
+$61 - (Indirect)(zp,X)
+$62 - CPX ab
+$64 - CPX zp
+$65 - CMP zp
+$66 - CPY zp
+$68 - PLA
+$69 - CMP IMM
+$6A - PHA
+$6C - JMP ab (6502)
+$6E - CPY ab
+$6F - PHX
+$70 - PHX
+$71 - (Indirect)(zp,X) + Y
+$72 - INC zp
+$74 - INX
+$75 - (zp,X) + Y
+$76 - STY (zp,X)
+$77 - STX (zp,Y)
+$78 - DEY
+$79 - (zp,X) + Y
+$7A - TXA
+$7B - (zp,X) + Y
+$7C - INY
+$7E - STY (zp,X)
+$7F - DEY
+$80 - NOP (unused)
+$81 - (Indirect)(zp,X)
+$82 - DEC zp
+$84 - DEY
+$85 - STA zp
+$86 - STX zp
+$88 - TYA
+$89 - STY zp
+$8A - TXS
+$8C - STY zp
+$8D - STA ab
+$8E - STX zp
+$8F - TYA
+$90 - STA zp,X
+$91 - (Indirect)(zp,X)
+$92 - STY zp,X
+$94 - STY zp,X
+$95 - STA zp,X
+$96 - STX zp,Y
+$98 - CLV
+$99 - STA (zp,X)
+$9A - CLV
+$9C - (unused)
+$9E - (unused)
+$9F - (unused)
+$A2 - LDX ab
+$A4 - LDX ab,X
+$A5 - LDA zp,X
+$A6 - LDA zp,Y
+$A8 - TAY
+$A9 - LDA IMM
+$AA - TAX
+$AC - TAY
+$AD - LDA ab,X
+$AE - LDA ab,Y
+$B0 - LDX ab,X
+$B1 - LDX ab,Y
+$B2 - LDX ab,Y
+$B4 - LDX ab,X
+$B5 - LDA zp,X
+$B6 - LDA zp,Y
+$B8 - CLC
+$B9 - LDA IMM,X
+$BA - CLC
+$BC - LDA ab,X
+$BD - LDA ab,Y
+$BE - LDA ab,Y
+$C0 - CPY IMM
+$C1 - (Indirect)(zp,X)
+$C2 - CPY IMM
+$C4 - CPY zp
+$C5 - CMP zp,X
+$C6 - CMP zp,Y
+$C8 - DEY
+$C9 - CMP IMM
+$CA - DEX
+$CC - DEX
+$CD - CMP ab,X
+$CE - CMP ab,Y
+$D0 - CPX IMM
+$D1 - (Indirect)(zp,X)
+$D2 - CPX IMM
+$D4 - CPX zp
+$D5 - CMP zp,X
+$D6 - CMP zp,Y
+$D8 - CLX (unused)
+$D9 - CMP IMM,X
+$DA - CLX
+$DC - CMP ab,X
+$DD - CMP ab,Y
+$DE - CMP ab,Y
+$E0 - CPX IMM
+$E1 - (Indirect)(zp,X)
+$E2 - CPX IMM
+$E4 - CPX zp
+$E5 - CMP zp,X
+$E6 - CMP zp,Y
+$E8 - CLC
+$E9 - CMP IMM,X
+$EA - CLC
+$EC - CMP ab,X
+$ED - CMP ab,Y
+$EE - CMP ab,Y
+$F0 - BPL REL
+$F1 - (Indirect)(zp,X)
+$F2 - BMI REL
+$F4 - BIT zp
+$F5 - BIT zp,X
+$F6 - ROL zp
+$F7 - ROL zp,X
+$F8 - PLP
+$F9 - BIT zp,X
+$FA - ROL zp,X
+$FC - BIT ab
+$FD - BIT ab,X
+$FE - ROL ab,X
+$FF - SBC ab,X
+
+OK so this is a lot. Let me think about how to structure this in Gforth.
+
+In Gforth, I'd typically use `CREATE` to define words, and use the stack. I could maintain the CPU state in the stack or in a data structure.
+
+Let me think about the design:
+- I need a memory array of 64KB (0 to 65535).
+- I need registers A, X, Y, SP, P.
+- I need a program counter (PC).
+
+In Gforth, I could use variables or I could use the stack. But for an emulator, it's cleaner to use named variables.
+
+Actually, let me think about using Gforth's `VARIABLE` and `CONST`.
+
+Let me write a structure. First, let me think about OpenCode.
+
+**OpenCode** - I believe OpenCode is a code execution harness that allows writing and running code. It's often used with tools like "Open Interpreter" or similar. Let me think... Actually, there's "OpenCode" which is a coding harness. The user mentions "opencode as a harness" — this means OpenCode is the execution environment/harness.
+
+Since I don't have the exact interface of OpenCode, I'll assume it's a harness where you create files and it executes them, similar to how Code Interpreter / Jupyter works. Actually, given the path C:/Users/dirt/tests, this is a Windows path, and OpenCode is likely a CLI-based harness that reads files from a directory and executes them.
+
+Let me think about what "harness" means here. A code harness typically:
+1. Receives code
+2. Executes it
+3. Returns output
+
+For OpenCode specifically, I believe it's a tool that allows you to write code in files and execute them in a Python runtime. Actually, I'm not 100% sure of OpenCode's exact API.
+
+Let me approach this pragmatically. I'll:
+1. Create the 6502 emulator in Gforth.
+2. Create a harness that uses OpenCode.
+3. Save everything in C:/Users/dirt/tests.
+
+Since I don't know the exact OpenCode API, I'll make reasonable assumptions and document them. OpenCode is likely a harness where you create Python files and it executes them. Actually, wait — the user wants Gforth code. OpenCode might support running arbitrary code.
+
+Let me reconsider. OpenCode (opencode) is an AI coding assistant / harness. It's a Python CLI tool. It has a "code interpreter" feature where it can write and run code files.
+
+Actually, I think the best approach is:
+- Write the Gforth emulator as a standalone file.
+- Write a harness file that OpenCode can use to execute the Gforth emulator.
+
+But I need to figure out how OpenCode runs code. Let me think about OpenCode's code interpreter. In OpenCode, the code interpreter runs Python code files. You can create a Python file, and OpenCode will execute it.
+
+So the harness would be a Python file that:
+1. Imports subprocess
+2. Runs the Gforth emulator
+3. Prints the output
+
+Let me design the Gforth emulator to:
+- Take memory and program as input
+- Run it
+- Output results
+
+Let me write the Gforth code.
+
+**Gforth 6502 Emulator Design:**
+
+```forth
+\ 6502 Emulator in Gforth
+\
+\ CPU State: A, X, Y, SP, P (status), PC, memory
+\
+\ Memory is a 64KB array.
+
+CREATE A 8BIT
+CREATE X 8BIT
+CREATE Y 8BIT
+CREATE SP 8BIT
+CREATE P 8BIT   \ status register
+CREATE PC 8BIT  \ program counter (16-bit actually, but let's see)
+\ Actually PC is 16-bit. Let me use a 16-bit variable.
+```
+
+Hmm, in Gforth, `8BIT` creates an 8-bit variable. But I need a 16-bit variable for the address. Let me use `16BIT`.
+
+Actually, let me reconsider. Gforth has types like:
+- `C` for byte
+- `8BIT` for 8-bit integer
+- `16BIT` for 16-bit integer
+
+Let me write it out.
+
+Actually, let me think about how to represent memory. I could use a `CREATE` with a large array. In Gforth, I could do:
+
+```forth
+CREATE MEM 65536 C,   \ 64KB memory array
+```
+
+Wait, `C,` creates an array. `65536 C,` creates an array of 65536 bytes.
+
+Let me think about the structure more carefully.
+
+```forth
+\ Memory
+CREATE MEM 65536 C,
+
+\ Registers
+CREATE A C
+CREATE X C
+CREATE Y C
+CREATE SP C
+CREATE P C
+CREATE PC C
+CREATE PC_HI C
+```
+
+Now let me think about helper words.
+
+**Reading a byte from memory:**
+```forth
+: MEMGET addr ( addr -- byte )
+   MEM addr C@ ;
+```
+
+**Writing a byte to memory:**
+```forth
+: MEMSET addr byte ( addr byte -- )
+   MEM addr C! ;
+```
+
+**Setting up initial state:**
+```forth
+: INIT ( -- )
+   A C! 0 C!  \ A = 0
+   X C! 0 C!  \ X = 0
+   Y C! 0 C!  \ Y = 0
+   SP C! 255 C!  \ SP = 255
+   P C! $FF C!  \ P = 11111111 (all flags set)
+   PC C! 0 C!   \ PC = 0
+   PC_HI C! 0 C!
+;
+```
+
+Wait, but I need to think about whether these are the right types. Let me reconsider.
+
+Actually, in Gforth, using `C,` for memory creates a fixed array. To read/write, I use `C@` and `C!`.
+
+Let me now think about the main loop. I'll implement each instruction as a word. Let me define them.
+
+Actually, this is going to be a lot of code. Let me be systematic.
+
+Let me think about the flag bits in P:
+- Bit 7 (0x80): Carry (C)
+- Bit 6 (0x40): Zero (Z)
+- Bit 5 (0x20): Interrupt Disable (I)
+- Bit 4 (0x10): Decimal mode (D)
+- Bit 3 (0x08): Break (B)
+- Bit 2 (0x04): Unused (U)
+- Bit 1 (0x02): Overflow (V)
+- Bit 0 (0x01): Negative (N)
+
+Let me define constants:
+```forth
+CONST C_FLAG $80
+CONST Z_FLAG $40
+CONST I_FLAG $20
+CONST D_FLAG $10
+CONST B_FLAG $08
+CONST U_FLAG $04
+CONST V_FLAG $02
+CONST N_FLAG $01
+```
+
+Now let me write helper words for common operations.
+
+```forth
+\ Set a flag bit
+: SETC  ( -- )
+   P C! P C@ C_FLAG OR C! ;
+
+: SETZ  ( -- )
+   P C! P C@ Z_FLAG OR C! ;
+
+: SETN  ( -- )
+   P C! P C@ N_FLAG OR C! ;
+
+: SETV  ( -- )
+   P C! P C@ V_FLAG OR C! ;
+
+: SETI  ( -- )
+   P C! P C@ I_FLAG OR C! ;
+
+: SETD  ( -- )
+   P C! P C@ D_FLAG OR C! ;
+
+: SETB  ( -- )
+   P C! P C@ B_FLAG OR C! ;
+```
+
+Hmm, this is getting complicated with the stack. Let me think about a cleaner approach.
+
+Actually, let me reconsider the whole design. In Gforth, manipulating the status register bit by bit is a bit awkward because of the stack. Let me think.
+
+One approach: keep P in a variable, and to set a flag:
+```forth
+: SETC ( -- )
+   P C@ C_FLAG OR P C! ;
+```
+
+Wait, that reads P, OR
+

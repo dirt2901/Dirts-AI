@@ -1,0 +1,144 @@
+﻿--- response ---
+Creating a 6502 emulator in Gforth using OpenCode as a harness is a complex task, but I can guide you through the process. Below is a high-level overview of the steps you'll need to take:
+
+1. **Set Up the Environment**:
+   - Install Gforth.
+   - Install OpenCode, which is a C library for running 6502 code.
+
+2. **Configure the Project**:
+   - Create a new project in your preferred IDE (e.g., Visual Studio Code, CLion, etc.).
+   - Add the necessary files to your project.
+
+3. **Implement the Emulator**:
+   - Write the code to emulate the 6502 processor.
+   - Implement the OpenCode library to run 6502 code.
+
+4. **Test the Emulator**:
+   - Write test cases to ensure the emulator works correctly.
+   - Run the emulator with your test cases.
+
+5. **Save All Files in C:/Users/dirt/tests**:
+   - Write a Gforth script to save the emulator code, OpenCode library, and test cases to the specified directory.
+
+Here's a simplified example of how you might start the emulator in Gforth:
+
+```gforth
+\ Load the OpenCode library
+include 'opencode.fs'
+
+\ Define the 6502 processor
+variable sp 15
+variable pc 0
+
+: fetch ( address -- byte )
+  sp @ - fetch;
+
+: jump ( address -- )
+  sp @ ! pc =;
+
+: execute ( -- )
+  fetch
+  if
+    execute
+  else
+    pc @ + execute
+  endif;
+
+: run ( file -- )
+  open file type [ read ] until endfile exit
+  close file
+  sp @ !
+  pc ! execute;
+
+: test ( file -- )
+  run
+  32324 . 2 spaces . 1 spaces . . exit ;
+
+\ Save the emulator code to C:/Users/dirt/tests
+: save ( file -- )
+  open file type [ write ] until endfile exit
+  close file;
+
+\ Load the emulator code from C:/Users/dirt/tests
+: load ( file -- )
+  open file type [ read ] until endfile exit
+  close file
+  sp @ ! pc ! execute;
+
+\ Test the emulator
+test
+```
+
+### Step-by-Step Explanation
+
+1. **Load the OpenCode Library**:
+   ```gforth
+   include 'opencode.fs'
+   ```
+   This includes the OpenCode library, which provides functions for emulating the 6502 processor.
+
+2. **Define the 6502 Processor**:
+   ```gforth
+   variable sp 15
+   variable pc 0
+   ```
+   These variables keep track of the stack pointer and program counter.
+
+3. **Fetch and Execute Instructions**:
+   ```gforth
+   : fetch ( address -- byte )
+     sp @ - fetch;
+
+   : jump ( address -- )
+     sp @ ! pc =;
+
+   : execute ( -- )
+     fetch
+     if
+       execute
+     else
+       pc @ + execute
+     endif;
+   ```
+
+4. **Run the Emulator**:
+   ```gforth
+   : run ( file -- )
+     open file type [ read ] until endfile exit
+     close file
+     sp @ !
+     pc ! execute;
+   ```
+
+5. **Save the Emulator Code**:
+   ```gforth
+   : save ( file -- )
+     open file type [ write ] until endfile exit
+     close file;
+   ```
+
+6. **Load the Emulator Code from C:/Users/dirt/tests**:
+   ```gforth
+   : load ( file -- )
+     open file type [ read ] until endfile exit
+     close file
+     sp @ !
+     pc ! execute;
+   ```
+
+7. **Test the Emulator**:
+   ```gforth
+   test
+   ```
+
+### Note
+
+This is a very basic example and does not include many details such as memory management, interrupt handling, and more. You will need to expand upon this to create a fully functional 6502 emulator.
+
+### Additional Resources
+
+- **OpenCode Documentation**: Visit the OpenCode GitHub repository for more information on how to use the library.
+- **6502 Emulator Libraries**: There are many other 6502 emulator libraries available, such as `6502emu` or `6502emu-gforth`. You can choose the one that best fits your needs.
+- **Gforth Documentation**: Refer to the Gforth documentation for more advanced topics and functions.
+
+By following these steps and using the provided code snippets, you can create a 6502 emulator in Gforth using OpenCode.

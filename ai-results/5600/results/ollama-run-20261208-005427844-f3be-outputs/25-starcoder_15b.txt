@@ -1,0 +1,1443 @@
+﻿--- response ---
+assistant
+<|im_end|>
+"""
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple file with only 1 line of text
+    input_text = "this is a test"
+    result = gforth.run(input_text)
+    expected = input_text + "\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 3 - simple file with only 1 line of text with a space
+    input_text = "this is a test of words"
+    result = gforth.run(input_text)
+    expected = input_text + "\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_multiple_lines():
+    """Test running a file with multiple lines"""
+
+    input_text = """this is a test
+of multiple lines"""
+    result = gforth.run(input_text)
+    expected = "this is a test\nof multiple lines\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_comments():
+    """Test that comments are ignored"""
+
+    # Test 1 - simple file with only 1 line of text
+    input_text = """this is a test
+; this is a comment
+of multiple lines"""
+    result = gforth.run(input_text)
+    expected = "this is a test\nof multiple lines\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - file with multiple comments
+    input_text = """this is a test
+; this is a comment
+; this is also a comment
+of multiple lines"""
+    result = gforth.run(input_text)
+    expected = "this is a test\nof multiple lines\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 3 - file with multiple comments and code in between
+    input_text = """this is a test
+; this is a comment
+; this is also a comment
+of multiple lines
+this is a test of words"""
+    result = gforth.run(input_text)
+    expected = "this is a test\nof multiple lines\nthis is a test of words\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then():
+    """Test that if...then...else...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...else...endif test with no else
+    input_text = """1 0 if
+no
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...else...endif test with else
+    input_text = """1 0 if
+no
+else
+yes
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nyes\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_else_endif():
+    """Test that if...then...else...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...else...endif test with no else
+    input_text = """1 0 if
+no
+else
+yes
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nyes\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...else...endif test with else
+    input_text = """1 1 if
+no
+else
+yes
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nyes\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then():
+    """Test that if...then...if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...endif test
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+no
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_else_if_then():
+    """Test that if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+else
+0 1 if
+no
+else
+yes
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nyes\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+else
+0 1 if
+no
+else
+yes
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nyes\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 1 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 0 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 0 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+    # Test 2 - simple if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif test with else
+    input_text = """1 1 if
+no
+if
+no
+else
+yes
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+else
+0 0 if
+no
+else
+no
+then
+then
+"""
+    result = gforth.run(input_text)
+    expected = "1 1 if\nno\nyes\nthen\nelse\nno\nthen\n"
+    assert (
+        result == expected
+    ), "Didn't get expected result from gforth.  Expected:\n%s\nGot:\n%s" % (
+        expected,
+        result,
+    )
+
+
+def test_if_then_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then_else_if_then():
+    """Test that if...then...if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...else if...then...endif blocks are working properly"""
+
+    # Test 1 - simple if...then...then...if...then...if...then...else if...then...then...if...if...else if...then...then...if...else if...then...if...then if...then else if...then if...then if...then if...then else if...then if...then if...then if...then if...then else...then if...then if...then if...then if...then else if...then if...then if...then if...then if...then if...then if...then if...then if...then if...then endif test with else
+    input_text = """1 0 if
+input_text += "no
+input_text += "if
+input_text += "no
+input_text += "else
+input_text += "yes
+input_text += "then
+input_text += "0 if
+input_text += "no
+input_text += "else
+input_text += "no
+input_text += "then
+input_text += "else
+input_text += "no
+input_text += "no
+input_text += "then
+input_text += "then
+input_text += "no
+input_text += "no
+input_text += "else
+input_text += "no
+input_text += "no
+input_text += "then
+input_text += "no
+input_text += "no
+input_text += "no
+input_text += "input_text += "no
+input_text += "input_text "input_text "input_text "input_text "input_text += "input_text += "input_text "input_text "input_text += "input_text "input_text += "input_text "input_text += "input_text += "input_text "input_text "input_text += "input_text "input_text "input_text "input_text += "input_text += "input_text "input_text "input_text "input_text += "input_text "input_text += "input_text += "input_text "input_text "input_text "input_text "input_text += "input_text "input_text += "input_text "input_text += "input_text "input_text += "input_text "input_text += "input_text "input_text "input_text "input_text += "input_text "input_text += "input_text += "input_text "input_text += "input_text "input_text "input_text += "input_text "input_text "input_text += "input_text += "input_text += "input_text "input_text "input_text "input_text "input_text "input_text "input_text += "input_text "input_text += "input_text += "input_text "input_text "input_text "input_text "input_text "input_text "input_text "input_text += "input_text += "input_text "input_text += "input_text "input_text "input_text "input_text "input_text "input_text += "input_text "input_text "input_text "input_text "input_text += "input_text "input_text "input_text "input_text "input_text "input_text += "input_text += "input_text "input_text "input_text_text += "input_text "input_text_text += "input_text_text += "input_text "input_text_text "input_text_text += "input_text += "input_text_text += "input_text "input_text_text += "input_text_text += "input_text_text += "input_text_text_text_text_text_text_text += "input_text_text_text_text_text_text_text_text_text_text_text_text += "input_text_text_text_text_text_text_text_text_text_text += "input_text_text_text_text_text_text_text_text_text_text_text_text += "input_text_text_text_text_text_text_text_text += "input_text_text_text_text_text += "input_text_text_text_text_text_text += "input_text += "input_text_text += "input_text_text += "input_text += "input_text_text_text += "input_text_text_text_text += "input_text_text += "input_text_text_text_text += "input_text_text_text_text_text_text_text_text += "input_text_text_text += "input_text_text_text_text_text += "input_text_text_text_text_text += "input_text_text_text_text += "input_text_text_text_text_text_text_text_text_text += "input_text_text_text_text_text += "input_text_text_text_text_text_text += "input_text_text_text += "input_text_text_text_text_text_text_text_text += "input_text_text_text "input_text_text_text_text_text "input_text_text_text_text_text_text_text_text_text_text_text "input_text_text_text_text += "input_text += "input_text_text_text "input_text_text += "input_text "input_text_text_text_text_text_text += "input_text_text += "input_text_text += "input_text_text_text_text_text_text_text_text_input_text_text_text_text += "input_text += "input_text += "input_text_text_text_input_text += "input_text_text += "input_text_text += "input_text += "input_text_text_text += "input_text_text_input_text_input_text_text_text_text += "input_text_text += "input_text_text_text "input_text += "input_text_text += "input_text_text_text_text_input_input_input_text "input_text_text += "input_text_text_text_input_text "input_text_text_text_input "input_text_text_text += "input_text_text_text += "input_text_text += "input_text += "input_text_text_text_text_text_text_text_text += "input_text_text_text_input_text_text_input_text_text_text_input_input "input_text_text += "input_text_text_text_text_text += "input "input_text_text_text_text_text_text_text_text += "input "input "input "input "input_text "input_text += "input_text_text += "input_text_text_text += "input_text_text_text_text_text_text_text_text_text_input "input_text_text_text_text_text_text_text_text_text_input "input "input_text_text_input "input "input "input "input "input "input_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_input "input "input "input "input "input_text_text_text_text += "input_text_text_text_text_input "input_text_text_text_text_text_text_text_text_input_text_input "input_text_text_text_text_input_input_text_text_text_text_input_text_text_input "input_text_text_input_text_input_text_text_text_text_input_input_text_text_text_text_text_text_text_text_input_text_text_text_input_text_input "input_text_text_text_text_input_input_text_text_text_text_text_text_text_text_text_text_text_input_text_text_text_input "input_text_input_input_input_text_input_input_input_input_input_text_input_input_input_text_input "input_input_input "input_text_input_input "input "input "input_input_input_input_input "input_text_input "input_input_input_input_input_input_input_input_text_input "input_text_input_input_input "input_input_text_input_input_input_input_input_input_input_input_input_input_input_input_text_input_input_input_input_input_input_input_input_input_text_input_input_input_text_text_input_text_input_input_text_input_input_input_text_input_input_text_text_text_text_input_text_text_input_input_input_input_text_text_text_input_text_text_text_input_input_text_text_text_text_text_text_text_input_text_text_text_text_text_text_text_text_text_input_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_input_text_text_input_text_text_text_text_text_text_text_input_text_text_text_text_text_text_text_text_input_text_text_text_text_text_text_text_text_text_text_input_text_text_text_text_text_text_text_input_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_input_text_text_text_input_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_input "input "input "input_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text +=text_text_text_text_text_text_text_text +=text +=text_text_text_text_text_text_text_text +=text_text_text_text_text_text_text_text_text_text_text_text_text +=text_input_text_text_text +=text_text_text_input "input "input_text_text +=text_text_text_text_text_text +=text_text_text_text_text +=text_text_text_text_input "input "input_text_text_text_text_text_text_text_text +=text_text_text +=text_text_text_text +=text_text_text +=text_input "input "input_text_text_text +=text_text_text_text_text_text +=text_text_text_text +=text_text_text_text_text_text_text_text_text_text +=text_text_text_input "input_text +=text_input "input_text_text_text_text_text_text_text_text_text_text +=text_text_text_text_text +=text_text +=text_text_text_text_text_text "input_text_text_text +=text_text_text +=text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text "input_text_text "input_text_text_text_text_text_text_text_text_text_text "input_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_input_input_text_text_text_input_input_text_text_text_input_input_text_text_input_input_input_input_text_input_input_input_input_input_text_text_input_text_input_input_input_text_input_input_input_input_text_input_input_input_input_text_input_input_input_input_input_input_input_input_input_text_input "input_input_input_input "input_input_input "input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_input_text_input_input_text_text_text_text_input_input_input_text_input_input_text_input_text_input_input_text_text_input_text_input_text_text_text_text_text_input_text_text_text_input_input_text_text_input_input_text_text_input_input "input_text_text_text "input "input_text_text_text_input_text_text_text_input_text_text_input_text_input_text_text +=text_input "input_text_text_text_text_text_input_text_text +=text_input "input_text +=text_text_text_text_text_input_text_text_input "input_text +=text_text_text_input_text +=text_text_text_text_input_input "input_text +=text_text_text_text_text_text_text_input_input "input_text_text +=text_text_text +=text_text_text_input_text_input_text_text_text_text +=text_input_text_text_input "input_text_text +=text_text_text_text_text_text +=text_text_input_text_text_input "input_text_text_text_text_text +=text_text_text_text_input_text_input_text_text +=text_text_input_text +=text_text_text +=text_text_input_text_text +=text_text_text_input_text_text_text_text_input "input_text_text_text_text +=text_text_input_text_input_text_text_text_text_text_text +=text_text_text_text_text +=text_text_text_text_text_text_text +=text_text_text_text_input_input_text_text_text_text_text_text_text_input_text_text_text +=text_text_text_text +=text_text +=text_text_text_text_input_text_text_text_text_text +=text_text_text_text_text_text_input "input "input_text_text_text_text_text_text +=text_text_text_text +=text_text_text_text_text_text +=text_text_text_text_text +=text_text_text_text_text_text +=text +=text_text_text_text_text_text +=text_text_text_text +=text_text_text_text_text_text_text_text +=text_text_text_text +=text +=text_text_text +=text +=text_text_text_text_text_text +=text_text +=text_text_text_text_text_text +=text_text_text +=text_text +=text_text +=text_text +=text_text_text_text_text_text +=text +=text +=text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text_text +=text_text_input_text +=text_text_text_text_text_input_text_input_text_text_text_text +=text_text_input_text_input_text +=text_text_text_text_text_input_text_text_text_input_text +=text_text_text_text_input_text_text_text +=text_text_input_text_input_text_text_text_text +=text_text_input_text +=text_text_input_text_text_input_text +=text_text_text_input_text_text_input_text_text +=text_text_text_input_text_text_input_text +=text_text +=text +=text +=text_text +=text_text +=text +=text"""
+    text_text = text
+
+    return input_text
+
+
+
+

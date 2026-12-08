@@ -1,0 +1,141 @@
+﻿--- response ---
+Creating a full 6502 emulator in Gforth and using `opcode` as a harness is a complex task that involves several steps, including parsing 6502 instructions, handling memory and registers, and integrating with the `opcode` library. Below is a simplified outline and some code snippets to get you started. This example assumes you have basic knowledge of Gforth and the `opcode` library.
+
+### Step 1: Set Up Your Environment
+
+1. **Install Gforth**: Ensure you have Gforth installed on your system.
+2. **Install `opcode` Library**: You need to have the `opcode` library available. This might involve cloning a repository or installing it via a package manager if it's available.
+
+### Step 2: Create a Directory for Your Tests
+
+```bash
+mkdir -p C:/Users/dirt/tests
+```
+
+### Step 3: Write the Emulator Core
+
+Create a file named `6502-emulator.fs` in `C:/Users/dirt/tests` with the following content:
+
+```forth
+\ 6502 Emulator in Gforth
+
+\ Define the CPU state
+CREATE cpu-state
+    0  \ A: Accumulator
+    0  \ X: X-register
+    0  \ Y: Y-register
+    0  \ P: Processor status (P = 0 for N, Z, I, D, B, C flags)
+    0  \ S: Stack pointer
+    0  \ PC: Program counter
+    0  \ Memory (placeholder, you'll need to expand this)
+    0  \ Interrupt flag
+
+\ Flags in the Processor Status register
+CONSTANT C_FLAG  $01
+CONSTANT B_FLAG  $02
+CONSTANT D_FLAG  $04
+CONSTANT I_FLAG  $20
+CONSTANT Z_FLAG  $40
+CONSTANT N_FLAG  $80
+
+\ Initialize CPU state
+: init-cpu
+    0 cpu-state    \ A
+    0 cpu-state +  \ X
+    0 cpu-state +  \ Y
+    0 cpu-state +  \ P (flags)
+    0 cpu-state +  \ S
+    0 cpu-state +  \ PC
+    0 cpu-state +  \ Memory (expand as needed)
+    0 cpu-state +  \ Interrupt flag
+;
+
+\ Load a program into memory (simplified)
+: load-program ( addr len -- )
+    \ Here you would copy `len` bytes from `addr` into your memory space.
+    \ This is a placeholder for you to implement based on your memory model.
+;
+
+\ Emulate a single instruction
+: execute-instruction ( addr -- )
+    \ Fetch opcode and address from `addr`
+    \ Decode and execute the instruction
+    \ Update CPU state accordingly
+    \ This is a placeholder for the actual instruction decoding and execution logic.
+;
+
+\ Main emulator loop
+: run ( -- )
+    init-cpu
+    load-program  \ Load your program here
+    BEGIN
+        cpu-state @ \ Fetch PC
+        execute-instruction
+        cpu-state @ + 1 \ Increment PC
+    AGAIN;
+;
+
+\ Save test files
+: save-file ( addr len name -- )
+    \ Open file at `name`, write `len` bytes from `addr`
+    \ This is a placeholder for file I/O operations.
+;
+
+\ Example usage
+HERE 1000 ALLOT \ Allocate 1000 bytes for memory
+VARIABLE prog-start
+HERE 1000 0 DO I PROLOG LOAD PROGRAM END-DO
+1000 prog-start !
+BEGIN
+    prog-start @ run
+    1000 ms
+AGAIN;
+```
+
+### Step 4: Integrate with `opcode` Library
+
+You'll need to replace the placeholder parts in `execute-instruction` with actual decoding and execution logic using the `opcode` library. This involves:
+
+1. **Fetching the opcode**: Read the byte at the current PC.
+2. **Decoding the opcode**: Use `opcode` to determine the instruction type and operands.
+3. **Executing the instruction**: Update the CPU state based on the decoded instruction.
+
+### Step 5: Testing
+
+Create test files in `C:/Users/dirt/tests` to verify your emulator. For example, you can create a simple test file that loads a program and checks the output.
+
+### Example Test File (`test-6502.fs`)
+
+```forth
+\ Test file for 6502 emulator
+
+\ Load a simple program that increments the accumulator
+HERE 1000 ALLOT
+VARIABLE prog-start
+HERE 1000 0 DO I PROLOG LOAD PROGRAM END-DO
+1000 prog-start !
+
+\ Run the program
+BEGIN
+    prog-start @ run
+    1000 ms
+AGAIN;
+
+\ Check the result (this is a placeholder for your actual test logic)
+```
+
+### Step 6: Run Your Tests
+
+Load and run your test files in Gforth:
+
+```bash
+gforth C:/Users/dirt/tests/test-6502.fs
+```
+
+### Notes
+
+- This outline provides a basic structure. You'll need to expand the memory model, implement full instruction decoding, and handle interrupts and other 6502 features.
+- Ensure you handle file I/O correctly for saving and loading programs.
+- The `opcode` library documentation will be crucial for decoding instructions accurately.
+
+This setup should give you a starting point to build a functional 6502 emulator in Gforth.
