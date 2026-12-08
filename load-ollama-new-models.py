@@ -300,6 +300,7 @@ def main(argv=None):
 
     installed_ok = []
     failures = []
+    mlx_skipped = []
     with handle:
         for position, model in enumerate(names, start=1):
             label = "[%d/%d] %s" % (position, len(names), model)
@@ -317,9 +318,20 @@ def main(argv=None):
                     if not is_loaded(resolved, api_residency(api)):
                         raise LoadError("the model did not appear in /api/ps after loading")
                 except LoadError as exc:
+                    text = str(exc).lower()
+                    # An MLX-only model cannot run on a machine without the MLX
+                    # runtime (Windows, Linux). It is a platform mismatch, not a
+                    # broken install: report it, keep it out of the lists, and
+                    # do not fail the run.
+                    if "requires mlx" in text or "mlx runtime" in text:
+                        mlx_skipped.append(model)
+                        print("    skipped: MLX-only model, not supported on this "
+                              "machine (it stays installed; remove it with "
+                              "'ollama rm %s')" % resolved, flush=True)
+                        continue
                     # Embedding-style models install fine but reject generate
                     # (or chat); that is not a failed install.
-                    if "does not support" not in str(exc):
+                    if "does not support" not in text:
                         raise
                     load_note = "not pre-loadable with generate"
                     print("    note: installed, but %s" % load_note, flush=True)
@@ -344,6 +356,9 @@ def main(argv=None):
 
     print("")
     print("Installed and loaded: %d of %d" % (len(installed_ok), len(names)))
+    if mlx_skipped:
+        print("Skipped (MLX-only)  : %d (%s)"
+              % (len(mlx_skipped), ", ".join(mlx_skipped)))
     print("Written to          : %s" % out)
     if failures:
         print("Failed              : %d" % len(failures), file=sys.stderr)

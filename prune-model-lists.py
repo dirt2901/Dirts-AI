@@ -147,7 +147,13 @@ def probe(api, name, installed):
         http_json(api + "/api/generate", method="POST", timeout=600,
                   body={"model": resolved, "prompt": "", "keep_alive": 60})
     except PruneError as exc:
-        if "does not support" in str(exc):
+        text = str(exc).lower()
+        # An MLX-only model cannot run without the MLX runtime. macOS is where
+        # MLX models belong, so keep them there; everywhere else they have not
+        # loaded and are removed like any other failure.
+        if "requires mlx" in text or "mlx runtime" in text:
+            return None if sys.platform == "darwin" else str(exc)
+        if "does not support" in text:
             return None
         return str(exc)
     try:

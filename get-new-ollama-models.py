@@ -123,9 +123,9 @@ def main(argv=None):
                              "script (default: %(default)s).")
     parser.add_argument("--platform", choices=("auto", "windows", "linux", "mac"),
                         default="auto",
-                        help="Which model kinds to keep: Windows/Linux skip MLX "
-                             "builds, macOS keeps only MLX builds (default: "
-                             "detect from this machine).")
+                        help="Windows/Linux skip MLX builds; macOS keeps "
+                             "everything because the catalog does not mark MLX "
+                             "models reliably (default: detect from this machine).")
     args = parser.parse_args(argv)
 
     try:
@@ -161,11 +161,13 @@ def main(argv=None):
         platform = ("mac" if sys.platform == "darwin"
                     else "windows" if sys.platform.startswith("win")
                     else "linux")
-    # MLX builds only run on Apple silicon, so they are noise everywhere else;
-    # on macOS they are the only builds worth downloading.
+    # MLX builds only run on Apple silicon, so they are noise everywhere else.
+    # macOS keeps everything: the catalog does not mark MLX models reliably
+    # (phonon and embeddinggemma carry no marker), so filtering there would
+    # silently drop exactly the models that need MLX.
     if platform == "mac":
-        kept = [row for row in rows if row[2] == "mlx"]
-        rule = "macOS: only MLX builds"
+        kept = rows
+        rule = "macOS: every model kept"
     else:
         kept = [row for row in rows if row[2] != "mlx"]
         rule = "%s: MLX builds ignored" % platform.capitalize()
