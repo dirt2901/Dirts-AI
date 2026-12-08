@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Run today's model scripts in the order they were made.
+
+  1. update-ollama-models.py   scrape ollama.com, refresh the missing-models sheet
+  2. ollama-by-size.py        rank it by download size with a running total
+  3. get-new-ollama-models.py  pick what fits in a size budget
+  4. load-ollama-new-models.py pull, verify and pre-load them
+
+Each step runs as its own process with its own checks and exit code; if a step
+fails the pipeline stops there and exits with that code. Nothing is guessed and
+no step is skipped silently.
+
+Usage:
+    python3 get-updates.py 100
+    python3 get-updates.py 100 --dry-run
+    python3 get-updates.py 50 --yes --keep-loaded
+
+Launchers for each platform:
+    get-updates.bat / .sh / .mac  <size in GB>
+"""
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+STEPS = [
+    ("update-ollama-models.py", "refresh the missing-models spreadsheet from ollama.com"),
+    ("ollama-by-size.py", "rank it by download size with a running total"),
+    ("get-new-ollama-models.py", "pick the models that fit the size budget"),
+    ("load-ollama-new-models.py", "pull, verify and pre-load them"),
+]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Run the model scripts in order: update, rank, pick, load.")
+    parser.add_argument("size_gb", type=str, metavar="SIZE_GB",
+                        help="Download budget in gigabytes for the pick step.")
+    parser.add_argument("--api", default="http://127.0.0.1:11434",
+                        help="Ollama base URL (default: %(default)s).")
+    parser.add_argument("--allow-remote", action="store_true",
+                        help="Permit a non-loopback --api.")
+    parser.add_argument("--limit", type=int, default=0, metavar="N",
+                        help="Only scrape the first N catalog entries (quick look).")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Run steps 1-3 and show what would be installed, "
+                             "without pulling anything.")
+    parser.add_argument("--yes", action="store_true",
+                        help="Do not ask before the installs.")
+    parser.add_argument("--keep-loaded", action="store_true",
+                        help="Leave the installed models resident.")
+    args = parser.parse_args(argv)
+
+    missing = [name for name, _ in STEPS if not (SCRIPT_DIR / name).is_file()]
+    if missing:
+        print("error: missing script(s) next to this one: %s" % ", ".join(missing),
+              file=sys.stderr)
+        return 1
+
+    common = ["--api", args.api]
+    if args.allow_remote:
+        common.append("--allow-remote")
+    update_args = list(common)
+    if args.limit > 0:
+        update_args += ["--limit", str(args.limit)]
+    load_args = list(common)
+    if args.yes:
+        load_args.append("--yes")
+    if args.keep_loaded:
+        load_args.append("--keep-loaded")
+
+    commands = [
+        [sys.executable, str(SCRIPT_DIR / STEPS[0][0])] + update_args,
+        [sys.executable, str(SCRIPT_DIR / STEPS[1][0])],
+        [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), args.size_gb],
+        [sys.executable, str(SCRIPT_DIR / STEPS[3][0])] + load_args,
+    ]
+
+    ran = 0
+    for number, ((script, purpose), command) in enumerate(zip(STEPS, commands), start=1):
+        if args.dry_run and number == len(STEPS):
+            print("")
+            print("=== Step %d of %d: %s - skipped (--dry-run) ==="
+                  % (number, len(STEPS), script))
+            print("Nothing was pulled. The list to install is models-to-install.txt.")
+            break
+        print("")
+        print("=== Step %d of %d: %s - %s ===" % (number, len(STEPS), script, purpose))
+        print("    %s" % " ".join(command[1:]))
+        result = subprocess.run(command, cwd=str(SCRIPT_DIR))
+        ran += 1
+        if result.returncode != 0:
+            print("")
+            print("Step %d failed with exit code %d; stopping."
+                  % (number, result.returncode), file=sys.stderr)
+            return result.returncode if result.returncode != 0 else 1
+
+    print("")
+    print("Pipeline finished (%d of %d steps ran)." % (ran, len(STEPS)))
+    print("  results/ollama-models-missing.csv   what you do not have")
+    print("  results/ollama-models-by-size.csv   ranked by size")
+    print("  models-to-install.txt               what fits the budget")
+    if not args.dry_run:
+        print("  new-models-installed.txt            installed and loaded")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nInterrupted.", file=sys.stderr)
+        sys.exit(130)
