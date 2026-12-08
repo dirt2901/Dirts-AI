@@ -26,17 +26,40 @@ if [ ! -f get-updates.py ]; then
 fi
 
 python=""
-for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1 &&
-     "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info.major == 3 else 1)' >/dev/null 2>&1; then
-    python=$candidate
-    break
-  fi
-done
+find_python() {
+  python=""
+  for candidate in python3 python; do
+    if command -v "$candidate" >/dev/null 2>&1 &&
+       "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info.major == 3 else 1)' >/dev/null 2>&1; then
+      python=$candidate
+      return 0
+    fi
+  done
+  return 1
+}
+find_python
 if [ -z "$python" ]; then
-  printf 'Python 3 not found on PATH. Install it (xcode-select --install, Homebrew or python.org) and try again.\n' >&2
-  printf '\nExit code: 1\n'
-  exit 1
+  printf 'Python 3 is required but was not found on PATH.\n' >&2
+  if command -v brew >/dev/null 2>&1 && [ -t 0 ]; then
+    printf 'Install it now with brew install python? [y/N] '
+    read -r answer
+    case "$answer" in
+      y|Y|yes|YES) brew install python; find_python ;;
+      *) : ;;
+    esac
+  elif command -v xcode-select >/dev/null 2>&1 && [ -t 0 ]; then
+    printf 'Install the Xcode Command Line Tools (which include python3) now? [y/N] '
+    read -r answer
+    case "$answer" in
+      y|Y|yes|YES) xcode-select --install ;;
+      *) : ;;
+    esac
+  fi
+  if [ -z "$python" ]; then
+    printf 'Not installed. Get Python 3 from https://www.python.org/downloads/macos/ (or brew install python, or xcode-select --install), then run this again.\n' >&2
+    printf '\nExit code: 1\n'
+    exit 1
+  fi
 fi
 
 "$python" get-updates.py "$@"

@@ -22,12 +22,19 @@ Launchers for each platform:
 import argparse
 import csv
 import math
+import re
 import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 BASE_COLUMNS = ["model", "weights", "size_gb"]
 TALLY_COLUMN = "running_total_gb"
+MLX_RE = re.compile(r'(?:^|[-_.])mlx(?:$|[-_.])', re.IGNORECASE)
+
+
+def model_type(name):
+    """'mlx' for Apple-silicon MLX builds, 'standard' for everything else."""
+    return "mlx" if MLX_RE.search(str(name)) else "standard"
 
 
 class BudgetError(Exception):
@@ -35,7 +42,7 @@ class BudgetError(Exception):
 
 
 def read_rows(path):
-    """[(model, size_gb, stored_running_total_or_None)] plus a header flag."""
+    """[(model, size_gb, model_type, stored_running_total_or_None)]."""
     rows = []
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.reader(handle)
@@ -47,10 +54,11 @@ def read_rows(path):
             raise BudgetError("%s has unexpected columns (%s); expected %s"
                               % (path, ",".join(header), ",".join(BASE_COLUMNS)))
         extra = header[3:]
-        if any(column != TALLY_COLUMN for column in extra):
+        if any(column not in ("model_type", TALLY_COLUMN) for column in extra):
             raise BudgetError("%s has unexpected extra columns (%s)"
                               % (path, ",".join(extra)))
-        has_tally = TALLY_COLUMN in extra
+        type_index = header.index("model_type") if "model_type" in header else None
+        tally_index = header.index(TALLY_COLUMN) if TALLY_COLUMN in header else None
         for line_no, record in enumerate(reader, start=2):
             if not record or not any(cell.strip() for cell in record):
                 continue
@@ -66,23 +74,31 @@ def read_rows(path):
             if not math.isfinite(size) or size < 0:
                 raise BudgetError("%s line %d: size_gb is not a sensible size (%s)"
                                   % (path, line_no, size_text))
+            kind = "standard"
+            if type_index is not None and len(record) > type_index and record[type_index].strip():
+                kind = record[type_index].strip()
+            else:
+                kind = model_type(model)
+            if kind not in ("mlx", "standard"):
+                raise BudgetError("%s line %d: model_type '%s' is not mlx or standard"
+                                  % (path, line_no, kind))
             stored = None
-            if has_tally and len(record) > 3 and record[3].strip():
+            if tally_index is not None and len(record) > tally_index and record[tally_index].strip():
                 try:
-                    stored = float(record[3])
+                    stored = float(record[tally_index])
                 except ValueError:
                     raise BudgetError("%s line %d: running total '%s' is not a number"
-                                      % (path, line_no, record[3])) from None
-            rows.append((model, size, stored))
+                                      % (path, line_no, record[tally_index])) from None
+            rows.append((model, size, kind, stored))
     return rows
 
 
 def check_numbers(rows, path):
     """The stored running total must match the rows it claims to summarise."""
-    if not rows or rows[0][2] is None:
+    if not rows or rows[0][3] is None:
         return
     running = 0.0
-    for line_no, (model, size, stored) in enumerate(rows, start=2):
+    for line_no, (model, size, kind, stored) in enumerate(rows, start=2):
         running += size
         if stored is None:
             raise BudgetError("%s line %d: running total is empty" % (path, line_no))
@@ -105,6 +121,11 @@ def main(argv=None):
     parser.add_argument("--out", default="models-to-install.txt",
                         help="output list; relative paths resolve next to this "
                              "script (default: %(default)s).")
+    parser.add_argument("--platform", choices=("auto", "windows", "linux", "mac"),
+                        default="auto",
+                        help="Which model kinds to keep: Windows/Linux skip MLX "
+                             "builds, macOS keeps only MLX builds (default: "
+                             "detect from this machine).")
     args = parser.parse_args(argv)
 
     try:
@@ -135,11 +156,27 @@ def main(argv=None):
         print("error: %s" % exc, file=sys.stderr)
         return 1
 
+    platform = args.platform
+    if platform == "auto":
+        platform = ("mac" if sys.platform == "darwin"
+                    else "windows" if sys.platform.startswith("win")
+                    else "linux")
+    # MLX builds only run on Apple silicon, so they are noise everywhere else;
+    # on macOS they are the only builds worth downloading.
+    if platform == "mac":
+        kept = [row for row in rows if row[2] == "mlx"]
+        rule = "macOS: only MLX builds"
+    else:
+        kept = [row for row in rows if row[2] != "mlx"]
+        rule = "%s: MLX builds ignored" % platform.capitalize()
+    dropped = len(rows) - len(kept)
+    rows = kept
+
     # Trust the sizes, not the order: sort again and drop repeated names.
     rows.sort(key=lambda row: (row[1], row[0].lower()))
     seen = set()
     unique = []
-    for model, size, stored in rows:
+    for model, size, kind, stored in rows:
         if model in seen:
             continue
         seen.add(model)
@@ -168,6 +205,7 @@ def main(argv=None):
         print("error: cannot write %s: %s" % (out, exc), file=sys.stderr)
         return 1
 
+    print("Platform        : %s (%s, %d models ignored)" % (platform, rule, dropped))
     print("Budget          : %.1f GB" % budget)
     print("Models selected : %d of %d available" % (len(chosen), len(unique)))
     print("Total size      : %.3f GB" % total)
@@ -178,7 +216,10 @@ def main(argv=None):
     if next_row:
         print("Next one needs  : %s (%.3f GB) - would not fit" % (next_row[0], next_row[1]))
     if not chosen:
-        print("Nothing fits: the smallest model is %.3f GB" % unique[0][1])
+        if unique:
+            print("Nothing fits: the smallest model is %.3f GB" % unique[0][1])
+        else:
+            print("Nothing available for this platform: no model in the spreadsheet matched.")
     print("Written to      : %s" % out)
     return 0
 

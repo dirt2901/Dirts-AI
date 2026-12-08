@@ -22,17 +22,42 @@ if not exist "%~dp0get-updates.py" (
   goto :finish
 )
 
+rem Find Python 3, and offer to install it when it is missing.
 set "PY="
-py -3 -c "import sys" >nul 2>&1
+set "PROBE=import sys; raise SystemExit(0 if sys.version_info.major == 3 else 1)"
+py -3 -c "%PROBE%" >nul 2>&1
 if not errorlevel 1 set "PY=py -3"
 if not defined PY (
-  python -c "import sys" >nul 2>&1
+  python -c "%PROBE%" >nul 2>&1
   if not errorlevel 1 set "PY=python"
 )
 if not defined PY (
-  echo Python 3 not found on PATH. Install it from https://python.org and try again.
-  set "CODE=1"
-  goto :finish
+  echo Python 3 is required but was not found on PATH.
+  winget --version >nul 2>&1
+  if errorlevel 1 (
+    echo Install it from https://python.org and try again.
+    set "CODE=1"
+    goto :finish
+  )
+  set /p "ANSWER=Install Python 3 now with winget? [y/N] "
+  if /i not "%ANSWER%"=="y" (
+    echo Not installed. Get it from https://python.org
+    set "CODE=1"
+    goto :finish
+  )
+  winget install -e --id Python.Python.3.13 --accept-source-agreements --accept-package-agreements
+  rem A fresh install may not be on this window's PATH yet; probe again.
+  py -3 -c "%PROBE%" >nul 2>&1
+  if not errorlevel 1 set "PY=py -3"
+  if not defined PY (
+    python -c "%PROBE%" >nul 2>&1
+    if not errorlevel 1 set "PY=python"
+  )
+  if not defined PY (
+    echo Python was installed but is not usable in this window. Close it, open a new one and run this again.
+    set "CODE=1"
+    goto :finish
+  )
 )
 
 %PY% "%~dp0get-updates.py" %*

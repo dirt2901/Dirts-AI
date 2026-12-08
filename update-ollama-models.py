@@ -209,38 +209,57 @@ def protect_cell(value):
     return text
 
 
+MLX_RE = re.compile(r'(?:^|[-_.])mlx(?:$|[-_.])', re.IGNORECASE)
+
+
+def model_type(name):
+    """'mlx' for Apple-silicon MLX builds, 'standard' for everything else."""
+    return "mlx" if MLX_RE.search(str(name)) else "standard"
+
+
 def read_existing(path):
     """Rows already in the spreadsheet, and the set of model names in it.
 
     The file is an accumulator: this run only adds entries that are not in it.
     Anything unexpected (different columns, a ragged line) is an error, not
-    something to overwrite - the owner may have edited it.
+    something to overwrite - the owner may have edited it. A file written
+    before the model_type column is accepted, and the type is derived from the
+    name (an MLX build says so in its tag).
     """
     rows = []
     seen = set()
+    migrated = False
     if not path.exists():
-        return rows, seen
+        return rows, seen, migrated
     with path.open(newline="", encoding="utf-8") as handle:
         reader = csv.reader(handle)
         try:
             header = next(reader)
         except StopIteration:
-            return rows, seen
-        if header != ["model", "weights", "size_gb"]:
+            return rows, seen, migrated
+        old_header = ["model", "weights", "size_gb"]
+        new_header = old_header + ["model_type"]
+        if header not in (old_header, new_header):
             raise ListError("%s has unexpected columns (%s); refusing to overwrite it"
                             % (path, ",".join(header)))
+        has_type = header == new_header
+        migrated = not has_type
         for line_no, record in enumerate(reader, start=2):
             if not record or not any(cell.strip() for cell in record):
                 continue
-            if len(record) != 3:
-                raise ListError("%s line %d has %d fields, expected 3"
-                                % (path, line_no, len(record)))
+            expected = 4 if has_type else 3
+            if len(record) != expected:
+                raise ListError("%s line %d has %d fields, expected %d"
+                                % (path, line_no, len(record), expected))
             model = record[0]
             if model in seen:
                 continue
             seen.add(model)
-            rows.append(tuple(record))
-    return rows, seen
+            if has_type:
+                rows.append(tuple(record[:4]))
+            else:
+                rows.append(tuple(record[:3]) + (model_type(unprotected(model)),))
+    return rows, seen, migrated
 
 
 def unprotected(text):
@@ -276,7 +295,7 @@ def main(argv=None):
         api = resolve_endpoint(args.api, args.allow_remote)
         installed = installed_models(api)
         names = library_models()
-        existing_rows, existing_models = read_existing(out)
+        existing_rows, existing_models, migrated = read_existing(out)
     except ListError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 1
@@ -333,7 +352,8 @@ def main(argv=None):
                 continue
             existing_models.add(model_cell)
             rows.append((model_cell, protect_cell(weights),
-                         ("%.3f" % size_gb).rstrip("0").rstrip(".")))
+                         ("%.3f" % size_gb).rstrip("0").rstrip("."),
+                         model_type(tag)))
         if position % 25 == 0 or position == len(names):
             print("  ... %d/%d pages" % (position, len(names)), flush=True)
         time.sleep(0.2)
@@ -350,13 +370,13 @@ def main(argv=None):
 
     all_rows = kept + rows
     all_rows.sort(key=lambda row: row[0].lower())
-    changed = bool(rows) or pruned > 0 or not out.exists()
+    changed = bool(rows) or pruned > 0 or not out.exists() or migrated
     if changed:
         try:
             out.parent.mkdir(parents=True, exist_ok=True)
             with out.open("w", newline="", encoding="utf-8") as handle:
                 writer = csv.writer(handle, lineterminator="\r\n")
-                writer.writerow(["model", "weights", "size_gb"])
+                writer.writerow(["model", "weights", "size_gb", "model_type"])
                 writer.writerows(all_rows)
         except OSError as exc:
             print("error: cannot write %s: %s" % (out, exc), file=sys.stderr)

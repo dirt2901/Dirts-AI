@@ -18,12 +18,19 @@ Launchers for each platform:
 """
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 COLUMNS = ["model", "weights", "size_gb"]
-OUT_COLUMNS = COLUMNS + ["running_total_gb"]
+OUT_COLUMNS = COLUMNS + ["model_type", "running_total_gb"]
+MLX_RE = re.compile(r'(?:^|[-_.])mlx(?:$|[-_.])', re.IGNORECASE)
+
+
+def model_type(name):
+    """'mlx' for Apple-silicon MLX builds, 'standard' for everything else."""
+    return "mlx" if MLX_RE.search(str(name)) else "standard"
 
 
 class TallyError(Exception):
@@ -42,9 +49,10 @@ def read_rows(path):
             raise TallyError("%s has unexpected columns (%s); expected %s"
                              % (path, ",".join(header), ",".join(COLUMNS)))
         extra = header[3:]
-        if any(column != "running_total_gb" for column in extra):
+        if any(column not in ("model_type", "running_total_gb") for column in extra):
             raise TallyError("%s has unexpected extra columns (%s)"
                              % (path, ",".join(extra)))
+        type_index = header.index("model_type") if "model_type" in header else None
         for line_no, record in enumerate(reader, start=2):
             if not record or not any(cell.strip() for cell in record):
                 continue
@@ -60,7 +68,15 @@ def read_rows(path):
             if size < 0:
                 raise TallyError("%s line %d: size_gb is negative (%s)"
                                  % (path, line_no, size_text))
-            rows.append((model, weights, size))
+            kind = "standard"
+            if type_index is not None and len(record) > type_index and record[type_index].strip():
+                kind = record[type_index].strip()
+            else:
+                kind = model_type(model)
+            if kind not in ("mlx", "standard"):
+                raise TallyError("%s line %d: model_type '%s' is not mlx or standard"
+                                 % (path, line_no, kind))
+            rows.append((model, weights, size, kind))
     return rows
 
 
@@ -100,10 +116,10 @@ def main(argv=None):
 
     written = []
     running = 0.0
-    for model, weights, size in rows:
+    for model, weights, size, kind in rows:
         running += size
         written.append((model, weights, ("%.3f" % size).rstrip("0").rstrip("."),
-                        ("%.3f" % running).rstrip("0").rstrip(".")))
+                        kind, ("%.3f" % running).rstrip("0").rstrip(".")))
 
     try:
         out.parent.mkdir(parents=True, exist_ok=True)

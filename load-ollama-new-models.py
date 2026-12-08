@@ -317,9 +317,9 @@ def main(argv=None):
                     if not is_loaded(resolved, api_residency(api)):
                         raise LoadError("the model did not appear in /api/ps after loading")
                 except LoadError as exc:
-                    # Embedding-style models install fine but reject generate;
-                    # the install is still verified by the inventory check.
-                    if "does not support generate" not in str(exc):
+                    # Embedding-style models install fine but reject generate
+                    # (or chat); that is not a failed install.
+                    if "does not support" not in str(exc):
                         raise
                     load_note = "not pre-loadable with generate"
                     print("    note: installed, but %s" % load_note, flush=True)

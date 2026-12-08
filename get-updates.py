@@ -6,6 +6,7 @@
   3. get-new-ollama-models.py  pick what fits in a size budget
   4. load-ollama-new-models.py pull, verify and pre-load them
   5. update-model-lists.py    add them to models-large/small/tiny.txt
+  6. prune-model-lists.py     drop listed models that no longer load
 
 Each step runs as its own process with its own checks and exit code; if a step
 fails the pipeline stops there and exits with that code. Nothing is guessed and
@@ -32,6 +33,7 @@ STEPS = [
     ("get-new-ollama-models.py", "pick the models that fit the size budget"),
     ("load-ollama-new-models.py", "pull, verify and pre-load them"),
     ("update-model-lists.py", "add them to the large/small/tiny model lists"),
+    ("prune-model-lists.py", "drop any listed model that no longer loads"),
 ]
 
 
@@ -80,6 +82,7 @@ def main(argv=None):
         [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), args.size_gb],
         [sys.executable, str(SCRIPT_DIR / STEPS[3][0])] + load_args,
         [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + common,
+        [sys.executable, str(SCRIPT_DIR / STEPS[5][0])] + common,
     ]
 
     ran = 0
