@@ -8,8 +8,12 @@ For each name in the list:
   4. unload it again (unless --keep-loaded), so a long list does not fill memory.
 
 Successful models are written to new-models-installed.txt as they finish, so an
-interrupted run keeps its progress. Failures are printed with the server's own
-error and force exit code 1.
+interrupted run keeps its progress. A model that cannot be pulled or loaded is
+printed with the server's own error, counted under "Failed", and the run
+continues with the next name: the pipeline goes on to the model-list steps, and
+whatever is left resident from this run is unloaded at the end (unless
+--keep-loaded). Only problems that stop the whole run - Ollama not answering, an
+unreadable model list, an output file that cannot be written - exit 1.
 
 Usage:
     python3 load-ollama-new-models.py
@@ -194,15 +198,15 @@ def api_residency(api):
     return payload["models"]
 
 
+def base_name(name):
+    base = name.strip().lower()
+    return base[:-len(":latest")] if base.endswith(":latest") else base
+
+
 def is_loaded(name, loaded):
-    base = name.lower()
-    if base.endswith(":latest"):
-        base = base[:-len(":latest")]
+    base = base_name(name)
     for entry in loaded:
-        entry_name = str(entry.get("name", "")).lower()
-        if entry_name.endswith(":latest"):
-            entry_name = entry_name[:-len(":latest")]
-        if entry_name == base:
+        if base_name(str(entry.get("name", ""))) == base:
             return True
     return False
 
@@ -257,6 +261,34 @@ def wait_gone(api, model, seconds=20):
             return True
         time.sleep(0.4)
     return False
+
+
+def unload_leftovers(api, names):
+    """Unload anything from this run that is still resident.
+
+    A model that loaded but whose confirmation failed would otherwise stay in
+    memory for good. This is best effort: a model that will not unload is
+    reported, not treated as a reason to stop the run.
+    """
+    wanted = {base_name(name) for name in names}
+    try:
+        resident = api_residency(api)
+    except LoadError as exc:
+        print("    note: could not check which models are still loaded (%s)" % exc,
+              file=sys.stderr)
+        return
+    for entry in resident:
+        name = str(entry.get("name") or "")
+        if not name or base_name(name) not in wanted:
+            continue
+        try:
+            http_json(api + "/api/generate", method="POST", timeout=120,
+                      body={"model": name, "keep_alive": 0})
+        except LoadError as exc:
+            print("    warning: could not unload %s (%s)" % (name, exc),
+                  file=sys.stderr)
+        else:
+            print("    unloaded leftover: %s" % name, flush=True)
 
 
 def read_model_list(path):
@@ -402,6 +434,11 @@ def main(argv=None):
                 print("    installed and loaded%s"
                       % ("" if not args.keep_loaded else " (kept loaded)"), flush=True)
 
+    # Unload anything this run left resident, including a model whose load
+    # check failed: it must not sit in memory after the script moves on.
+    if not args.keep_loaded:
+        unload_leftovers(api, names)
+
     print("")
     print("Installed and loaded: %d of %d" % (len(installed_ok), len(names)))
     if mlx_skipped:
@@ -409,10 +446,10 @@ def main(argv=None):
               % (len(mlx_skipped), ", ".join(mlx_skipped)))
     print("Written to          : %s" % out)
     if failures:
-        print("Failed              : %d" % len(failures), file=sys.stderr)
+        print("Failed              : %d (noted above; the run continues)"
+              % len(failures), file=sys.stderr)
         for model, reason in failures:
             print("  %s: %s" % (model, reason), file=sys.stderr)
-        return 1
     return 0
 
 

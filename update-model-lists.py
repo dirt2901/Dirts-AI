@@ -7,6 +7,12 @@ each model to:
     models-small.txt   only models smaller than 14B
     models-tiny.txt    only models smaller than 9B
 
+It also asks Ollama what it actually has - the installed inventory plus anything
+currently loaded. Every model in models-to-install.txt that Ollama reports is
+added even when the loader never recorded it, so a load error cannot leave a
+working model out of the lists. Selected names that are not present are printed
+as notes, not failures.
+
 Names already in a list are not added again (":latest" is ignored when
 comparing). Parameter sizes come from the local Ollama inventory when it is
 reachable, then from the size-ranked spreadsheet, then from the model name
@@ -86,20 +92,34 @@ def http_json(url, timeout=20):
         raise ListError("the answer from %s was not JSON" % url) from None
 
 
-def installed_sizes(api):
-    """name -> parameter_size text, from /api/tags."""
+def installed_inventory(api):
+    """(all installed names, name -> parameter_size text) from /api/tags."""
     payload = http_json(api + "/api/tags")
     if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
         raise ListError("the inventory answer is malformed")
+    names = []
     sizes = {}
     for entry in payload["models"]:
         if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
             raise ListError("the inventory answer has a malformed entry")
+        names.append(entry["name"])
         details = entry.get("details") or {}
         size = str(details.get("parameter_size") or "").strip()
         if size:
             sizes[entry["name"]] = size
-    return sizes
+    return names, sizes
+
+
+def resident_models(api):
+    """Names currently loaded, from /api/ps."""
+    payload = http_json(api + "/api/ps", timeout=10)
+    if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
+        raise ListError("the residency answer is malformed")
+    names = []
+    for entry in payload["models"]:
+        if isinstance(entry, dict) and isinstance(entry.get("name"), str):
+            names.append(entry["name"])
+    return names
 
 
 def resolve_installed(candidate, installed):
@@ -190,6 +210,10 @@ def main(argv=None):
     parser.add_argument("--large", default="models-large.txt", help="every model")
     parser.add_argument("--small", default="models-small.txt", help="models < 14B")
     parser.add_argument("--tiny", default="models-tiny.txt", help="models < 9B")
+    parser.add_argument("--selected", default="models-to-install.txt",
+                        help="the models this run tried to install; any of them "
+                             "that Ollama actually has are added too, so a load "
+                             "error cannot leave one out (default: %(default)s).")
     parser.add_argument("--sizes", default=str(Path("results") / "ollama-models-by-size.csv"),
                         help="fallback size source (default: %(default)s).")
     parser.add_argument("--api", default="http://127.0.0.1:11434",
@@ -203,24 +227,62 @@ def main(argv=None):
     source = Path(args.source)
     if not source.is_absolute():
         source = SCRIPT_DIR / source
+    selected_path = Path(args.selected)
+    if not selected_path.is_absolute():
+        selected_path = SCRIPT_DIR / selected_path
+    recorded = read_list(source) if source.is_file() else []
+    selected = read_list(selected_path) if selected_path.is_file() else []
     if not source.is_file():
-        print("error: model list not found: %s" % source, file=sys.stderr)
-        return 1
-    new_models = read_list(source)
-    if not new_models:
-        print("Nothing to add: %s has no model names." % source)
-        return 0
+        print("note: %s not found; using what Ollama actually has." % source.name,
+              file=sys.stderr)
 
-    # Size sources, most authoritative first.
+    # What Ollama really has, not just what the loader managed to record.
     sizes = {}
+    actual = []
+    have_api = False
     try:
         api = resolve_endpoint(args.api, args.allow_remote)
-        installed = installed_sizes(api)
-        sizes.update(installed)
+        actual, sizes = installed_inventory(api)
+        try:
+            # Anything currently loaded counts as present too, even if the
+            # inventory read missed it.
+            for name in resident_models(api):
+                if name not in actual:
+                    actual.append(name)
+        except ListError:
+            pass
+        have_api = True
     except ListError as exc:
-        installed = {}
-        print("warning: could not read parameter sizes from %s (%s); falling "
-              "back to the spreadsheet" % (args.api, exc), file=sys.stderr)
+        print("warning: could not read the model inventory from %s (%s); using "
+              "only the installed list and the spreadsheet" % (args.api, exc),
+              file=sys.stderr)
+
+    new_models = []
+    seen = set()
+    for model in recorded:
+        key = normalized(model)
+        if key not in seen:
+            seen.add(key)
+            new_models.append(model)
+    missing = []
+    if have_api:
+        for model in selected:
+            if resolve_installed(model, actual):
+                key = normalized(model)
+                if key not in seen:
+                    seen.add(key)
+                    new_models.append(model)
+            elif normalized(model) not in seen:
+                missing.append(model)
+
+    if not new_models:
+        print("Nothing to add: no selected model is installed yet.")
+        for model in missing[:10]:
+            print("  not installed: %s" % model, file=sys.stderr)
+        if len(missing) > 10:
+            print("  ... and %d more not installed" % (len(missing) - 10),
+                  file=sys.stderr)
+        return 0
     sheet = read_sheet_sizes(Path(args.sizes) if Path(args.sizes).is_absolute()
                              else SCRIPT_DIR / args.sizes)
     for name, weights in sheet.items():
@@ -276,6 +338,13 @@ def main(argv=None):
     print("models-large.txt : +%d  (< 14B not required)" % len(to_large))
     print("models-small.txt : +%d  (only models < 14B)" % len(to_small))
     print("models-tiny.txt  : +%d  (only models < 9B)" % len(to_tiny))
+    if missing:
+        print("Not installed    : %d (noted, not added)" % len(missing),
+              file=sys.stderr)
+        for model in missing[:10]:
+            print("  %s" % model, file=sys.stderr)
+        if len(missing) > 10:
+            print("  ... and %d more" % (len(missing) - 10), file=sys.stderr)
     if unknown:
         print("warning: no parameter size for %d model(s); added to large only: %s"
               % (len(unknown), ", ".join(unknown)), file=sys.stderr)

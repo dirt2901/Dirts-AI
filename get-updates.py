@@ -10,7 +10,9 @@
 
 Each step runs as its own process with its own checks and exit code; if a step
 fails the pipeline stops there and exits with that code. Nothing is guessed and
-no step is skipped silently.
+no step is skipped silently. The load step is the exception by design: a model
+it cannot pull or load is noted and the run carries on, so the list steps still
+add everything that did install.
 
 Usage:
     python3 get-updates.py            # asks for a size; Enter = 1 GB

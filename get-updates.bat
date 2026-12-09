@@ -70,5 +70,4 @@ if not "%CODE%"=="0" (
 ) else (
   echo Finished.
 )
-pause
 exit /b %CODE%
