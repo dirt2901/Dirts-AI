@@ -6,10 +6,11 @@
 #  Python 3 interpreter; flags after the file name are forwarded.
 #
 #  The script uninstalls installed models whose parameter count is above the
-#  limit (8 or 8b = 8 billion, 500m = 500 million). It lists them and asks
-#  before removing anything.
+#  limit (8 or 8b = 8 billion, 500m = 500 million). Run it with no limit and it
+#  asks for one; it lists the models and asks before removing anything.
 #
 #  Examples:
+#    ./trim-models.sh
 #    ./trim-models.sh 8 --dry-run
 #    ./trim-models.sh 8b --yes
 # ===========================================================================

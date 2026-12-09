@@ -19,6 +19,7 @@ Usage:
     python3 trim-models.py 8b --dry-run
     python3 trim-models.py 0.5b --yes
     python3 trim-models.py 8 --api http://127.0.0.1:11434
+    python3 trim-models.py            # asks for the limit, then asks to confirm
 
 Launchers for each platform:
     trim-models.bat / .sh / .mac
@@ -176,6 +177,21 @@ def ask(question):
         return ""
 
 
+def ask_limit():
+    """Ask for a parameter limit until one parses; None when cancelled."""
+    while True:
+        answer = ask("Largest model to keep, in parameters "
+                     "(8b = 8 billion, 500m = million): ")
+        text = answer.strip()
+        if not text:
+            return None
+        limit = parse_limit(text)
+        if limit is not None:
+            return limit
+        print("error: '%s' is not a parameter count. Use 8, 8b, 0.5b or 500m."
+              % text, file=sys.stderr)
+
+
 def show(models, limit, sheet):
     """Split the inventory into (over, under, unknown)."""
     over = []
@@ -202,8 +218,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Uninstall installed models whose parameter count is above "
                     "a limit (8 or 8b = 8 billion, 500m = 500 million).")
-    parser.add_argument("limit", metavar="LIMIT",
-                        help="largest parameter count to keep, e.g. 8, 8b, 0.5b, 500m")
+    parser.add_argument("limit", metavar="LIMIT", nargs="?", default=None,
+                        help="largest parameter count to keep, e.g. 8, 8b, 0.5b, "
+                             "500m. Leave it out and it is asked for.")
     parser.add_argument("--api", default="http://127.0.0.1:11434",
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
@@ -217,11 +234,17 @@ def main(argv=None):
                              "size (default: %(default)s).")
     args = parser.parse_args(argv)
 
-    limit = parse_limit(args.limit)
-    if limit is None:
-        print("error: '%s' is not a parameter count. Use a number such as 8, "
-              "8b or 500m." % args.limit, file=sys.stderr)
-        return 2
+    if args.limit is None:
+        limit = ask_limit()
+        if limit is None:
+            print("No limit given; nothing was removed.")
+            return 2
+    else:
+        limit = parse_limit(args.limit)
+        if limit is None:
+            print("error: '%s' is not a parameter count. Use a number such as 8, "
+                  "8b or 500m." % args.limit, file=sys.stderr)
+            return 2
     shown_limit = format_params(limit)
 
     try:

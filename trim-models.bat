@@ -7,10 +7,11 @@ rem  runs the script from this folder. Flags you pass after the file name are
 rem  forwarded.
 rem
 rem  The script uninstalls installed models whose parameter count is above the
-rem  limit (8 or 8b = 8 billion, 500m = 500 million). It lists them and asks
-rem  before removing anything.
+rem  limit (8 or 8b = 8 billion, 500m = 500 million). Run it with no limit and
+rem  it asks for one; it lists the models and asks before removing anything.
 rem
 rem  Examples:
+rem    trim-models.bat
 rem    trim-models.bat 8 --dry-run
 rem    trim-models.bat 8b --yes
 rem ===========================================================================
