@@ -76,7 +76,7 @@ def resolve_endpoint(text, allow_remote):
     return "%s://%s" % (uri.scheme.lower(), netloc)
 
 
-def http_json(url, *, method="GET", body=None, timeout=120):
+def http_json(url, *, method="GET", body=None, timeout=120, allow_empty=False):
     data = None
     headers = {"Accept": "application/json"}
     if body is not None:
@@ -85,7 +85,15 @@ def http_json(url, *, method="GET", body=None, timeout=120):
     req = request.Request(url, data=data, headers=headers, method=method)
     try:
         with OPENER.open(req, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+            raw = response.read()
+            if not raw.strip():
+                # Ollama answers a successful DELETE /api/delete with an empty
+                # 200 body, so an empty reply is only an error when the caller
+                # expected one.
+                if allow_empty:
+                    return {}
+                raise TrimError("the response from %s was empty" % url)
+            return json.loads(raw.decode("utf-8"))
     except error.HTTPError as exc:
         detail = ""
         try:
@@ -296,8 +304,14 @@ def main(argv=None):
     for model, _size, _source in over:
         try:
             http_json(api + "/api/delete", method="DELETE",
-                      body={"model": model["name"]})
+                      body={"model": model["name"]}, allow_empty=True)
         except TrimError as exc:
+            # A model that is already gone is not a failure; the check below
+            # against /api/tags decides.
+            if "HTTP 404" in str(exc):
+                attempted.append(model)
+                print("  %-40s already gone" % model["name"], flush=True)
+                continue
             failures.append((model["name"], str(exc)))
             print("  %-40s FAILED: %s" % (model["name"], exc), flush=True)
         else:
