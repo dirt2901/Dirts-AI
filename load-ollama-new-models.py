@@ -29,6 +29,40 @@ from pathlib import Path
 from urllib import error, parse, request
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+REGISTRY = "https://registry.ollama.ai"
+
+
+def manifest_is_mlx_only(name):
+    """Decide from the registry manifest, before any download.
+
+    GGUF models carry one application/vnd.ollama.image.model layer; MLX /
+    new-engine models carry many .tensor layers and no .model layer (and
+    sometimes runner="mlx"). Returns True (MLX-only), False (GGUF) or None
+    (manifest unreadable - fall back to pulling and the runtime check).
+    """
+    base, _, tag = name.partition(":")
+    tag = tag or "latest"
+    path = base if "/" in base else "library/" + base
+    url = "%s/v2/%s/manifests/%s" % (REGISTRY, path, tag)
+    req = request.Request(url, headers={
+        "Accept": "application/vnd.docker.distribution.manifest.v2+json"})
+    try:
+        with OPENER.open(req, timeout=20) as response:
+            manifest = json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    if str(manifest.get("runner") or "").lower() == "mlx":
+        return True
+    kinds = [str(layer.get("mediaType") or "")
+             for layer in manifest.get("layers") or []
+             if isinstance(layer, dict)]
+    if any(kind.endswith(".model") for kind in kinds):
+        return False
+    if any(kind.endswith(".tensor") for kind in kinds):
+        return True
+    return None
 
 
 class LoadError(Exception):
@@ -301,11 +335,25 @@ def main(argv=None):
     installed_ok = []
     failures = []
     mlx_skipped = []
+    try:
+        known_installed = installed_models(api)
+    except LoadError:
+        known_installed = []
     with handle:
         for position, model in enumerate(names, start=1):
             label = "[%d/%d] %s" % (position, len(names), model)
             print(label, flush=True)
             load_note = ""
+            # Before downloading anything: the registry manifest says whether
+            # this is a GGUF model (runs everywhere) or a tensor/MLX build
+            # (needs the MLX runtime). On Windows/Linux an MLX-only model is
+            # skipped here, so it is never pulled and never errors at load.
+            if sys.platform != "darwin" and not resolve_installed(model, known_installed):
+                if manifest_is_mlx_only(model) is True:
+                    mlx_skipped.append(model)
+                    print("    skipped before download: MLX-only model, not "
+                          "supported on this machine", flush=True)
+                    continue
             try:
                 pull(api, model)
                 inventory = installed_models(api)
