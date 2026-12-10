@@ -19,12 +19,12 @@ exits with that code. Nothing is scheduled in the background - run this about
 once a month and the date file decides whether the catalog pull is due.
 
 Usage:
-    python3 monthly-ollama-update.py            # asks, default 1G
-    python3 monthly-ollama-update.py 10         # asks, default 10G
-    python3 monthly-ollama-update.py --force    # catalog pull even if not due
+    python3 get-updates.py            # asks, default 1G
+    python3 get-updates.py 10         # asks, default 10G
+    python3 get-updates.py --force    # catalog pull even if not due
 
 Launchers for each platform:
-    monthly-ollama-update.bat / .sh / .mac
+    get-updates.bat / .sh / .mac
 """
 import argparse
 import math
@@ -189,7 +189,7 @@ def main(argv=None):
             return code
 
     print("")
-    print("Monthly update finished (%d step(s) ran)." % step)
+    print("Update finished (%d step(s) ran)." % step)
     print("  results/ollama-models.csv        catalog pull (when due)")
     print("  results/ollama-clean-models.csv  without MLX/no-chat")
     print("  results/ollama-dont-have.csv     minus installed")

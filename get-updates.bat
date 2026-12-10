@@ -1,8 +1,8 @@
 @echo off
 rem ===========================================================================
-rem  monthly-ollama-update.bat
+rem  get-updates.bat
 rem
-rem  Windows launcher for monthly-ollama-update.py. It finds a Python 3
+rem  Windows launcher for get-updates.py. It finds a Python 3
 rem  interpreter and runs the script from this folder. Flags you pass after the
 rem  file name are forwarded.
 rem
@@ -13,14 +13,14 @@ rem  pull-ollama-models (with the size you entered), update-model-lists and
 rem  verify-ollama-models.
 rem
 rem  Examples:
-rem    monthly-ollama-update.bat
-rem    monthly-ollama-update.bat 10
-rem    monthly-ollama-update.bat --force
+rem    get-updates.bat
+rem    get-updates.bat 10
+rem    get-updates.bat --force
 rem ===========================================================================
 setlocal
 
-if not exist "%~dp0monthly-ollama-update.py" (
-  echo Missing script: %~dp0monthly-ollama-update.py
+if not exist "%~dp0get-updates.py" (
+  echo Missing script: %~dp0get-updates.py
   set "CODE=1"
   goto :finish
 )
@@ -38,7 +38,7 @@ if not defined PY (
   goto :finish
 )
 
-%PY% "%~dp0monthly-ollama-update.py" %*
+%PY% "%~dp0get-updates.py" %*
 set "CODE=%ERRORLEVEL%"
 
 :finish

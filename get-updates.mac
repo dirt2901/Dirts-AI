@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 # ===========================================================================
-#  monthly-ollama-update.sh
+#  get-updates.mac
 #
-#  Linux launcher for monthly-ollama-update.py. Runs the script from this
+#  macOS launcher for get-updates.py. Runs the script from this
 #  folder with a Python 3 interpreter; flags after the file name are forwarded.
+#
+#  .mac is a label, not a file type macOS knows: run it with bash
+#      bash ./get-updates.mac --force
+#  or make it executable once and run it directly
+#      chmod +x get-updates.mac && ./get-updates.mac --force
 #
 #  The script asks for a download size in gigabytes (default 1G), runs the
 #  monthly catalog pull when last-ollama-pull.txt says it is due, then runs
 #  ollama-clean-models, ollama-dont-have, ollama-sorted,
 #  pull-ollama-models (with the size you entered), update-model-lists and
 #  verify-ollama-models.
-#
-#  Examples:
-#    ./monthly-ollama-update.sh
-#    ./monthly-ollama-update.sh 10
-#    ./monthly-ollama-update.sh --force
 # ===========================================================================
 set -u
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 cd "$here" || exit 1
 
-if [ ! -f monthly-ollama-update.py ]; then
-  printf 'Missing script: %s\n' "$here/monthly-ollama-update.py" >&2
+if [ ! -f get-updates.py ]; then
+  printf 'Missing script: %s\n' "$here/get-updates.py" >&2
   printf '\nExit code: 1\n'
   exit 1
 fi
@@ -36,12 +36,12 @@ for candidate in python3 python; do
   fi
 done
 if [ -z "$python" ]; then
-  printf 'Python 3 not found on PATH. Install it and try again.\n' >&2
+  printf 'Python 3 not found on PATH. Install it (xcode-select --install, Homebrew or python.org) and try again.\n' >&2
   printf '\nExit code: 1\n'
   exit 1
 fi
 
-"$python" monthly-ollama-update.py "$@"
+"$python" get-updates.py "$@"
 code=$?
 
 printf '\n'
