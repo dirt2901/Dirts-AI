@@ -5,14 +5,16 @@
   2. ollama-by-size.py        rank it by download size with a running total
   3. get-new-ollama-models.py  pick what fits in a size budget
   4. load-ollama-new-models.py pull, verify and pre-load them
-  5. update-model-lists.py    add them to models-large/small/tiny.txt
-  6. prune-model-lists.py     drop listed models that no longer load
+  5. remove-weeded-models.py   uninstall weeded models an old run left installed
+  6. update-model-lists.py    add them to models-large/small/tiny.txt
+  7. prune-model-lists.py     drop listed models that no longer load
 
 Each step runs as its own process with its own checks and exit code; if a step
 fails the pipeline stops there and exits with that code. Nothing is guessed and
 no step is skipped silently. The load step is the exception by design: a model
 it cannot pull or load is noted and the run carries on, so the list steps still
-add everything that did install.
+add everything that did install. The weeded-model step works the same way: a
+delete it cannot do is noted and the run carries on.
 
 Usage:
     python3 get-updates.py            # asks for a size; Enter = 1 GB
@@ -36,6 +38,7 @@ STEPS = [
     ("ollama-by-size.py", "rank it by download size with a running total"),
     ("get-new-ollama-models.py", "pick the models that fit the size budget"),
     ("load-ollama-new-models.py", "pull, verify and pre-load them"),
+    ("remove-weeded-models.py", "uninstall weeded models an older run left installed"),
     ("update-model-lists.py", "add them to the large/small/tiny model lists"),
     ("prune-model-lists.py", "drop any listed model that no longer loads"),
 ]
@@ -44,7 +47,8 @@ STEPS = [
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Run the model scripts in order: update, rank, pick, load, "
-                    "and add the installed models to the tier lists.")
+                    "uninstall weeded models, and add the installed models to "
+                    "the tier lists.")
     parser.add_argument("size_gb", nargs="?", default=None, metavar="SIZE_GB",
                         help="Download budget in gigabytes for the pick step. "
                              "Always asked for; this value is the default and "
@@ -102,14 +106,18 @@ def main(argv=None):
         load_args.append("--yes")
     if args.keep_loaded:
         load_args.append("--keep-loaded")
+    remove_args = list(common)
+    if args.yes:
+        remove_args.append("--yes")
 
     commands = [
         [sys.executable, str(SCRIPT_DIR / STEPS[0][0])] + update_args,
         [sys.executable, str(SCRIPT_DIR / STEPS[1][0])],
         [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), size],
         [sys.executable, str(SCRIPT_DIR / STEPS[3][0])] + load_args,
-        [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + common,
+        [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + remove_args,
         [sys.executable, str(SCRIPT_DIR / STEPS[5][0])] + common,
+        [sys.executable, str(SCRIPT_DIR / STEPS[6][0])] + common,
     ]
 
     ran = 0
@@ -119,7 +127,8 @@ def main(argv=None):
             print("=== Step %d of %d: %s - skipped (--dry-run) ==="
                   % (number, len(STEPS), script))
             if number == len(STEPS):
-                print("Nothing was pulled and the model lists were not changed.")
+                print("Nothing was pulled, no weeded model was removed and the "
+                      "model lists were not changed.")
             continue
         print("")
         print("=== Step %d of %d: %s - %s ===" % (number, len(STEPS), script, purpose))
@@ -138,6 +147,7 @@ def main(argv=None):
     print("  results/ollama-models-by-size.csv   ranked by size")
     print("  models-to-install.txt               what fits the budget")
     if not args.dry_run:
+        print("  weeded-models.txt                   models with no chat support")
         print("  new-models-installed.txt            installed and loaded")
         print("  models-large/small/tiny.txt          updated with the new models")
     return 0

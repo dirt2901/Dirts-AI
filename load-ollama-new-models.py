@@ -16,7 +16,9 @@ blob that declares its capabilities. A model whose answer is unreadable is
 pulled as usual, and after the pull Ollama itself is asked (/api/show); a model
 that then reports no "completion" capability is noted and left out of the
 lists, and when Ollama names it an embedding or decision model and this run
-pulled it, it is removed again so it can never reach them.
+pulled it, it is removed again so it can never reach them. Every weeded model
+is also recorded in weeded-models.txt (names from earlier runs are kept), so
+remove-weeded-models.py can uninstall anything an older run left installed.
 
 Successful models are written to new-models-installed.txt as they finish, so an
 interrupted run keeps its progress. A model that cannot be pulled or loaded is
@@ -513,6 +515,53 @@ def read_model_list(path):
     return names
 
 
+def read_weeded(path):
+    """Names already recorded as weeded; a missing file is an empty list."""
+    try:
+        return read_model_list(path)
+    except FileNotFoundError:
+        return []
+    except OSError as exc:
+        print("    note: could not read %s (%s)" % (path, exc), file=sys.stderr)
+        return []
+
+
+def write_weeded(path, names):
+    """Merge weeded names into the file, keeping what is already there.
+
+    Only the union is written, sorted, so a model weeded in an earlier run
+    stays on record until the removal step deals with it. Returns True when
+    the file is up to date, False when it could not be written.
+    """
+    merged = []
+    seen = set()
+    for name in names:
+        key = base_name(name)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(name.strip())
+    merged.sort()
+    lines = ["# Models load-ollama-new-models.py skipped because they cannot chat.",
+             "# remove-weeded-models.py uninstalls any of them still installed.",
+             ""]
+    lines += merged
+    text = "\n".join(lines) + "\n"
+    try:
+        if path.is_file():
+            try:
+                current = path.read_text(encoding="utf-8")
+            except OSError:
+                current = ""
+            if current == text:
+                return True
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        print("    warning: could not write %s (%s)" % (path, exc), file=sys.stderr)
+        return False
+    return True
+
+
 def ask(question):
     try:
         return input(question)
@@ -531,6 +580,10 @@ def main(argv=None):
     parser.add_argument("--out", default="new-models-installed.txt",
                         help="where successful models are recorded "
                              "(default: %(default)s).")
+    parser.add_argument("--weeded", default="weeded-models.txt",
+                        help="where models skipped for having no chat support are "
+                             "recorded for later removal (default: %(default)s). "
+                             "Existing names are kept.")
     parser.add_argument("--api", default="http://127.0.0.1:11434",
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
@@ -566,6 +619,9 @@ def main(argv=None):
     out = Path(args.out)
     if not out.is_absolute():
         out = SCRIPT_DIR / out
+    weeded_path = Path(args.weeded)
+    if not weeded_path.is_absolute():
+        weeded_path = SCRIPT_DIR / weeded_path
     if not source.is_file():
         print("error: model list not found: %s" % source, file=sys.stderr)
         return 1
@@ -595,6 +651,7 @@ def main(argv=None):
         known_installed = installed_models(api)
     except LoadError:
         known_installed = []
+    weeded_before = read_weeded(weeded_path)
     with handle:
         for position, model in enumerate(names, start=1):
             label = "[%d/%d] %s" % (position, len(names), model)
@@ -701,6 +758,14 @@ def main(argv=None):
         print("Skipped (no chat)   : %d (%s)"
               % (len(chat_skipped), ", ".join(chat_skipped)))
     print("Written to          : %s" % out)
+    if chat_skipped:
+        # Keep the record across runs: a model weeded last week is still worth
+        # removing if an old pull left it installed.
+        recorded = weeded_before + chat_skipped
+        if write_weeded(weeded_path, recorded):
+            print("Weeded to           : %s (%d names)"
+                  % (weeded_path,
+                     len({base_name(n) for n in recorded if base_name(n)})))
     if failures:
         print("Failed              : %d (noted above; the run continues)"
               % len(failures), file=sys.stderr)
