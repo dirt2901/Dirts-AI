@@ -15,11 +15,17 @@ loaded. A model that installs but cannot generate ("does not support
 generate", e.g. an embedding model) is not counted as a load failure, matching
 prune-model-lists.py: it loads for its own endpoint, just not this one.
 
+--remove-400 finishes the job for models whose test came back as HTTP 400
+(that includes "does not support generate"): after the run it lists them and,
+after confirmation (--yes skips it), uninstalls each one and verifies it is
+gone from /api/tags. Nothing is removed without the flag.
+
 Usage:
     python3 verify-ollama-models.py
     python3 verify-ollama-models.py --retries 2 --retry-delay 10
     python3 verify-ollama-models.py --retries 0 --out failed.txt
     python3 verify-ollama-models.py --dry-run
+    python3 verify-ollama-models.py --remove-400 --yes
 
 Launchers for each platform:
     verify-ollama-models.bat / .sh / .mac
@@ -189,6 +195,78 @@ def verify_model(api, model, retries, retry_delay):
     return status, reason, attempt
 
 
+def is_http_400(reason):
+    """True when a test failure came back as HTTP 400 from Ollama."""
+    return "http 400" in str(reason or "").lower()
+
+
+def ask_input(question):
+    """Read one answer; no console (EOF) counts as No."""
+    try:
+        return input(question)
+    except EOFError:
+        return ""
+
+
+def delete_model(api, model):
+    """Remove one model; None on success, the reason on failure."""
+    req = request.Request(api + "/api/delete",
+                          data=json.dumps({"model": model}).encode("utf-8"),
+                          headers={"Content-Type": "application/json",
+                                   "Accept": "application/json"},
+                          method="DELETE")
+    try:
+        with OPENER.open(req, timeout=120) as response:
+            response.read()
+    except error.HTTPError as exc:
+        detail = ""
+        try:
+            parsed = json.loads(exc.read().decode("utf-8", "replace"))
+            detail = str(parsed.get("error") or "")
+        except Exception:
+            pass
+        if exc.code != 404:
+            return ("HTTP %s %s" % (exc.code, exc.reason)) + (": " + detail if detail else "")
+        # 404 means it is already gone; the inventory check below decides.
+    except (error.URLError, TimeoutError, OSError) as exc:
+        return str(getattr(exc, "reason", exc))
+    return None
+
+
+def remove_models(api, names):
+    """Delete the given models, verifying each against /api/tags.
+
+    Returns (removed, failures); a failed delete is reported and the rest
+    carry on, so one stubborn model cannot stop the cleanup.
+    """
+    removed = []
+    failures = []
+    attempted = []
+    print("")
+    print("Removing %d model(s) that returned HTTP 400..." % len(names))
+    for model in names:
+        problem = delete_model(api, model)
+        if problem is not None:
+            failures.append((model, problem))
+            print("  %-44s FAILED: %s" % (model, problem), flush=True)
+            continue
+        attempted.append(model)
+        print("  %-44s deleted" % model, flush=True)
+    try:
+        surviving = {base_name(name) for name in installed_models(api)}
+    except VerifyError as exc:
+        print("warning: could not re-read the inventory to confirm the removals "
+              "(%s); treat them as unverified" % exc, file=sys.stderr)
+        removed = attempted
+    else:
+        for model in attempted:
+            if base_name(model) in surviving:
+                failures.append((model, "still installed after delete"))
+            else:
+                removed.append(model)
+    return removed, failures
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Verify every installed Ollama model loads, saving the "
@@ -207,8 +285,16 @@ def main(argv=None):
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
                         help="Permit a non-loopback --api.")
+    parser.add_argument("--remove-400", action="store_true",
+                        help="After testing, offer to uninstall the models "
+                             "whose load test returned HTTP 400 (e.g. models "
+                             "that cannot generate). Nothing is removed "
+                             "without confirmation.")
+    parser.add_argument("--yes", action="store_true",
+                        help="Do not ask before removing those models.")
     parser.add_argument("--dry-run", action="store_true",
-                        help="Run the tests but do not write the failures file.")
+                        help="Run the tests but do not write the failures file "
+                             "and remove nothing.")
     args = parser.parse_args(argv)
 
     if args.retries < 0:
@@ -239,6 +325,7 @@ def main(argv=None):
     loaded = 0
     unsupported = []
     failures = []
+    bad_400 = []
     for position, model in enumerate(models, start=1):
         label = "[%d/%d] %s" % (position, len(models), model)
         print(label, flush=True)
@@ -255,6 +342,8 @@ def main(argv=None):
             failures.append((model, reason))
             print("    FAILED after %d attempt(s): %s"
                   % (attempts + 1, reason), file=sys.stderr, flush=True)
+        if is_http_400(reason):
+            bad_400.append((model, reason))
 
     if not args.dry_run:
         try:
@@ -270,6 +359,8 @@ def main(argv=None):
     print("Loaded           : %d" % loaded)
     print("Cannot generate  : %d (not counted as load failures)" % len(unsupported))
     print("Failed to load   : %d" % len(failures))
+    if bad_400:
+        print("Returned HTTP 400: %d" % len(bad_400))
     if failures:
         print("Models that don't load:")
         for model, reason in failures:
@@ -278,6 +369,40 @@ def main(argv=None):
         print("(dry run - nothing written)")
     else:
         print("Failures written : %s (%d name(s))" % (out, len(failures)))
+
+    if not args.remove_400:
+        if bad_400:
+            print("")
+            print("Pass --remove-400 to uninstall the %d model(s) that returned "
+                  "HTTP 400." % len(bad_400))
+        return 0
+
+    if not bad_400:
+        print("")
+        print("Nothing to remove: no model returned HTTP 400.")
+        return 0
+
+    print("")
+    print("Models that returned HTTP 400:")
+    for model, reason in bad_400:
+        print("  %-44s %s" % (model, reason))
+    if args.dry_run:
+        print("(dry run - nothing removed)")
+        return 0
+    if not args.yes:
+        answer = ask_input("Uninstall these %d model(s)? [y/N] " % len(bad_400))
+        if answer.strip().lower() not in ("y", "yes"):
+            print("Nothing removed.")
+            return 0
+
+    removed, delete_failures = remove_models(api, [model for model, _ in bad_400])
+    print("")
+    print("Removed           : %d model(s)" % len(removed))
+    if delete_failures:
+        print("Delete failures   : %d (noted above; the rest were removed)"
+              % len(delete_failures), file=sys.stderr)
+        for model, reason in delete_failures:
+            print("  %s: %s" % (model, reason), file=sys.stderr)
     return 0
 
 
