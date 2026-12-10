@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Run today's model scripts in the order they were made.
 
-  1. update-ollama-models.py   scrape ollama.com, refresh the missing-models sheet
-  2. ollama-by-size.py        rank it by download size with a running total
-  3. get-new-ollama-models.py  pick what fits in a size budget
-  4. load-ollama-new-models.py pull, verify and pre-load them
-  5. remove-weeded-models.py   uninstall weeded models an old run left installed
-  6. update-model-lists.py    add them to models-large/small/tiny.txt
-  7. prune-model-lists.py     drop listed models that no longer load
+  1. build-ignore-list.py      record what Ollama has, plus the weeded models
+  2. update-ollama-models.py   scrape ollama.com, refresh the missing-models sheet
+  3. ollama-by-size.py        rank it by download size with a running total
+  4. get-new-ollama-models.py  pick what fits in a size budget
+  5. load-ollama-new-models.py pull, verify and pre-load them
+  6. remove-weeded-models.py   uninstall weeded models an old run left installed
+  7. update-model-lists.py    add them to models-large/small/tiny.txt
+  8. prune-model-lists.py     drop listed models that no longer load
+
+Step 1 writes ignore-models.txt and step 2 uses it, so a model you already have
+(or one that cannot chat) is neither scraped into the missing sheet nor left
+sitting in it from an earlier run.
 
 Each step runs as its own process with its own checks and exit code; if a step
 fails the pipeline stops there and exits with that code. Nothing is guessed and
@@ -34,6 +39,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 STEPS = [
+    ("build-ignore-list.py", "record the models Ollama has and the weeded ones"),
     ("update-ollama-models.py", "refresh the missing-models spreadsheet from ollama.com"),
     ("ollama-by-size.py", "rank it by download size with a running total"),
     ("get-new-ollama-models.py", "pick the models that fit the size budget"),
@@ -46,9 +52,9 @@ STEPS = [
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Run the model scripts in order: update, rank, pick, load, "
-                    "uninstall weeded models, and add the installed models to "
-                    "the tier lists.")
+        description="Run the model scripts in order: ignore list, update, rank, "
+                    "pick, load, uninstall weeded models, and add the installed "
+                    "models to the tier lists.")
     parser.add_argument("size_gb", nargs="?", default=None, metavar="SIZE_GB",
                         help="Download budget in gigabytes for the pick step. "
                              "Always asked for; this value is the default and "
@@ -60,8 +66,9 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, default=0, metavar="N",
                         help="Only scrape the first N catalog entries (quick look).")
     parser.add_argument("--dry-run", action="store_true",
-                        help="Run steps 1-3 and show what would be installed, "
-                             "without pulling anything or changing the lists.")
+                        help="Run steps 1-4 and show what would be installed, "
+                             "without pulling anything or changing the tier "
+                             "lists. The ignore list is still refreshed.")
     parser.add_argument("--yes", action="store_true",
                         help="Do not ask before the installs.")
     parser.add_argument("--keep-loaded", action="store_true",
@@ -111,18 +118,19 @@ def main(argv=None):
         remove_args.append("--yes")
 
     commands = [
-        [sys.executable, str(SCRIPT_DIR / STEPS[0][0])] + update_args,
-        [sys.executable, str(SCRIPT_DIR / STEPS[1][0])],
-        [sys.executable, str(SCRIPT_DIR / STEPS[2][0]), size],
-        [sys.executable, str(SCRIPT_DIR / STEPS[3][0])] + load_args,
-        [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + remove_args,
-        [sys.executable, str(SCRIPT_DIR / STEPS[5][0])] + common,
+        [sys.executable, str(SCRIPT_DIR / STEPS[0][0])] + common,
+        [sys.executable, str(SCRIPT_DIR / STEPS[1][0])] + update_args,
+        [sys.executable, str(SCRIPT_DIR / STEPS[2][0])],
+        [sys.executable, str(SCRIPT_DIR / STEPS[3][0]), size],
+        [sys.executable, str(SCRIPT_DIR / STEPS[4][0])] + load_args,
+        [sys.executable, str(SCRIPT_DIR / STEPS[5][0])] + remove_args,
         [sys.executable, str(SCRIPT_DIR / STEPS[6][0])] + common,
+        [sys.executable, str(SCRIPT_DIR / STEPS[7][0])] + common,
     ]
 
     ran = 0
     for number, ((script, purpose), command) in enumerate(zip(STEPS, commands), start=1):
-        if args.dry_run and number >= 4:
+        if args.dry_run and number >= 5:
             print("")
             print("=== Step %d of %d: %s - skipped (--dry-run) ==="
                   % (number, len(STEPS), script))
@@ -143,6 +151,7 @@ def main(argv=None):
 
     print("")
     print("Pipeline finished (%d of %d steps ran)." % (ran, len(STEPS)))
+    print("  ignore-models.txt                   already have, or cannot chat")
     print("  results/ollama-models-missing.csv   what you do not have")
     print("  results/ollama-models-by-size.csv   ranked by size")
     print("  models-to-install.txt               what fits the budget")

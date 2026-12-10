@@ -16,6 +16,14 @@ The CSV is an accumulator: entries already in it are kept and never rewritten,
 so running this again only adds catalog entries that are new. `--prune-installed`
 also drops rows for models you have since installed.
 
+ignore-models.txt (written by build-ignore-list.py, step 1 of get-updates) lists
+the models Ollama already has plus the weeded models that cannot chat. Those
+names are removed from consideration twice over: catalog tags matching them are
+not added, and rows already accumulated for them are dropped from the
+spreadsheet - which is what stops an installed model being reported as missing
+run after run. ":latest" is ignored when comparing, so "x" and "x:latest" are
+the same model. Use --ignore to point somewhere else, or --ignore "" to disable.
+
 Usage:
     python3 update-ollama-models.py
     python3 update-ollama-models.py --out my-missing-models.csv
@@ -266,6 +274,30 @@ def unprotected(text):
     return text[1:] if text.startswith("'") else text
 
 
+def normalized_name(text):
+    """Lowercase, without a trailing ":latest", so aliases compare equal."""
+    name = str(text).strip().lower()
+    return name[:-len(":latest")] if name.endswith(":latest") else name
+
+
+def read_ignore(path):
+    """Normalized names from ignore-models.txt; empty when absent or disabled."""
+    if path is None:
+        return set()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    except OSError as exc:
+        raise ListError("cannot read %s: %s" % (path, exc)) from None
+    names = set()
+    for line in text.splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name:
+            names.add(normalized_name(name))
+    return names
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="List Ollama library models you do not have installed, "
@@ -285,17 +317,28 @@ def main(argv=None):
     parser.add_argument("--prune-installed", action="store_true",
                         help="Also remove rows whose model is now installed. Off "
                              "by default: an update only adds new entries.")
+    parser.add_argument("--ignore", default="ignore-models.txt",
+                        help="names to remove from consideration, both from the "
+                             "scrape and from rows already in the spreadsheet "
+                             "(default: %(default)s). Pass an empty value to "
+                             "disable.")
     args = parser.parse_args(argv)
 
     out = Path(args.out)
     if not out.is_absolute():
         out = SCRIPT_DIR / out
+    ignore_path = None
+    if args.ignore.strip():
+        ignore_path = Path(args.ignore)
+        if not ignore_path.is_absolute():
+            ignore_path = SCRIPT_DIR / ignore_path
 
     try:
         api = resolve_endpoint(args.api, args.allow_remote)
         installed = installed_models(api)
         names = library_models()
         existing_rows, existing_models, migrated = read_existing(out)
+        ignored = read_ignore(ignore_path)
     except ListError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 1
@@ -310,6 +353,7 @@ def main(argv=None):
           % (len(names), len(installed), len(existing_rows)))
     rows = []
     skipped_installed = 0
+    skipped_ignored = 0
     already_listed = 0
     no_size = 0
     failed_pages = 0
@@ -345,6 +389,10 @@ def main(argv=None):
             if already and not args.include_installed:
                 skipped_installed += 1
                 continue
+            if normalized_name(tag) in ignored:
+                # On the ignore list: already have it, or it cannot chat.
+                skipped_ignored += 1
+                continue
             model_cell = protect_cell(tag)
             if model_cell in existing_models:
                 # The spreadsheet is the accumulator: never rewrite an entry.
@@ -359,18 +407,27 @@ def main(argv=None):
         time.sleep(0.2)
 
     kept = existing_rows
+    ignored_dropped = 0
+    if ignored:
+        # The accumulator would otherwise keep reporting an installed or weeded
+        # model as missing for ever, so its rows go when the name is ignored.
+        before = len(kept)
+        kept = [row for row in kept
+                if normalized_name(unprotected(row[0])) not in ignored]
+        ignored_dropped = before - len(kept)
     pruned = 0
     if args.prune_installed:
         def is_installed(model_cell):
             base = unprotected(model_cell)
             base = base[:-len(":latest")] if base.endswith(":latest") else base
             return base in installed_names
-        kept = [row for row in existing_rows if not is_installed(row[0])]
-        pruned = len(existing_rows) - len(kept)
+        kept = [row for row in kept if not is_installed(row[0])]
+        pruned = len(existing_rows) - ignored_dropped - len(kept)
 
     all_rows = kept + rows
     all_rows.sort(key=lambda row: row[0].lower())
-    changed = bool(rows) or pruned > 0 or not out.exists() or migrated
+    changed = (bool(rows) or pruned > 0 or ignored_dropped > 0
+               or not out.exists() or migrated)
     if changed:
         try:
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -392,6 +449,11 @@ def main(argv=None):
           % (len(rows), already_listed, pruned))
     print("Download size of the new models: %.1f GB" % new_size)
     print("Excluded as already installed: %d" % skipped_installed)
+    if ignore_path is not None:
+        print("Ignore list      : %d name(s) from %s"
+              % (len(ignored), ignore_path.name))
+        print("Excluded by it   : %d catalog tag(s), %d spreadsheet row(s) removed"
+              % (skipped_ignored, ignored_dropped))
     if no_size:
         print("Skipped without a listed size (e.g. cloud-only tags): %d" % no_size)
     if failed_pages:
