@@ -16,6 +16,13 @@ safe. Names already in a list are not added again (":latest" is ignored when
 comparing), and duplicate entries a list already holds are tidied away,
 keeping the first occurrence and leaving comments and blank lines alone.
 
+Once a model has been filed, its name is cleared from the loaded record:
+the record is rewritten with only the names that did not load (entries the
+inventory cannot resolve to an installed model). Those stay for the next
+pull run; verified-loaded models are in the tier lists now and leave the
+record. When the inventory cannot be read at all, sizes fall back as above
+and every appended name is cleared.
+
 Usage:
     python3 update-model-lists.py
     python3 update-model-lists.py --dry-run
@@ -303,8 +310,10 @@ def main(argv=None):
 
     installed = []
     inventory_sizes = {}
+    have_inventory = False
     try:
         installed, inventory_sizes = installed_inventory(api)
+        have_inventory = True
     except ListsError as exc:
         print("warning: could not read the model inventory from %s (%s); using "
               "the spreadsheet and tag names for sizes" % (args.api, exc),
@@ -333,8 +342,12 @@ def main(argv=None):
 
     to_large, to_small, to_tiny = [], [], []
     unknown = []
+    pending = []   # did not load (not installed): kept in the loaded record
     for model in requested:
-        resolved = resolve_installed(model, installed) if installed else None
+        resolved = resolve_installed(model, installed) if have_inventory else None
+        if have_inventory and resolved is None:
+            pending.append(model)
+            continue
         display = resolved or model
         size = parameter_size(model, resolved)
         to_large.append(display)
@@ -359,6 +372,18 @@ def main(argv=None):
         added_counts[label] = added
         dropped_total += dropped
 
+    cleared = len(requested) - len(pending)
+    if not args.dry_run and requested:
+        # Filed models leave the record; only did-not-load names remain.
+        try:
+            source.write_text("".join(name + "\n" for name in pending),
+                              encoding="utf-8", newline="\n")
+        except OSError as exc:
+            print("error: cannot rewrite %s (%s); the tier lists were updated "
+                  "but the loaded record was not cleared" % (source, exc),
+                  file=sys.stderr)
+            return 1
+
     print("Loaded models    : %d" % len(requested))
     print("models-large.txt : +%d  (every model)" % added_counts["large"])
     print("models-small.txt : +%d  (only models < 17B)" % added_counts["small"])
@@ -366,6 +391,8 @@ def main(argv=None):
     if dropped_total:
         print("Duplicates removed : %d (first occurrence kept)%s"
               % (dropped_total, " - dry run" if args.dry_run else ""))
+    print("Loaded record    : -%d cleared, %d kept (did not load)%s"
+          % (cleared, len(pending), " - dry run" if args.dry_run else ""))
     if args.dry_run:
         print("(dry run - nothing written)")
     if unknown:

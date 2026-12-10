@@ -15,7 +15,10 @@ an empty request, and confirmed in /api/ps. Unless --keep-loaded is given it
 is unloaded again right after the check, so a long list does not fill memory.
 Every model that passes that load check is appended to new-models-loaded.txt
 (--loaded-out), one per line as it verifies, so an interrupted run keeps its
-progress; names from earlier runs are kept and never duplicated.
+progress; failed attempts are recorded there too. Names from earlier runs are
+kept and never duplicated. update-model-lists.py then files the verified
+models into the tier lists and clears them from this file, leaving only the
+models that did not load.
 
 A model that cannot be pulled or loaded is printed with the server's own
 error, counted under "Failed", and the run carries on with the next model.
@@ -384,7 +387,7 @@ def read_recorded(path):
 
 
 def record_loaded(path, seen, model):
-    """Append a verified-loaded model once; True when it was newly recorded."""
+    """Append a model name once; True when it was newly recorded."""
     key = base_name(model)
     if not key or key in seen:
         return False
@@ -495,6 +498,7 @@ def main(argv=None):
         print("error: %s" % exc, file=sys.stderr)
         return 1
     recorded_new = 0
+    recorded_failed_new = 0
 
     print("")
     pulled = []
@@ -533,6 +537,11 @@ def main(argv=None):
         except PullError as exc:
             failures.append((model, str(exc)))
             print("    FAILED: %s" % exc, file=sys.stderr, flush=True)
+            # Keep the failed attempt in the record: update-model-lists
+            # clears verified-loaded names after filing them and leaves
+            # only the ones that did not load.
+            if record_loaded(loaded_out, recorded_seen, model):
+                recorded_failed_new += 1
             if resolved and not args.keep_loaded:
                 unload(api, resolved)
 
@@ -544,6 +553,8 @@ def main(argv=None):
           % (len(pulled), len(selected), format_decimal(total)))
     print("Recorded loaded  : +%d new (%d total in %s)"
           % (recorded_new, len(recorded_seen), loaded_out))
+    if recorded_failed_new:
+        print("Recorded failed  : +%d new (kept for the next run)" % recorded_failed_new)
     if failures:
         print("Failed           : %d (noted above; the run continues)"
               % len(failures), file=sys.stderr)
