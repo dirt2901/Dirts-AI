@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ===========================================================================
+#  update-model-lists.mac
+#
+#  macOS launcher for update-model-lists.py. Runs the script from this folder
+#  with a Python 3 interpreter; flags after the file name are forwarded.
+#
+#  .mac is a label, not a file type macOS knows: run it with bash
+#      bash ./update-model-lists.mac --dry-run
+#  or make it executable once and run it directly
+#      chmod +x update-model-lists.mac && ./update-model-lists.mac --dry-run
+#
+#  The script appends the models in new-models-loaded.txt to
+#  models-large.txt (all of them), models-small.txt (under 17B) and
+#  models-tiny.txt (under 10B).
+# ===========================================================================
+set -u
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+cd "$here" || exit 1
+
+if [ ! -f update-model-lists.py ]; then
+  printf 'Missing script: %s\n' "$here/update-model-lists.py" >&2
+  printf '\nExit code: 1\n'
+  exit 1
+fi
+
+python=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 &&
+     "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info.major == 3 else 1)' >/dev/null 2>&1; then
+    python=$candidate
+    break
+  fi
+done
+if [ -z "$python" ]; then
+  printf 'Python 3 not found on PATH. Install it (xcode-select --install, Homebrew or python.org) and try again.\n' >&2
+  printf '\nExit code: 1\n'
+  exit 1
+fi
+
+"$python" update-model-lists.py "$@"
+code=$?
+
+printf '\n'
+if [ "$code" -ne 0 ]; then
+  printf 'Exit code: %s\n' "$code"
+else
+  printf 'Finished.\n'
+fi
+exit "$code"
