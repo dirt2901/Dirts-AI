@@ -13,6 +13,9 @@ marks. Each selected model is then pulled through Ollama's /api/pull endpoint
 (the same operation as `ollama pull`), checked against /api/tags, loaded with
 an empty request, and confirmed in /api/ps. Unless --keep-loaded is given it
 is unloaded again right after the check, so a long list does not fill memory.
+Every model that passes that load check is appended to new-models-loaded.txt
+(--loaded-out), one per line as it verifies, so an interrupted run keeps its
+progress; names from earlier runs are kept and never duplicated.
 
 A model that cannot be pulled or loaded is printed with the server's own
 error, counted under "Failed", and the run carries on with the next model.
@@ -364,6 +367,39 @@ def select_models(rows, budget):
     return selected, unsized, cumulative
 
 
+def read_recorded(path):
+    """Set of normalized names already in the loaded-models record file."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    except OSError as exc:
+        raise PullError("cannot read %s: %s" % (path, exc)) from None
+    seen = set()
+    for line in text.splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name:
+            seen.add(base_name(name))
+    return seen
+
+
+def record_loaded(path, seen, model):
+    """Append a verified-loaded model once; True when it was newly recorded."""
+    key = base_name(model)
+    if not key or key in seen:
+        return False
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(model.strip() + "\n")
+    except OSError as exc:
+        print("    warning: could not record %s in %s (%s)"
+              % (model, path, exc), file=sys.stderr)
+        return False
+    seen.add(key)
+    return True
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Pull and load the smallest don't-have models that fit a "
@@ -381,6 +417,10 @@ def main(argv=None):
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
                         help="Permit a non-loopback --api.")
+    parser.add_argument("--loaded-out", default="new-models-loaded.txt",
+                        help="where verified-loaded models are recorded, one "
+                             "per line; earlier names are kept "
+                             "(default: %(default)s).")
     parser.add_argument("--keep-loaded", action="store_true",
                         help="Leave each model resident after loading it "
                              "(default: unload it again).")
@@ -393,6 +433,9 @@ def main(argv=None):
     source = Path(args.source)
     if not source.is_absolute():
         source = SCRIPT_DIR / source
+    loaded_out = Path(args.loaded_out)
+    if not loaded_out.is_absolute():
+        loaded_out = SCRIPT_DIR / loaded_out
 
     # Validate the prompt default before asking, so a bad argument fails fast.
     default_text = "1"
@@ -446,6 +489,13 @@ def main(argv=None):
               "'ollama serve' and try again." % (args.api, exc), file=sys.stderr)
         return 1
 
+    try:
+        recorded_seen = read_recorded(loaded_out)
+    except PullError as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 1
+    recorded_new = 0
+
     print("")
     pulled = []
     failures = []
@@ -475,6 +525,9 @@ def main(argv=None):
             print("    installed and loaded%s"
                   % ("" if not args.keep_loaded else " (kept loaded)"), flush=True)
             pulled.append(model)
+            # Verified in /api/ps above: keep a durable copy as we go.
+            if record_loaded(loaded_out, recorded_seen, resolved):
+                recorded_new += 1
             if not args.keep_loaded:
                 unload(api, resolved)
         except PullError as exc:
@@ -489,6 +542,8 @@ def main(argv=None):
     print("")
     print("Pulled and loaded: %d of %d (%s GB)"
           % (len(pulled), len(selected), format_decimal(total)))
+    print("Recorded loaded  : +%d new (%d total in %s)"
+          % (recorded_new, len(recorded_seen), loaded_out))
     if failures:
         print("Failed           : %d (noted above; the run continues)"
               % len(failures), file=sys.stderr)
