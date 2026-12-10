@@ -14,10 +14,12 @@ working model out of the lists. Selected names that are not present are printed
 as notes, not failures.
 
 Names already in a list are not added again (":latest" is ignored when
-comparing). Parameter sizes come from the local Ollama inventory when it is
-reachable, then from the size-ranked spreadsheet, then from the model name
-itself (e.g. "qwen3:8b"); a model whose size cannot be determined is added to
-the large list only, with a warning.
+comparing), and duplicate entries a list already holds - from an older run or
+an older version of this script - are removed, keeping the first occurrence
+and leaving comments and blank lines alone. Parameter sizes come from the
+local Ollama inventory when it is reachable, then from the size-ranked
+spreadsheet, then from the model name itself (e.g. "qwen3:8b"); a model whose
+size cannot be determined is added to the large list only, with a warning.
 
 Usage:
     python3 update-model-lists.py
@@ -188,16 +190,54 @@ def normalized(name):
     return name[:-len(":latest")] if name.endswith(":latest") else name
 
 
-def append_new(path, names):
-    """Append names to a list file, keeping its existing bytes; returns count."""
-    if not names:
-        return 0
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    if text and not text.endswith("\n"):
-        text += "\n"
-    text += "".join(name + "\n" for name in names)
-    path.write_text(text, encoding="utf-8", newline="\n")
-    return len(names)
+def line_name(line):
+    return line.split("#", 1)[0].strip()
+
+
+def dedupe_lines(lines):
+    """(kept lines, duplicates dropped) - the first occurrence of a model wins.
+
+    Comment and blank lines are kept as they are; only a repeated model name is
+    dropped, comparing without ":latest" so "x" and "x:latest" count as one.
+    """
+    kept = []
+    seen = set()
+    dropped = 0
+    for line in lines:
+        name = line_name(line)
+        if name:
+            key = normalized(name)
+            if key in seen:
+                dropped += 1
+                continue
+            seen.add(key)
+        kept.append(line)
+    return kept, dropped
+
+
+def append_new(path, names, write=True):
+    """Append names to a list file and tidy duplicates already in it.
+
+    Returns (added, duplicates dropped). Existing comment and blank lines are
+    preserved, the first occurrence of each model wins, and the file is only
+    rewritten when its content would actually change. With write=False nothing
+    is written, so a dry run can report the same numbers.
+    """
+    original = path.read_text(encoding="utf-8") if path.is_file() else ""
+    kept, dropped = dedupe_lines(original.splitlines())
+    present = {normalized(line_name(line)) for line in kept if line_name(line)}
+    added = []
+    for name in names:
+        key = normalized(name)
+        if key in present:
+            continue
+        present.add(key)
+        added.append(name)
+    lines = kept + added
+    text = "\n".join(lines) + ("\n" if lines else "")
+    if write and text != original:
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return len(added), dropped
 
 
 def main(argv=None):
@@ -282,7 +322,8 @@ def main(argv=None):
         if len(missing) > 10:
             print("  ... and %d more not installed" % (len(missing) - 10),
                   file=sys.stderr)
-        return 0
+        # Fall through: a list can still hold duplicate entries from an older
+        # run, and those are tidied even when there is nothing new to add.
     sheet = read_sheet_sizes(Path(args.sizes) if Path(args.sizes).is_absolute()
                              else SCRIPT_DIR / args.sizes)
     for name, weights in sheet.items():
@@ -323,21 +364,25 @@ def main(argv=None):
             to_tiny.append(model)
             existing["tiny"].add(key)
 
+    dropped_total = 0
+    for path, names in ((large_path, to_large), (small_path, to_small),
+                        (tiny_path, to_tiny)):
+        try:
+            _added, dropped = append_new(path, names, write=not args.dry_run)
+        except OSError as exc:
+            print("error: cannot write %s: %s" % (path, exc), file=sys.stderr)
+            return 1
+        dropped_total += dropped
     if args.dry_run:
         print("(dry run - nothing written)")
-    else:
-        for path, names in ((large_path, to_large), (small_path, to_small),
-                            (tiny_path, to_tiny)):
-            try:
-                append_new(path, names)
-            except OSError as exc:
-                print("error: cannot write %s: %s" % (path, exc), file=sys.stderr)
-                return 1
 
     print("New models       : %d" % len(new_models))
     print("models-large.txt : +%d  (< 14B not required)" % len(to_large))
     print("models-small.txt : +%d  (only models < 14B)" % len(to_small))
     print("models-tiny.txt  : +%d  (only models < 9B)" % len(to_tiny))
+    if dropped_total:
+        print("Duplicates removed : %d (first occurrence kept)%s"
+              % (dropped_total, " - dry run" if args.dry_run else ""))
     if missing:
         print("Not installed    : %d (noted, not added)" % len(missing),
               file=sys.stderr)
