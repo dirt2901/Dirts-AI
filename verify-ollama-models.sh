@@ -8,6 +8,9 @@
 #  The script load-tests every installed Ollama model and writes the ones
 #  that do not load to models-that-dont-load.txt. Failed models are retried
 #  (--retries) because a busy system can make a healthy model look broken.
+
+#  Models that answer HTTP 400 (e.g. cannot generate) are uninstalled by
+#  default; pass --keep-400 to leave them installed.
 #
 #  Examples:
 #    ./verify-ollama-models.sh

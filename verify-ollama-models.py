@@ -16,16 +16,17 @@ generate", e.g. an embedding model) is not counted as a load failure, matching
 prune-model-lists.py: it loads for its own endpoint, just not this one.
 
 --remove-400 finishes the job for models whose test came back as HTTP 400
-(that includes "does not support generate"): after the run it lists them and,
-after confirmation (--yes skips it), uninstalls each one and verifies it is
-gone from /api/tags. Nothing is removed without the flag.
+(that includes "does not support generate"): this is what a plain run does,
+so they are listed and uninstalled, each removal verified against /api/tags.
+--keep-400 turns that off and only reports them; --dry-run lists them without
+removing anything.
 
 Usage:
     python3 verify-ollama-models.py
     python3 verify-ollama-models.py --retries 2 --retry-delay 10
     python3 verify-ollama-models.py --retries 0 --out failed.txt
     python3 verify-ollama-models.py --dry-run
-    python3 verify-ollama-models.py --remove-400 --yes
+    python3 verify-ollama-models.py --keep-400
 
 Launchers for each platform:
     verify-ollama-models.bat / .sh / .mac
@@ -200,14 +201,6 @@ def is_http_400(reason):
     return "http 400" in str(reason or "").lower()
 
 
-def ask_input(question):
-    """Read one answer; no console (EOF) counts as No."""
-    try:
-        return input(question)
-    except EOFError:
-        return ""
-
-
 def delete_model(api, model):
     """Remove one model; None on success, the reason on failure."""
     req = request.Request(api + "/api/delete",
@@ -285,13 +278,13 @@ def main(argv=None):
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
                         help="Permit a non-loopback --api.")
-    parser.add_argument("--remove-400", action="store_true",
-                        help="After testing, offer to uninstall the models "
-                             "whose load test returned HTTP 400 (e.g. models "
-                             "that cannot generate). Nothing is removed "
-                             "without confirmation.")
+    parser.add_argument("--keep-400", dest="remove_400", action="store_false",
+                        help="Keep models whose load test returned HTTP 400 "
+                             "instead of uninstalling them (default: uninstall "
+                             "them).")
     parser.add_argument("--yes", action="store_true",
-                        help="Do not ask before removing those models.")
+                        help="Accepted for compatibility; 400 removals need no "
+                             "confirmation.")
     parser.add_argument("--dry-run", action="store_true",
                         help="Run the tests but do not write the failures file "
                              "and remove nothing.")
@@ -373,8 +366,8 @@ def main(argv=None):
     if not args.remove_400:
         if bad_400:
             print("")
-            print("Pass --remove-400 to uninstall the %d model(s) that returned "
-                  "HTTP 400." % len(bad_400))
+            print("Kept %d model(s) that returned HTTP 400 (--keep-400)."
+                  % len(bad_400))
         return 0
 
     if not bad_400:
@@ -383,21 +376,16 @@ def main(argv=None):
         return 0
 
     print("")
-    print("Models that returned HTTP 400:")
+    print("Models that returned HTTP 400 (uninstalling):")
     for model, reason in bad_400:
         print("  %-44s %s" % (model, reason))
     if args.dry_run:
         print("(dry run - nothing removed)")
         return 0
-    if not args.yes:
-        answer = ask_input("Uninstall these %d model(s)? [y/N] " % len(bad_400))
-        if answer.strip().lower() not in ("y", "yes"):
-            print("Nothing removed.")
-            return 0
 
     removed, delete_failures = remove_models(api, [model for model, _ in bad_400])
     print("")
-    print("Removed           : %d model(s)" % len(removed))
+    print("Removed           : %d model(s) that returned HTTP 400" % len(removed))
     if delete_failures:
         print("Delete failures   : %d (noted above; the rest were removed)"
               % len(delete_failures), file=sys.stderr)

@@ -9,6 +9,9 @@ rem
 rem  The script load-tests every installed Ollama model and writes the ones
 rem  that do not load to models-that-dont-load.txt. Failed models are retried
 rem  (--retries) because a busy system can make a healthy model look broken.
+
+rem  Models that answer HTTP 400 (e.g. cannot generate) are uninstalled by
+rem  default; pass --keep-400 to leave them installed.
 rem
 rem  Examples:
 rem    verify-ollama-models.bat
