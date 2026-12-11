@@ -58,6 +58,9 @@ CATALOG = "https://ollama.com"
 REGISTRY = "https://registry.ollama.ai"
 USER_AGENT = "Mozilla/5.0 (compatible; ollama-model-list/1.0)"
 GGUF_HEAD = 256 * 1024
+# Some new-engine builds keep their metadata megabytes in, so the read grows
+# up to this bound before the model is treated as chat-capable.
+MAX_GGUF_HEAD = 16 * 1024 * 1024
 
 
 class CatalogError(Exception):
@@ -394,6 +397,9 @@ def test_model(name, registry, head_bytes=GGUF_HEAD):
 
     Each of mlx/chat is True, False or None (unknown). Nothing is downloaded
     beyond the manifest, the small config blob and the head of the model file.
+    The head starts small and grows only when the metadata runs past it, so a
+    model whose pooling/decision key sits megabytes in (some new-engine models
+    do) is still classified instead of being assumed chat-capable.
     """
     manifest = fetch_manifest(name, registry)
     if manifest is None:
@@ -413,16 +419,20 @@ def test_model(name, registry, head_bytes=GGUF_HEAD):
     if not digests:
         # A tensor/new-engine build with no declared capabilities.
         return mlx, None, config_parameter, size_gb
-    raw = fetch_blob_head(registry, path, digests[0], head_bytes)
-    keys, _complete = gguf_keys(raw)
-    if keys is None:
-        return mlx, None, config_parameter, size_gb
-    if any(is_non_chat_key(key) for key in keys):
-        return mlx, False, config_parameter, size_gb
-    # No pooling/decision marker in the head of the metadata: the marker keys
-    # Ollama looks for sit in the architecture block at the start of the file,
-    # so absence there is a chat-capable model.
-    return mlx, True, config_parameter, size_gb
+    keys = None
+    length = head_bytes
+    while True:
+        raw = fetch_blob_head(registry, path, digests[0], length)
+        keys, complete = gguf_keys(raw)
+        if keys is None:
+            return mlx, None, config_parameter, size_gb
+        if any(is_non_chat_key(key) for key in keys):
+            return mlx, False, config_parameter, size_gb
+        if complete or length >= MAX_GGUF_HEAD:
+            # No pooling/decision marker in the whole metadata block: the
+            # marker keys Ollama looks for are not there, so it is chat.
+            return mlx, True, config_parameter, size_gb
+        length = min(length * 4, MAX_GGUF_HEAD)
 
 
 # --------------------------------------------------------------------------

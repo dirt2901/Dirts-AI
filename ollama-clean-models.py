@@ -12,6 +12,12 @@ whose mlx or chat flag is "unknown" is left out too - a clean copy should only
 contain models that passed both tests. Pass --keep-unknown to keep those rows
 anyway (only the positively flagged mlx=yes and chat=no rows are removed).
 
+Models recorded in ollama-400-errors.txt (every model verify-ollama-models.py
+saw Ollama answer HTTP 400 for, even after uninstalling it) are left out as
+well, so a model that slipped through a catalog flag cannot come back into the
+clean spreadsheet. Use --errors to point at another file, or --errors "" to
+skip that filter.
+
 The header, column order, row order and cell values of kept rows are preserved
 exactly; this is the input spreadsheet minus the excluded rows.
 
@@ -76,13 +82,19 @@ def read_rows(path):
     return fieldnames, rows
 
 
-def filter_rows(rows, keep_unknown=False):
-    """Split rows into (kept, removed_mlx, removed_no_chat, removed_unknown)."""
+def filter_rows(rows, keep_unknown=False, errors=None):
+    """Split rows into (kept, removed_mlx, removed_no_chat, removed_unknown,
+    removed_400)."""
+    errors = errors or set()
     kept = []
     removed_mlx = 0
     removed_no_chat = 0
     removed_unknown = 0
+    removed_400 = 0
     for row in rows:
+        if normalized(row.get("model")) in errors:
+            removed_400 += 1
+            continue
         mlx = flag_state(row.get("mlx"))
         chat = flag_state(row.get("chat"))
         if mlx is True:
@@ -95,7 +107,34 @@ def filter_rows(rows, keep_unknown=False):
             removed_unknown += 1
             continue
         kept.append(row)
-    return kept, removed_mlx, removed_no_chat, removed_unknown
+    return kept, removed_mlx, removed_no_chat, removed_unknown, removed_400
+
+
+def normalized(name):
+    """Comparison key: spreadsheet protection off, ':latest' ignored."""
+    text = str(name or "").strip()
+    if text.startswith("'"):
+        text = text[1:]
+    text = text.lower()
+    return text[:-len(":latest")] if text.endswith(":latest") else text
+
+
+def read_errors(path):
+    """Normalized names from the HTTP 400 record; empty when absent/disabled."""
+    if path is None:
+        return set()
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    except OSError as exc:
+        raise CleanError("cannot read %s: %s" % (path, exc)) from None
+    names = set()
+    for line in text.splitlines():
+        name = line.split("#", 1)[0].strip()
+        if name:
+            names.add(normalized(name))
+    return names
 
 
 def main(argv=None):
@@ -113,6 +152,11 @@ def main(argv=None):
     parser.add_argument("--keep-unknown", action="store_true",
                         help="Keep rows whose mlx/chat flag is unknown instead "
                              "of leaving them out of the clean copy.")
+    parser.add_argument("--errors", default="ollama-400-errors.txt",
+                        help="models that returned HTTP 400, kept out of the "
+                             "clean copy; relative paths resolve next to this "
+                             "script (default: %(default)s). Pass an empty "
+                             "value to disable.")
     parser.add_argument("--dry-run", action="store_true",
                         help="Report what would be removed, write nothing.")
     args = parser.parse_args(argv)
@@ -123,6 +167,11 @@ def main(argv=None):
     out = Path(args.out)
     if not out.is_absolute():
         out = SCRIPT_DIR / out
+    errors_path = None
+    if args.errors.strip():
+        errors_path = Path(args.errors)
+        if not errors_path.is_absolute():
+            errors_path = SCRIPT_DIR / errors_path
     if source.resolve() == out.resolve():
         print("error: --in and --out are the same file (%s); refusing to "
               "overwrite the input" % source, file=sys.stderr)
@@ -130,12 +179,13 @@ def main(argv=None):
 
     try:
         fieldnames, rows = read_rows(source)
+        errors = read_errors(errors_path)
     except CleanError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 1
 
-    kept, removed_mlx, removed_no_chat, removed_unknown = filter_rows(
-        rows, keep_unknown=args.keep_unknown)
+    kept, removed_mlx, removed_no_chat, removed_unknown, removed_400 = filter_rows(
+        rows, keep_unknown=args.keep_unknown, errors=errors)
 
     if not args.dry_run:
         try:
@@ -156,6 +206,9 @@ def main(argv=None):
     print("Removed (no chat): %d" % removed_no_chat)
     if not args.keep_unknown:
         print("Removed (unknown): %d" % removed_unknown)
+    if errors_path is not None:
+        print("Removed (HTTP 400): %d (from %s)"
+              % (removed_400, errors_path.name))
     if not args.dry_run:
         print("Written to       : %s" % out)
     return 0

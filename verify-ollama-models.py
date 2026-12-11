@@ -18,8 +18,11 @@ prune-model-lists.py: it loads for its own endpoint, just not this one.
 --remove-400 finishes the job for models whose test came back as HTTP 400
 (that includes "does not support generate"): this is what a plain run does,
 so they are listed and uninstalled, each removal verified against /api/tags.
---keep-400 turns that off and only reports them; --dry-run lists them without
-removing anything.
+Every 400 model is also appended to ollama-400-errors.txt (--errors-out)
+before that, including runs with --keep-400, so ollama-clean-models.py can
+keep them out of the clean spreadsheet even after they are uninstalled.
+--keep-400 turns the removal off and only reports them; --dry-run lists them
+and writes nothing.
 
 Usage:
     python3 verify-ollama-models.py
@@ -201,6 +204,60 @@ def is_http_400(reason):
     return "http 400" in str(reason or "").lower()
 
 
+def read_400_record(path):
+    """Names already recorded as HTTP 400 failures."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    except OSError as exc:
+        print("warning: could not read %s (%s)" % (path, exc), file=sys.stderr)
+        return set()
+    return {base_name(line.split("#", 1)[0].strip())
+            for line in text.splitlines()
+            if line.split("#", 1)[0].strip()}
+
+
+def record_400(path, names, already):
+    """Merge HTTP 400 names into the record file; returns how many were new.
+
+    The file is an append-only history of models Ollama answered 400 for, so
+    ollama-clean-models.py can keep them out of the clean spreadsheet even
+    after they have been uninstalled.
+    """
+    new = []
+    for name in names:
+        key = base_name(name)
+        if key and key not in already:
+            already.add(key)
+            new.append(name.strip())
+    if not new:
+        return 0
+    existing = []
+    try:
+        existing = [line.split("#", 1)[0].strip()
+                    for line in path.read_text(encoding="utf-8").splitlines()
+                    if line.split("#", 1)[0].strip()]
+    except (FileNotFoundError, OSError):
+        existing = []
+    merged = []
+    seen = set()
+    for name in existing + new:
+        key = base_name(name)
+        if key and key not in seen:
+            seen.add(key)
+            merged.append(name)
+    merged.sort(key=str.lower)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(name + "\n" for name in merged),
+                        encoding="utf-8", newline="\n")
+    except OSError as exc:
+        print("warning: could not write %s (%s)" % (path, exc), file=sys.stderr)
+        return 0
+    return len(new)
+
+
 def delete_model(api, model):
     """Remove one model; None on success, the reason on failure."""
     req = request.Request(api + "/api/delete",
@@ -278,6 +335,11 @@ def main(argv=None):
                         help="Ollama base URL (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
                         help="Permit a non-loopback --api.")
+    parser.add_argument("--errors-out", default="ollama-400-errors.txt",
+                        help="record of every model that returned HTTP 400, "
+                             "appended to and never emptied; "
+                             "ollama-clean-models.py filters with it "
+                             "(default: %(default)s).")
     parser.add_argument("--keep-400", dest="remove_400", action="store_false",
                         help="Keep models whose load test returned HTTP 400 "
                              "instead of uninstalling them (default: uninstall "
@@ -346,6 +408,15 @@ def main(argv=None):
         except OSError as exc:
             print("error: cannot write %s: %s" % (out, exc), file=sys.stderr)
             return 1
+
+    errors_out = Path(args.errors_out)
+    if not errors_out.is_absolute():
+        errors_out = SCRIPT_DIR / errors_out
+    if bad_400 and not args.dry_run:
+        known = read_400_record(errors_out)
+        added = record_400(errors_out, [model for model, _ in bad_400], known)
+        print("HTTP 400 record  : +%d name(s) (%d total in %s)"
+              % (added, len(known), errors_out))
 
     print("")
     print("Tested           : %d model(s)" % len(models))
