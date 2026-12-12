@@ -991,6 +991,40 @@ def cmd_watch(runs, args):
         return 0
 
 
+def cmd_accept_all(run):
+    """Accept every proposal exactly as written, without stepping through them."""
+    key = read_key(run)
+    if not key:
+        raise EvalError("No %s in %s." % (KEY_FILE, run.folder))
+    proposals = csv_rows(run.folder / PROPOSAL_FILE)
+    if not proposals:
+        raise EvalError("No %s to accept." % PROPOSAL_FILE)
+
+    order = [entry["model"] for entry in collect_models(run)]
+    existing = {}
+    if run.grade_path.is_file():
+        for row in read_grades(run):
+            existing[(row.get("model") or "").strip()] = row
+
+    added = 0
+    for row in proposals:
+        model = key.get((row.get("blind") or "").strip())
+        if not model or model in existing:
+            continue
+        existing[model] = {
+            "model": model,
+            "score": row.get("score") or "",
+            "verdict": (row.get("verdict") or "").strip().lower(),
+            "reason": (row.get("reason") or "").strip(),
+        }
+        added += 1
+
+    write_grades(run, [existing[name] for name in order if name in existing])
+    print("Accepted %d proposal(s); %d of %d graded."
+          % (added, len(existing), len(order)))
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="evaluate-results.py",
@@ -1012,6 +1046,8 @@ def build_parser():
                         help="show grading progress and exit")
     parser.add_argument("--watch", nargs="?", const=30, type=int, metavar="SECONDS",
                         help="repeat the progress line every SECONDS (default 30) until done")
+    parser.add_argument("--accept-all", action="store_true",
+                        help="accept every proposal without prompting")
     parser.add_argument("--show-names", action="store_true",
                         help="keep model names in the pack (blind by default)")
     parser.add_argument("--show-chars", type=int, default=400, metavar="N",
@@ -1047,6 +1083,9 @@ def main(argv=None):
 
         if args.watch is not None:
             return cmd_watch(runs, args)
+
+        if args.accept_all:
+            return cmd_accept_all(resolve_run(runs, args))
 
         if args.status:
             return cmd_status(runs, args)
