@@ -1,0 +1,360 @@
+LINUX HYPERVISORS - OPTIONS, PROS AND CONS
+==========================================
+Compiled: 2026-12-12
+Scope   : tools that can host virtual machines on a Linux host (x86_64 and Arm64),
+          plus adjacent options for completeness. Same structure as W11-vm.txt.
+Format  : Type 1 = bare metal / in-kernel, host is itself a privileged guest.
+          Type 2 = an application on top of the running Linux desktop/server.
+
+NOTE ON LICENSING: free/open is the norm here, but "free" often stops at the
+management layer. Proxmox and XCP-ng have paid support tiers; VirtualBox's
+Extension Pack is not free for commercial use; VMware is free for all use but
+ships under a proprietary EULA. Re-check before relying on any statement below.
+
+
+QUICK PICK
+----------
+  Default answer on any Linux box                 -> KVM + QEMU + libvirt
+  Want a web UI and a lab server                  -> Proxmox VE
+  Want isolation with containers and VMs together -> Incus (or LXD)
+  Must run a Type 2 app with a desktop UI         -> VirtualBox or VMware Workstation
+  Need microVMs for serverless/CI density         -> Firecracker or Cloud Hypervisor
+  Multi-tenant private cloud                      -> OpenStack (or OpenShift Virtualization)
+  Simplest possible "give me Ubuntu VMs"          -> Multipass
+
+
+------------------------------------------------------------------
+1. KVM + QEMU (+ libvirt / virt-manager)
+------------------------------------------------------------------
+Type      : Type 1 in practice (KVM is a kernel module; the host kernel is the
+            hypervisor). QEMU is the userspace device model. Often called
+            "hosted" rather than "native" - the distinction stops mattering.
+Cost      : Free, GPL. In every mainstream distro kernel.
+Front ends: virsh, virt-install, virt-manager, Cockpit (cockpit-machines),
+            GNOME Boxes. You do not need a GUI at all.
+
+Pros
+  - The performance baseline everything else is measured against. Near-native CPU
+    speed, virtio drivers, and a mature memory/IO path.
+  - In-tree: no kernel module to build, no DKMS, survives kernel updates.
+  - Free of licensing games, and completely scriptable: domain XML, virt-install
+    flags, cloud-init seed ISOs. Ideal for reproducible/automated builds.
+  - Full feature depth: snapshots (internal and external), live migration, CPU
+    pinning, hugepages, KSM, memory ballooning, nested virtualisation.
+  - Real device passthrough: VFIO/IOMMU for whole GPUs and PCIe devices, SR-IOV,
+    and vfio-user. This is the strongest GPU story on this list.
+  - Secure Boot + TPM: OVMF with a writable VARS file, swtpm for TPM 2.0. Windows
+    11 guests install cleanly once both are set up.
+  - Works headless on a server with no display server at all.
+  - Every serious orchestration layer (Proxmox, OpenStack, KubeVirt, Incus)
+    ultimately drives this same stack - skills transfer.
+
+Cons
+  - No single "the" UI. The stack is assembled from parts: qemu, libvirt, qemu-img,
+    virsh, swtpm, OVMF, virtio-win. You have to know which part owns which knob.
+  - Networking is the usual wall: default NAT, bridges, macvtap and libvirt's
+    default network all behave differently, and bridged networking on Wi-Fi is
+    genuinely broken (802.11 won't carry arbitrary MACs).
+  - GPU passthrough needs IOMMU enabled, correct grouping, a vBIOS in some cases,
+    and the host must not touch the device. Expect an afternoon, not ten minutes.
+  - XML editing is powerful but unforgiving; a malformed domain definition gives
+    you an obscure libvirt error rather than a hint.
+  - Desktop graphics without passthrough are limited to virtio-gpu (VirGL/Venus),
+    which is fine for a desktop but not for GPU compute or gaming.
+  - libvirt's default storage pool and network are convenient but people forget
+    they exist, then wonder where the disk went.
+
+Watch for: `virt-host-validate` and `kvm-ok` tell you quickly whether
+virtualisation and IOMMU are actually usable. Check before debugging anything else.
+
+
+------------------------------------------------------------------
+2. PROXMOX VE
+------------------------------------------------------------------
+Type      : Type 1 (Debian-based appliance on bare metal; KVM + LXC underneath)
+Cost      : Free (AGPL/GPL components). Paid subscription repos for stable updates
+            and support; the "no subscription" repo works but is less tested.
+
+Pros
+  - A complete, coherent product: web UI, API, clustering, HA, live migration,
+    snapshots, scheduled backups, ZFS, Ceph.
+  - Best option for a home lab or a rack server that runs 24/7 and hosts Windows
+    and Linux guests side by side.
+  - LXC containers and full VMs in the same interface - cheap workloads don't
+    need a whole VM.
+  - Proxmox Backup Server gives real deduplicated, encrypted backups.
+  - PCIe/GPU passthrough is a documented, GUI-supported flow, not a research
+    project.
+  - Excellent community documentation and a large answer base.
+
+Cons
+  - It expects to own the machine. Installing it wipes the host OS; you cannot
+    simply bolt it onto an existing desktop Linux install.
+  - Debian appliance mindset: the host is managed, opinionated and not your
+    daily-driver desktop. Mixing in desktop packages is discouraged.
+  - The subscription nag on every login, and enterprise repos need a paid key.
+  - Cluster and Ceph setup have real complexity and real failure modes; a bad
+    quorum configuration is an outage.
+  - Version upgrades are infrequent but significant events - plan them.
+  - Not a desktop-local tool: you work through a browser, not a local window.
+
+Best fit: a dedicated always-on VM host. Wrong fit for "I want a VM on my laptop".
+
+
+------------------------------------------------------------------
+3. XEN / XCP-NG (with Xen Orchestra)
+------------------------------------------------------------------
+Type      : Type 1
+Cost      : Free (XCP-ng, Xen Orchestra from source). Paid support and the
+            turnkey Xen Orchestra appliance are commercial.
+
+Pros
+  - Mature, security-focused Type 1 design: dom0 is a guest like any other, so a
+    compromised management VM is contained far better than a compromised KVM host.
+  - XCP-ng is a polished, Citrix-XenServer-compatible platform with a good web UI
+    (Xen Orchestra) covering backup, replication and pools.
+  - Strong multi-tenant track record; this lineage ran a lot of public cloud.
+  - Live migration, resource pools, and thin provisioning are first-class.
+  - Less attack surface in the host than a full Linux userland.
+
+Cons
+  - Smaller ecosystem and community than KVM by a wide margin; fewer tutorials,
+    fewer people who have debugged your exact problem.
+  - Windows guests need XenServer PV tools, and driver quality/hardware support
+    lags KVM.
+  - dom0 runs an older, deliberately frozen kernel - great for stability, bad news
+    for new hardware support.
+  - GPU passthrough exists but is more constrained than VFIO on KVM.
+  - The commercial boundary is confusing: what is free vs what needs a licence
+    takes reading.
+
+Choose it for isolation and a stable appliance, not for new-hardware support.
+
+
+------------------------------------------------------------------
+4. INCUS (and LXD)
+------------------------------------------------------------------
+Type      : Mixed - system containers (namespaces/cgroups) plus full QEMU VMs
+Cost      : Free, Apache 2.0. Incus is the community fork; LXD is Canonical's.
+
+Pros
+  - One command set, one API for both containers and VMs. `incus launch images:...`
+    and you have a machine in seconds.
+  - Huge prebuilt image server (Ubuntu, Debian, Fedora, Alpine, Windows images).
+  - Profiles, projects, quotas and snapshots make it pleasant for fleets of
+    small environments.
+  - VMs use QEMU/KVM underneath, so you keep the solid acceleration path.
+  - Cloud-init support out of the box; excellent for scripted, disposable setups.
+  - Remote/peer clustering is simple compared with OpenStack.
+
+Cons
+  - VM management is deliberately minimal: no PCI passthrough, no GPU passthrough,
+    limited device control. It is not a replacement for virt-manager.
+  - Windows guests work but are second-class (no proper virtio-win tooling flow).
+  - The Incus/LXD split created real fragmentation: tutorials and packages assume
+    one or the other, and mixing instructions breaks things.
+  - Snapshot/backup semantics differ from libvirt; storage drivers (ZFS, btrfs,
+    LVM, dir) behave differently and change what snapshots can do.
+  - Requires root-level daemon access; the security model is group-membership
+    based and coarse.
+
+Best fit: many small/medium environments, dev/test fleets, container-first work
+that occasionally needs a real kernel of its own.
+
+
+------------------------------------------------------------------
+5. ORACLE VIRTUALBOX (Linux host)
+------------------------------------------------------------------
+Type      : Type 2
+Cost      : Free (GPLv3 base). Extension Pack free for personal, educational and
+            evaluation use; commercial use needs an Oracle licence.
+
+Pros
+  - Familiar GUI, trivial to install, and the same VM format across platforms -
+    move a .vdi between a Linux, Windows and Intel-macOS host.
+  - Snapshots, clones, shared folders, seamless mode, host-only networks.
+  - USB passthrough via the Extension Pack; TPM 2.0 emulation since 7.0.
+  - Good choice when you specifically want a Type 2 app you can click through
+    rather than XML.
+  - Guest Additions give decent desktop integration (resize, clipboard, drag-drop).
+
+Cons
+  - Performance is the weakest of the mainstream options, especially disk IO.
+  - Historically fights KVM for VT-x: on kernels from 6.12 KVM grabs virtualisation
+    at module load, giving "VERR_VMX_IN_VMX_ROOT_MODE". VirtualBox 7.2.2+ (Intel)
+    and 7.2.6+ (AMD) acquire it through KVM's API instead, so keep it current, or
+    set `kvm.enable_virt_at_load=0`. Do not blacklist kvm - libvirt needs it.
+  - Still carries the same 7.2.x stability complaints seen on Windows when it is
+    pushed onto a shared/hosted virtualisation path.
+  - Extension Pack licensing for commercial use is easy to get wrong.
+  - 3D acceleration on Linux hosts is fragile across driver/kernel combinations.
+  - Kernel module (vboxdrv) must be rebuilt on kernel upgrades, and Secure Boot
+    needs a signed module (MOK enrolment).
+
+Watch for: `journalctl -k -b | grep vboxdrv` should say it enabled hardware
+virtualisation. If it doesn't, you are on the slow path and will feel it.
+
+
+------------------------------------------------------------------
+6. VMWARE WORKSTATION PRO (Linux host)
+------------------------------------------------------------------
+Type      : Type 2
+Cost      : Free for personal, educational and commercial use. No licence key.
+            Broadcom Support Portal account required to download.
+Hosts     : x86_64 only. Officially listed for recent Ubuntu/Fedora/SLES/openSUSE
+            releases; 26H1 added Ubuntu 26.04, Fedora 43/44, SLES 16, openSUSE 16.
+
+Pros
+  - The richest desktop-VM feature set on Linux: snapshot trees, clones, Unity,
+    shared folders, drag-and-drop, vTPM, Secure Boot.
+  - Best 3D acceleration of the Type 2 options, and the most polished
+    multi-monitor experience.
+  - Solid USB passthrough, easy device attach/detach.
+  - Free for commercial use now, which matters for work machines.
+  - Nested virtualisation and remote connections built in.
+  - Runs fine alongside KVM on the same host (it uses its own modules and only
+    takes VT-x while a VM runs).
+
+Cons
+  - Proprietary, closed source, and entirely at Broadcom's mercy for packaging,
+    host support and roadmap.
+  - The vmmon/vmnet modules are out-of-tree: kernel updates break them, and Secure
+    Boot requires signing them (MOK). 26H1 improved this but it is still the
+    number-one Linux install problem.
+  - Download friction: Broadcom account, profile screening, export-compliance
+    form. Approval has taken weeks for some users.
+  - No vendor support on the free tier.
+  - Officially supported host list is narrow and conservative; running it on an
+    unlisted distro/kernel is unsupported, not impossible.
+  - On Arm64 Linux hosts there is no Workstation Pro - do not plan around it.
+
+Note: Workstation Player is discontinued and superseded by the free Pro edition.
+
+
+------------------------------------------------------------------
+7. GNOME BOXES
+------------------------------------------------------------------
+Type      : Type 2 front end (drives QEMU/KVM or libvirt)
+Cost      : Free, GPL.
+
+Pros
+  - The fastest path from "I want a VM" to a running desktop in a GUI.
+  - Zero configuration: it picks sensible defaults, virtio, and SPICE display.
+  - Good for quick disposable test desktops on a workstation.
+  - Integrates with the GNOME desktop and can drive a remote libvirt host.
+
+Cons
+  - Not a management tool: no snapshots UI, no networking control, no passthrough,
+    no scripting.
+  - Opaque when it fails - it hides the libvirt/QEMU error that matters.
+  - Effectively GNOME-only; other desktops get nothing from it.
+  - Fine for one or two VMs, painful for a fleet.
+
+Treat Boxes as a launcher, not an architecture.
+
+
+------------------------------------------------------------------
+8. NAMED-ONLY / NICHE
+------------------------------------------------------------------
+  Multipass (Canonical)        One-command Ubuntu VMs on KVM (also macOS/Windows).
+                               Excellent for cloud-init-style dev sandboxes.
+                               Ubuntu guests only; no desktop, no passthrough.
+  Firecracker / Cloud        MicroVMs on KVM: no BIOS, no PCI, ~125 ms boot.
+  Hypervisor                 Built for density and multi-tenancy (the lineage
+                               behind AWS Lambda). Not for Windows desktops.
+  Kata Containers              Container runtime that puts each container in a
+                               microVM. Security without changing the k8s workflow.
+  KubeVirt / Harvester         VMs as Kubernetes objects. Harvester is the
+                               turnkey HCI appliance on top. Heavy if you just
+                               want a VM on one box.
+  OpenStack                    Full private-cloud IaaS: Nova (KVM), Cinder, Neutron.
+                               Right answer for multi-tenant clouds, absurd for
+                               one machine.
+  oVirt / OpenShift            oVirt is in decline; Red Hat steers VM users to
+  Virtualization               OpenShift Virtualization. Legacy installs persist,
+                               but do not start new work on oVirt.
+  Vagrant                      Not a hypervisor - drives libvirt, VirtualBox or
+                               others. Useful for shared lab definitions, skippable
+                               if you already script virt-install or Incus.
+  Docker / Podman              Containers, not VMs. Shared kernel: no isolation
+                               boundary worth the name, no Windows guests.
+  systemd-nspawn               Lightweight namespace containers. Great tool,
+                               not a hypervisor.
+  QEMU in TCG mode             Pure emulation, no KVM. 10-50x slower; only for
+                               other architectures (Arm on x64 and vice versa).
+  Bochs / 86Box / PCem         Legacy OS emulation. Useless for modern guests.
+
+Excluded on purpose: bhyve (FreeBSD), Proxmox as a desktop tool (see above), and
+cloud VMs (EC2/GCE/Azure) - those are other people's hypervisors.
+
+
+------------------------------------------------------------------
+CROSS-CUTTING FACTS THAT DECIDE MORE THAN THE CHOICE ITSELF
+------------------------------------------------------------------
+KVM is not optional. Every mainstream option here - libvirt, Proxmox, Incus,
+OpenStack, KubeVirt - sits on KVM/QEMU. Learning KVM well transfers everywhere.
+The genuine alternatives are Xen (XCP-ng) and the Type 2 apps.
+
+Check before you install anything:
+
+    kvm-ok                      # or: lsmod | grep kvm
+    lscpu | grep -i virtual     # "Virtualization: VT-x/AMD-V"
+    virt-host-validate          # libvirt's own readiness check
+    systemd-detect-virt         # am I already inside a VM?
+    dmesg | grep -i -e iommu -e dmAR   # passthrough only works with IOMMU on
+
+IOMMU matters more than the hypervisor choice if you care about GPUs. Without
+`intel_iommu=on iommu=pt` (or AMD's `amd_iommu=on`) in the kernel command line,
+VFIO passthrough is off the table and every GPU-in-VM plan dies. Check grouping
+with a script before buying hardware: a GPU sharing an IOMMU group with your boot
+NVMe cannot be cleanly detached.
+
+Windows guests on Linux need three things done properly, or nothing works:
+UEFI firmware (OVMF, with a per-VM writable VARS file for Secure Boot), a TPM 2.0
+(swtpm), and the virtio-win driver ISO (storage and network, injected at install
+time or loaded from the second CD). Miss the storage driver and Windows Setup
+simply reports no disk.
+
+Type 2 on Linux is not like Type 2 on Windows. There is no forced hypervisor
+there - KVM only holds VT-x while a VM is running - so VirtualBox and VMware can
+coexist, mostly. The historic pain was kernels from 6.12 grabbing virtualisation
+at module load; current VirtualBox (7.2.2+ Intel, 7.2.6+ AMD) and VMware 26H1
+handle this. If you are pinned to old packages, `kvm.enable_virt_at_load=0` is the
+targeted fix; blacklisting kvm breaks libvirt.
+
+Arm64 Linux hosts are well served by KVM and QEMU, and QEMU can emulate x86 guests
+if needed (slowly). VMware Workstation has no Arm64 Linux build; VirtualBox's Arm64
+support is newer and rougher.
+
+Backups are a hypervisor feature, not an afterthought. libvirt snapshots are not
+backups. Proxmox needs Proxmox Backup Server to be genuinely safe, and ZFS/btrfs
+snapshots only protect you against mistakes, not against a dead disk.
+
+
+------------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------------
+  Default, best-supported, fastest .......... KVM + QEMU + libvirt
+  Easiest full lab in a web UI ............. Proxmox VE
+  Best isolation model ..................... Xen / XCP-ng
+  One tool for containers and VMs .......... Incus
+  Scriptable microVMs at density ........... Firecracker / Cloud Hypervisor
+  Click-through desktop VMs ................ VMware Workstation Pro (free)
+  Free GUI fallback ........................ VirtualBox
+  Absolute simplest ........................ Multipass or GNOME Boxes
+
+The honest short version: on Linux, KVM is the answer and the question is only
+which layer you put on top of it - libvirt for a workstation, Proxmox for a
+server, Incus for fleets, OpenStack if you are building a cloud. VirtualBox and
+VMware exist for people who want a Type 2 app, and Xen exists for people who want
+the host compartmentalised. Everything else is packaging.
+
+
+Sources checked 2026-12-12:
+  - QEMU/KVM documentation: WHPX and accelerator backends, virtio, OVMF/swtpm
+  - Broadcom Workstation Pro 26H1 release notes (14 May 2026) and the VCF blog:
+    Linux host support list, free for commercial/educational/personal use
+  - Broadcom TechDocs: install Workstation Pro on a Linux host (bundle installer,
+    vmmon/vmnet modules, Secure Boot implications)
+  - VirtualBox changelog 7.2.x plus tickets #22248 and #141, issue #188:
+    KVM/kernel 6.12 VT-x conflict, KVM API path from 7.2.2 (Intel) / 7.2.6 (AMD)

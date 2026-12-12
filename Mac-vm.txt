@@ -1,0 +1,387 @@
+MAC HYPERVISORS - OPTIONS, PROS AND CONS
+========================================
+Compiled: 2026-12-12
+Scope   : tools that can host virtual machines on a Mac (Apple Silicon and Intel),
+          plus adjacent options. Same structure as W11-vm.txt and Linux-vm.txt.
+Format  : There is no Type 1 / Type 2 split worth arguing about on macOS. Every
+          practical option either drives Apple's own frameworks (Virtualization.framework,
+          Hypervisor.framework) or ships its own hypervisor. The real dividing lines
+          are: Apple Silicon vs Intel, and "supported product" vs "DIY stack".
+
+THE TWO FACTS THAT SHAPE EVERYTHING
+-----------------------------------
+1. ARCHITECTURE. On Apple Silicon, guests must be Arm64. Windows 11 Arm, Arm Linux,
+   Arm macOS. There is no supported way to run an x86 Windows or Linux guest, at all.
+   The only route to an x86 guest is software emulation (QEMU/UTM in TCG mode), which
+   is roughly 10-50x slower and unsuitable for real work.
+2. LICENCE. Apple's macOS SLA permits at most two (2) additional macOS instances in
+   VMs per Mac, for development, testing, macOS Server, or personal non-commercial
+   use. On Apple Silicon this is enforced in the kernel: the third macOS VM fails to
+   start with Virtualization.framework error "virtualMachineLimitExceeded". Linux and
+   Windows guests do not count toward that limit.
+
+Add a third fact: nested virtualisation is not available on Apple Silicon. Inside a
+Windows 11 Arm guest that means no WSL2, no Windows Sandbox, no VBS/Credential Guard,
+no Docker Desktop. Plan around it, not through it.
+
+
+QUICK PICK
+----------
+  Need Windows 11 Arm to just work, best performance -> Parallels Desktop
+  Free, official, good enough                         -> VMware Fusion Pro
+  Free, both Intel and Apple Silicon, most flexible   -> UTM
+  macOS VMs for CI / fleets                           -> Tart
+  Scriptable, headless, no vendor                     -> qemu-system-aarch64 (or UTM CLI)
+  Linux dev VMs for containers                        -> Lima, Colima, Docker Desktop
+  Isolated throwaway app testing                      -> UTM + a snapshot, or Parallels
+
+
+------------------------------------------------------------------
+1. PARALLELS DESKTOP
+------------------------------------------------------------------
+Type      : Commercial app; own hypervisor on top of Apple's frameworks
+Hosts     : Apple Silicon (M-series, and the A18 Pro per 26.3) and Intel Macs
+Cost      : Subscription, Standard ~$55/yr, Pro ~$66/yr, Business ~$97/yr. Standard
+            also sells a one-time licence (~$220) covering the current version only.
+            No subscription = no future macOS/Windows support updates.
+
+Pros
+  - Fastest and most polished Windows-on-Mac experience. Microsoft explicitly names
+    Parallels as the authorized solution for Windows 11 Arm on Apple Silicon.
+  - One-click Windows 11 Arm install, including downloading the image from Microsoft.
+  - Coherence mode: Windows apps appear as Mac windows, no desktop-in-a-window.
+  - Best device integration of anything here: shared clipboard, drag-and-drop, shared
+    folders, USB, printers, webcams, Touch ID/login integration.
+  - DirectX 11 (and 12 in current versions) via a paravirtualised GPU - the only
+    realistic route to Windows games and CAD on Apple Silicon.
+  - Snapshot, rollback and VM encryption are all in the product.
+  - CLI and CI tooling on Pro/Business; MDM/Jamf/Intune and SSO at Business+.
+  - v26 aligns version numbers with macOS and tracks Windows 11 25H2 support.
+
+Cons
+  - Costs money, every year, or you fall off OS support. No free tier beyond a trial.
+  - Standard Edition is capped at 8 GB vRAM and 4 vCPUs per VM - a real limit for
+    Docker-in-VM or heavy IDE work. Uncapping it means paying for Pro.
+  - Windows 11 Arm only on Apple Silicon. No Windows 10, no x86 Windows, no Linux
+    x86. Windows itself needs its own separate licence.
+  - Nested virtualisation absent, so no WSL2 or Windows Sandbox inside the guest.
+  - Closed source, subscription-gated features, and aggressive upsell from inside
+    the app.
+  - Apple Silicon resources are finite: a 16 GB MacBook Air cannot give a VM 8 GB
+    without the host swapping.
+
+Best fit: anyone who needs Windows on a Mac to be a non-event. Worst fit: someone
+who needs a scriptable hypervisor fleet or x86 guests.
+
+
+------------------------------------------------------------------
+2. VMWARE FUSION PRO
+------------------------------------------------------------------
+Type      : Free desktop hypervisor (Broadcom)
+Hosts     : Apple Silicon and Intel
+Cost      : Free for personal, educational AND commercial use since the Nov 2024
+            announcement, confirmed still true in 2026. No licence key. Broadcom
+            Support Portal account required to download.
+
+Pros
+  - Free, from a major vendor, with official Arm64 guest support (Windows 11 Arm,
+    Arm Linux, and macOS guests on Apple Silicon).
+  - Real VM features: snapshots, clones, vTPM, Secure Boot, encryption, custom
+    networking, USB passthrough.
+  - On Intel Macs it is a genuinely strong product: DirectX 11 for Windows guests,
+    Unity mode, VM import from Parallels/OVF.
+  - Familiar interface if you have used Workstation/ESXi; settings are explicit.
+  - Free means no per-seat accounting for a lab or a small team.
+
+Cons
+  - On Apple Silicon it is the weaker of the two commercial options: VMware Tools
+    for Windows Arm is deliberately minimal (vmxnet3 driver + basic 2D display).
+    No 3D acceleration, no Unity, no shared folders, no drag-and-drop, no copy/paste,
+    no time sync, no soft power operations, no vmrun. That is a big functional gap
+    versus Parallels, and it is not a bug - it is the documented feature set.
+  - Arm guests only on Apple Silicon; UEFI required, NVMe recommended, SATA only
+    where drivers exist; no IDE, no floppy.
+  - macOS guests are a licence minefield (see the 2-VM limit above), and Broadcom's
+    own compatibility KB has at times stated Arm macOS guests are not supported -
+    check the current Compatibility Guide before relying on it.
+  - Download friction: Broadcom account, profile screening, export-compliance form,
+    and a download page that is genuinely hard to navigate.
+  - No vendor support on the free tier.
+  - Broadcom's stewardship means roadmap and packaging uncertainty.
+
+Best fit: free Windows 11 Arm or Arm Linux with proper snapshots. Worst fit:
+graphics-heavy Windows work, which needs Parallels.
+
+
+------------------------------------------------------------------
+3. UTM
+------------------------------------------------------------------
+Type      : Free/open app; QEMU or Apple Virtualization.framework as the backend
+Hosts     : Apple Silicon and Intel, macOS Big Sur and later
+Cost      : Free from the project (GPL). The Mac App Store build is paid (~$10) as
+            a way to fund development and for convenience; it is the same app.
+
+Pros
+  - The most flexible free option on macOS: pick QEMU backend for device control and
+    emulation, or Virtualization.framework for native speed and Rosetta.
+  - Runs Arm guests natively on Apple Silicon AND still runs x86 guests on Intel Macs.
+  - Can emulate other architectures (x86 Windows on an M-series Mac, old PowerPC,
+    SPARC) via QEMU/TCG - slow, but it exists and nothing else offers it.
+  - Sandbox-friendly: no kernel extension needed on Apple Silicon.
+  - Good GUI, snapshot support, shared directories, USB and serial passthrough on
+    the QEMU backend, SPICE display options.
+  - Scriptable through the bundled `utmctl` - start/stop/list/clone VMs from a shell.
+  - Active, honest open-source project; the source is the documentation.
+
+Cons
+  - Two backends means two sets of quirks. Virtualization.framework gives speed but
+    limited emulated hardware (no custom devices); QEMU gives control but is slower
+    and more fragile.
+  - No GPU acceleration of any kind. A Windows Arm guest in UTM is a productivity
+    desktop, not a 3D machine.
+  - No vendor support; you debug with the QEMU log and GitHub issues.
+  - Windows 11 Arm install requires TPM and UEFI fiddling (UTM can do it, but it is
+    not one-click like Parallels).
+  - Guest integration (clipboard, shared folders) is weaker and more manual than
+    Parallels or VMware.
+  - Performance tuning is on you; defaults are conservative.
+
+Best fit: free, capable VMs including Windows 11 Arm, plus the only practical route
+to x86 guests on Apple Silicon. Worst fit: people who want zero configuration.
+
+
+------------------------------------------------------------------
+4. APPLE VIRTUALIZATION.FRAMEWORK (native, DIY)
+------------------------------------------------------------------
+Type      : First-party API in macOS (since macOS 11); a substrate, not a product
+Hosts     : Apple Silicon (Arm64 guests); also exists on Intel
+Cost      : Free with macOS.
+
+Pros
+  - Native and fastest path for Arm Linux and macOS guests: no third-party kernel
+    components, no entitlement fights, no vendor.
+  - Rosetta for Linux lets x86-64 Linux binaries run inside an Arm Linux VM - the
+    single most useful feature on this list for cross-architecture dev.
+  - virtio devices throughout: network, block, console, entropy, GPU (paravirtual).
+  - Saved VM state, shared directories, and (since macOS 27) USB passthrough.
+  - Backs most modern Mac tooling: UTM, Tart, Lima, Colima, Docker Desktop, MacVisor.
+  - Stable, documented, Apple-supported API - the least likely thing here to break
+    on an OS update.
+
+Cons
+  - It is an API. Out of the box there is no UI, no VM library, no snapshots, no
+    templates - you build or adopt a front end.
+  - No GPU or PCIe passthrough, ever. You get a paravirtualised display and that is
+    the end of it.
+  - Cannot run x86 guests, and cannot run more than two macOS guests at once.
+  - Arm64 only on Apple Silicon; no emulation fallback.
+  - Swift/Objective-C API surface means non-Apple developers bounce off it.
+  - Feature velocity is tied to macOS releases.
+
+Best fit: teams building on top of it (CI images, Mac fleet automation, container
+runtimes). Worst fit: anyone who wants to click "New VM".
+
+
+------------------------------------------------------------------
+5. TART
+------------------------------------------------------------------
+Type      : Open-source CLI on Virtualization.framework (Cirrus Labs)
+Hosts     : Apple Silicon only
+Cost      : Free, open source (Fair Core licence - free for most use, paid for
+            large commercial use; check the current terms).
+
+Pros
+  - Purpose-built for macOS and Linux VMs in CI: pull an image, run it, throw it away.
+  - Registry-based image distribution (`tart pull/push`) makes golden images as easy
+    as Docker images - genuinely the best workflow on macOS for this.
+  - Native Apple Silicon performance because it uses Virtualization.framework.
+  - Excellent for ephemeral test runners: clean VM per job, no contamination.
+  - Small, fast, scriptable, no GUI to fight.
+
+Cons
+  - Apple Silicon only; no Intel Macs.
+  - macOS guests only, or Linux; no Windows support at all.
+  - Same 2-macOS-VM platform cap as everything else on Virtualization.framework.
+  - CLI-only. No desktop, no interactive UI beyond VNC/SSH into the guest.
+  - Licence is not plain GPL: read it before commercial deployment at scale.
+
+Best fit: CI runners, reproducible macOS test environments, "herd of VMs" work.
+Worst fit: interactive desktop use, Windows.
+
+
+------------------------------------------------------------------
+6. ORACLE VIRTUALBOX (Mac host)
+------------------------------------------------------------------
+Type      : Type 2; own hypervisor (uses Apple's Hypervisor.framework on Arm)
+Hosts     : Apple Silicon 7.1+ (separate macOSArm64 package) and Intel
+Cost      : Free (GPLv3). Extension Pack: personal and educational use free;
+            commercial use needs an Oracle licence.
+
+Pros
+  - Free, familiar UI, and the same VM format as on Windows/Linux.
+  - Arm64 Linux and Windows 11 Arm guests work on Apple Silicon hosts, including
+    Arm64 guest additions for the newer Windows builds.
+  - Snapshots, clones, shared folders; VMSVGA graphics with experimental 3D via DXMT
+    on Arm hosts (7.2+).
+  - The only mainstream free option that is also a GUI on Intel Macs.
+  - Extension Pack adds USB 2/3, VRDP and encryption.
+
+Cons
+  - Apple Silicon support is comparatively young and clearly second-tier: guests must
+    be Arm64, only VMSVGA is supported, no unattended install, and Arm VM settings
+    lose the chipset picker, TPM configuration, PAE/NX and nested-virtualisation
+    options entirely.
+  - No TPM settings on Arm guests means Windows 11 provisioning is more manual than
+    on other platforms.
+  - Performance is behind Virtualization.framework-based tools and well behind
+    Parallels.
+  - 7.2.x has a trail of macOS-host fixes and regressions (Arm VM crashes, internal
+    networking, USB attach on macOS 26) - you are on a moving target.
+  - Intel Macs need kernel extensions and a security downgrade (reduced security,
+    kext approval) which Apple discourages and may eventually remove.
+  - Extension Pack licensing for commercial use is easy to get wrong.
+  - Guest Additions quality varies sharply by guest architecture.
+
+Best fit: free GUI VMs on an Intel Mac, or Arm Linux VMs if you already know
+VirtualBox. Worst fit: Windows 11 Arm as a daily driver.
+
+
+------------------------------------------------------------------
+7. QEMU (macOS host, HVF or TCG)
+------------------------------------------------------------------
+Type      : Free emulator/VMM; uses Apple's Hypervisor.framework (HVF) for acceleration
+Hosts     : Apple Silicon and Intel
+Cost      : Free, GPLv2. `brew install qemu`.
+
+Pros
+  - The most controllable option on macOS. Every device, firmware and CPU flag is a
+    command-line argument - ideal for a framework that generates VMs from config.
+  - HVF acceleration for matching-architecture guests keeps it fast; TCG gives
+    cross-architecture emulation when nothing else will.
+  - Can boot UEFI guests with OVMF/AAVMF, attach virtio devices, swtpm for TPM 2.0.
+  - Unbeatable for automation, testing and unusual hardware configurations.
+  - Scriptable end to end; no GUI needed, runs headless on a build agent.
+
+Cons
+  - No GUI at all. Display means VNC or a launcher app.
+  - On Apple Silicon, x86 guests fall back to TCG and are dramatically slow.
+  - Building a Windows 11 Arm VM by hand needs the Arm64 ISO, virtio drivers,
+    a TPM and the right firmware - hours of work, not minutes.
+  - macOS guest support through QEMU is poor; that is what Virtualization.framework,
+    Tart and UTM's VZ backend are for.
+  - No GPU acceleration; graphics are software-rendered.
+  - Easy to produce a VM that boots but performs badly without noticing which
+    accelerator actually engaged.
+
+Best fit: automated/reproducible builds and CI. Worst fit: desktop VMs.
+
+
+------------------------------------------------------------------
+8. NAMED-ONLY / ADJACENT
+------------------------------------------------------------------
+  Lima / Colima               Linux VMs for dev on macOS, using Virtualization.
+                               framework or QEMU. Colima is the container-runtime
+                               front end (docker/podman/k8s). Excellent, narrow.
+  Docker Desktop              GUI + daemon on a Linux VM (VZ or QEMU backend).
+                               Containers, not a general hypervisor; the VM is hidden.
+  Anka (Veertu)               Commercial macOS VM orchestration for CI on Apple
+                               Silicon, with a CLI and cluster support. Paid;
+                               overlaps Tart but with vendor support.
+  Orka (MacStadium)           Kubernetes-native macOS VMs on dedicated Mac hardware.
+                               Commercial/hosted, for CI fleets.
+  AWS EC2 Mac / Scaleway      Bare-metal Mac minis rented by the hour/day (EC2 has a
+  Apple Silicon instances     24h minimum). The only way to get many macOS VMs
+                               legally without owning many Macs. Not local.
+  Windows 365 / AVD           Cloud PC. The honest answer for "I need x86 Windows on
+                               my M-series Mac" - none of the local hypervisors can.
+  Corellium                   Arm virtualisation platform aimed at security research
+                               (iOS/Android, Linux). Commercial, niche, not a Mac
+                               desktop replacement.
+  CrossOver / Whisky / Wine   Translation layers, not VMs. Run some Windows apps with
+                               no Windows licence and no VM overhead - but no kernel,
+                               no drivers, and compatibility is per-app luck.
+  Bochs / 86Box               Legacy emulation on macOS. Irrelevant to modern guests.
+
+Excluded on purpose: Hyper-V, KVM, Proxmox, XCP-ng - none run on macOS. And iOS/iPadOS
+virtualisation is not permitted by Apple's licence on Mac hardware (that is Corellium's
+legal fight, not yours).
+
+
+------------------------------------------------------------------
+CROSS-CUTTING FACTS THAT DECIDE MORE THAN THE CHOICE ITSELF
+------------------------------------------------------------------
+The architecture wall is the whole game. On Apple Silicon, "which hypervisor" matters
+far less than "is my guest Arm". Windows 11 Arm runs x86/x64 apps through Microsoft's
+Prism emulation, and that works surprisingly well - but a guest OS that is itself x86
+cannot be virtualised, only emulated. Anything that says otherwise is QEMU/TCG in
+disguise.
+
+Nested virtualisation is simply absent on Apple Silicon. That single fact is why
+Windows 11 Arm guests cannot use WSL2, Windows Sandbox, VBS/Credential Guard, Docker
+Desktop, Android emulators or most "run a VM inside the VM" tooling. If your workload
+needs those, the answer is a cloud PC or a real PC, not a better hypervisor.
+
+Check the machine before you install anything:
+
+    uname -m                          # arm64 vs x86_64
+    sysctl -n kern.hv_support         # 1 = Hypervisor.framework available
+    system_profiler SPHardwareDataType  # chip, memory, model
+    sysctl -n hw.memsize              # bytes of RAM; VMs cannot exceed it
+
+Two macOS guests, system-wide. The counter lives in the XNU kernel and is shared by
+every app and every user on the Mac - Parallels and Tart draw from the same quota of
+two. Linux and Windows VMs are not counted. Do not plan a macOS-VM farm on one Mac.
+
+Windows licensing is separate and non-negotiable. Parallels does not include a Windows
+licence, and a Windows 11 Arm VM needs its own eligible licence. Microsoft's support
+statement covers Parallels Desktop on Apple Silicon specifically; other hypervisors
+work but are outside that documented configuration.
+
+Graphics: there is no GPU passthrough on Apple Silicon, by design. You get a
+paravirtualised display. macOS guests get real GPU acceleration through the framework;
+Windows guests get Parallels' DirectX 11/12 layer, VMware's basic 2D display, or
+nothing at all. If the workload is GPU-bound, the Mac is the wrong host.
+
+Intel Macs are a different, shrinking world. Kernel-extension hypervisors work but
+need reduced security and manual approval, x86 guests are fine, and Apple's long-term
+support for both the hardware and the kext model is clearly winding down. Prefer
+Virtualization.framework-based tools even there.
+
+Disk space and RAM are the real constraints on a laptop. A Windows 11 Arm VM wants
+64 GB+ of disk and 8 GB of RAM to be pleasant; macOS VMs want more. Snapshot chains
+in Parallels/VMware grow quietly and are the usual cause of "my Mac is full".
+
+
+------------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------------
+  Best Windows 11 Arm experience ....... Parallels Desktop (paid)
+  Best free, vendor-backed ............ VMware Fusion Pro
+  Most flexible free option ........... UTM
+  Best for CI / macOS images ........... Tart
+  Scriptable and headless ............. qemu-system-aarch64 with HVF
+  Linux dev environments .............. Lima / Colima
+  x86 Windows on Apple Silicon ........ nothing local; use Windows 365 or AVD
+
+The honest short version: on Apple Silicon the hypervisor choice is largely a
+question of how much polish you want to pay for. Parallels is the product, VMware
+Fusion is the free official alternative, UTM is the flexible open one, and
+everything good is standing on Apple's Virtualization.framework. The limits you will
+actually hit are architectural - no x86 guests, no nested virtualisation, two macOS
+VMs - and those are the same for every tool on this page.
+
+
+Sources checked 2026-12-12:
+  - Parallels Desktop 26 documentation: Windows versions per host architecture;
+    Microsoft-authorized status and its documented limitations (no nested virt,
+    no x86 drivers, DirectX caveats); edition feature and price table.
+  - Broadcom KB 315602 (Arm guests in Fusion on Apple silicon) and Fusion Pro 26H1
+    release notes: Arm64-only guests, minimal VMware Tools for Windows Arm, no 3D,
+    no shared folders; free for all use cases.
+  - Apple macOS SLA section 2B(iii) (two additional macOS instances; developer,
+    testing, Server or personal non-commercial use) plus the kernel-enforced limit
+    behind VZErrorDomain code 6.
+  - VirtualBox manual: Apple Silicon hosts and Arm host limitations (Arm64 guests
+    only, VMSVGA only, no TPM/chipset settings, no unattended install); 7.1/7.2
+    changelog for macOS Arm support and fixes.
+  - QEMU documentation: HVF acceleration and WHPX/other backends.

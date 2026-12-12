@@ -1,0 +1,296 @@
+WINDOWS 11 HYPERVISORS - OPTIONS, PROS AND CONS
+==============================================
+Compiled: 2026-12-12
+Scope   : tools that can run a Windows 11 (or any other) guest on a Windows 11 host
+          (x64 and Arm64), plus a few adjacent/off-host options for completeness.
+Format  : Type 1 = bare metal, runs on the hardware, host OS is itself a guest.
+          Type 2 = application on top of Windows.
+          "Hosted" = Microsoft's own hypervisor underneath (Hyper-V / WHPX / VBS).
+
+NOTE ON LICENSING: prices and licences change often. VMware went free for all use in
+2024-2025; VirtualBox's Extension Pack has a commercial-use restriction. Re-check
+before relying on any licensing statement below.
+
+
+QUICK PICK
+----------
+  Windows 11 Pro, want it built in, no install      -> Hyper-V
+  Windows 11 Home, want free and easy                -> VMware Workstation Pro (now free)
+  Want the most accurate/complex desktop features    -> VMware Workstation Pro
+  Need USB passthrough + snapshots, avoid Hyper-V    -> VirtualBox (native, Hyper-V off)
+  Need scriptable/automated VM creation for a product-> QEMU + WHPX
+  Need a throwaway environment in 20 seconds         -> Windows Sandbox
+  Win11 as a VM on a dedicated lab server            -> Proxmox VE or XCP-ng (bare metal)
+  No local hardware / managed desktop                -> Windows 365 / Azure Virtual Desktop
+
+
+------------------------------------------------------------------
+1. HYPER-V (Microsoft, built into Windows)
+------------------------------------------------------------------
+Type      : Type 1 (bare metal hypervisor, enabled as a Windows feature)
+Editions  : Windows 11 Pro, Enterprise, Education. NOT Home - edition-level block,
+            no registry workaround, it is not a hidden feature.
+Cost      : Included with the OS.
+
+Pros
+  - Free with Windows Pro; no installer, no account, no licence key.
+  - Type 1 performance: fastest option on a Windows host because it IS the host
+    hypervisor - no translation layer above it.
+  - Gen 2 VMs give UEFI + Secure Boot + vTPM, so Windows 11 guests install cleanly
+    without registry bypasses.
+  - Production checkpoints, dynamic memory, nested virtualisation, live migration.
+  - Full automation: PowerShell Hyper-V module, Hyper-V WMI, no GUI needed. Best
+    choice for scripted/repeatable VM builds.
+  - GPU-P (GPU partitioning) shares one GPU across VMs - useful for AI/ML guests;
+    hardware and driver support is limited, so verify your GPU first.
+  - Everything else Microsoft builds on it also works: WSL2, Windows Sandbox,
+    Docker Desktop, Dev Drive-style workflows.
+  - Microsoft-supported, security patches arrive through Windows Update.
+
+Cons
+  - Not available on Windows 11 Home at all.
+  - Enabling it turns the Windows hypervisor on permanently, which forces every
+    other Type 2 hypervisor (VirtualBox, and VMware in ULM mode) onto the slower
+    WHPX/NEM path. This is the single biggest source of "my VMs got slow" reports.
+  - No native USB passthrough. Enhanced Session Mode uses RDP, and RDP to a guest
+    breaks some workloads (audio, certain USB devices, some DRM).
+  - GUI tooling is basic; disk resize and networking are fiddly compared to
+    VMware/VirtualBox.
+  - Default virtual switch setup (External switch) can silently break host
+    networking, Wi-Fi bridging especially.
+  - Guest graphics are weak unless you have GPU-P; no 3D acceleration by default.
+  - Nested virtualisation needs CPU support plus explicit enabling; Windows 11
+    guests inside guests can be picky about CPU flags.
+  - Removing/rolling back means disabling the feature and a reboot - and that also
+    takes WSL2/Sandbox/Docker down with it.
+
+Watch for: VirtualBox/Vmware both detect "Hyper-V present" and warn. That warning
+is about performance, not crash risk (except VirtualBox 7.2.x, see below).
+
+
+------------------------------------------------------------------
+2. WINDOWS SANDBOX (Microsoft, built on Hyper-V)
+------------------------------------------------------------------
+Type      : Disposable lightweight VM (not a general-purpose VM manager)
+Editions  : Windows 11 Pro, Enterprise, Education. NOT Home.
+Cost      : Included.
+
+Pros
+  - Boots a clean, isolated Windows environment in ~15-20 seconds.
+  - Perfect for testing installers, untrusted files, "does this break Windows".
+  - Configurable with a .wsb file: mapped folders, startup script, networking,
+    vGPU, clipboard redirection.
+  - Nothing persists - closing it discards everything. Great safety property.
+
+Cons
+  - Not a VM manager: no snapshots, no saved state, no persistent machine.
+  - Needs Hyper-V/Virtual Machine Platform on, so it costs you the same Type 2
+    performance penalty on other hypervisors.
+  - No GPU unless you enable vGPU in the .wsb and the hardware supports it.
+  - Limited resources (defaults ~4 GB RAM, max configurable); not for real work.
+  - Requires a reboot to enable, and the host must reboot to recover if it wedges.
+
+
+------------------------------------------------------------------
+3. VMWARE WORKSTATION PRO (Broadcom)
+------------------------------------------------------------------
+Type      : Type 2
+Editions  : Any Windows 11 (runs on Home)
+Cost      : FREE for personal, educational AND commercial use since Nov 2024,
+            confirmed free for all use cases from March 2025. No licence key.
+            Requires a Broadcom Support Portal account to download.
+
+Pros
+  - Best desktop-VM feature set on Windows: snapshots with a UI tree, clones,
+    Unity mode, shared folders, drag-and-drop, host-guest file sharing.
+  - Strong 3D acceleration and a mature virtual GPU path - best of the Type 2
+    options for GUI work and light gaming/rendering.
+  - Excellent USB passthrough (2.0/3.x), easy device attach/detach.
+  - vTPM + Secure Boot, so Windows 11 guests install with no bypass tricks.
+  - Nested virtualisation supported.
+  - Coexists with Hyper-V/WSL2/VBS via ULM (User Level Monitor) - no need to
+    disable Hyper-V. The trade-off is reduced performance versus native VT-x.
+  - Now genuinely free including commercial use, which removes the old licensing
+    problem for business machines.
+
+Cons
+  - Download friction: Broadcom account, profile screening and an export-compliance
+    webform. Approval can take days to weeks. Wrong/"dummy" data delays it further.
+  - No vendor support at all on the free tier - community forums and KB only.
+  - Broadcom ownership means roadmap and packaging uncertainty; the brand and
+    download process have changed several times since 2023.
+  - In ULM mode (Hyper-V present) performance drops noticeably; nesting gets slow.
+  - Large installer, and it installs services/drivers that need admin rights.
+  - Tied to Broadcom's portal for every update - no simple in-app updater flow.
+  - Version numbering moved to a date scheme (e.g. 25H2, 26H1), which makes
+    finding "the current build" and its release notes less obvious.
+
+Legacy note: Workstation Player and Fusion Player reached end of sale in April
+2024 and are superseded by the now-free Pro editions. Don't build on Player.
+
+
+------------------------------------------------------------------
+4. ORACLE VIRTUALBOX
+------------------------------------------------------------------
+Type      : Type 2
+Editions  : Any Windows 11, including Home
+Cost      : Free (GPLv3 base). Extension Pack is free for personal, educational
+            and evaluation use; commercial use needs an Oracle licence.
+
+Pros
+  - Free and open source; one download, no account, works on Home.
+  - Very familiar UI, huge amount of tutorials and community answers.
+  - Snapshots, clones, shared folders, seamless mode, host-only networks.
+  - USB 2.0/3.0 passthrough via the Extension Pack.
+  - TPM 2.0 emulation since 7.0, so Windows 11 guests install normally.
+  - Best option when you must run a Type 2 hypervisor with Hyper-V force-disabled
+    and want native VT-x performance.
+  - Cross-platform: same VM format on Windows/Linux/macOS (Intel), easy to move.
+
+Cons
+  - Performance is the weakest of the mainstream options, especially I/O.
+  - VirtualBox 7.2.x has documented, still-open instability when Hyper-V/WHPX is
+    enabled: VM freezes, heartbeat stalls, ~114-second hangs. This is a real
+    blocker if you also need WSL2/Docker Desktop/Memory Integrity.
+  - The two paths conflict: native VT-x is fast but needs Hyper-V off; Hyper-V on
+    means the slow NEM/WHPX path. You cannot have both cleanly.
+  - Extension Pack licensing: commercial use is not free. Easy to get wrong.
+  - Graphics/3D support is limited and fragile; not for GPU work.
+  - Guest additions break on kernel updates and need periodic reinstalling.
+
+Watch for: if you see a green turtle icon in the VM status bar, you are on the
+slow NEM path (Hyper-V is on). That icon is the fastest diagnostic you have.
+
+
+------------------------------------------------------------------
+5. QEMU (+ WHPX on Windows)
+------------------------------------------------------------------
+Type      : Type 2 on Windows via WHPX; Type 1 when paired with KVM on Linux
+Editions  : Any Windows 11 (WHPX needs the "Windows Hypervisor Platform" feature)
+Cost      : Free, open source (GPLv2).
+
+Pros
+  - The most scriptable and automatable hypervisor on this list. Everything is a
+    command-line flag or a config file - ideal for a framework that generates VMs.
+  - Huge device/machine model coverage: q35, virt, virtio-*, NVMe, AHCI, many NICs.
+  - qcow2 snapshots, backing files, thin provisioning, overlay chains.
+  - WHPX gives hardware acceleration without disabling Hyper-V/WSL2/VBS, and works
+    on both x64 and Arm64 Windows.
+  - Can emulate other architectures (Arm64 Windows on an x64 host) - slow but real.
+  - Can boot a physical Windows install, or run without any install at all.
+  - Reproducible: the VM *is* its command line, which is exactly what you want for
+    version-controlled infrastructure.
+
+Cons
+  - No polished native Windows GUI. You are expected to drive it from a shell.
+  - Windows build quality is less consistent than the Linux build; drivers and
+    firmware (OVMF/AAVMF) must be sourced and wired up by hand.
+  - Windows 11 guests need virtio-win drivers injected (slipstreamed ISO or the
+    virtio-win CD) or Setup cannot see the disk.
+  - TPM 2.0 needs swtpm as a separate component; not bundled or obvious.
+  - TCG fallback (no WHPX) is very slow - 10-50x. You must verify WHPX actually
+    initialised rather than assume it from the command line.
+  - WHPX has known limits: legacy VGA modes are slow, MMX/SSE/AVX MMIO access is
+    unsupported, and some CPU models are rejected outright.
+  - Highest knowledge requirement of anything here; debugging is by log reading.
+
+Best fit: build systems, CI-style VM provisioning, and anything where the VM
+definition should live in a text file next to the code.
+
+
+------------------------------------------------------------------
+6. NAMED-ONLY / NICHE / NOT RECOMMENDED FOR WIN11 WORK
+------------------------------------------------------------------
+  Multipass (Canonical)      Hyper-V or VirtualBox backend, Ubuntu guests only.
+                             Fast and simple, but no Windows guests.
+  Docker Desktop + WSL2      Containers, not VMs. WSL2 itself is a lightweight
+                             utility VM on Hyper-V. Great for Linux dev, no
+                             Windows desktop, no full VM lifecycle control.
+  Vagrant                    Not a hypervisor - a wrapper that drives Hyper-V,
+                             VirtualBox or VMware. Useful for reproducible lab
+                             VMs, but adds a layer you can skip if you already
+                             script QEMU or PowerShell.
+  Proxmox VE / XCP-ng        Type 1 bare metal. Excellent for an always-on lab
+                             server with Windows 11 guests (VirtIO drivers, vTPM,
+                             snapshots, web UI). Requires wiping the Windows host.
+  Windows 365 / Azure VD     Cloud PC, no local hypervisor. Instant, managed,
+                             licensed monthly. Needs a subscription and constant
+                             network; not local, private or offline.
+  Bochs / 86Box / PCem       Full software emulation, aimed at legacy OSes.
+                             Useless for Windows 11 - orders of magnitude too slow.
+  Parallels / UTM / Fusion   macOS hosts only. Excluded here; note that Parallels
+                             is generally the fastest desktop hypervisor on Apple
+                             Silicon if the host is a Mac, not a PC.
+
+Excluded on purpose: Hyper-V Server (the free standalone product) is discontinued;
+use client Hyper-V on Pro or Windows Server instead. Application Guard has been
+retired and is not a general-purpose VM.
+
+
+------------------------------------------------------------------
+CROSS-CUTTING FACTS THAT DECIDE MORE THAN THE CHOICE ITSELF
+------------------------------------------------------------------
+Hyper-V is contagious. Once Hyper-V, Virtual Machine Platform, WSL2, Windows
+Sandbox, Docker Desktop or Memory Integrity (VBS/HVCI) is on, the Windows
+hypervisor owns virtualization. Every Type 2 hypervisor then runs through WHPX/NEM
+and gets slower. Turning it off is a reboot plus:
+
+    bcdedit /set hypervisorlaunchtype off
+
+and back on with "auto". Choose your side deliberately: native VT-x speed and no
+WSL2/Docker, or the Microsoft stack plus slower Type 2 VMs.
+
+Check guest requirements first. A Windows 11 guest wants UEFI, Secure Boot and
+TPM 2.0. Supported out of the box: Hyper-V (Gen 2 + vTPM), VMware Workstation Pro
+(vTPM), VirtualBox 7.0+ (TPM 2.0). QEMU needs swtpm configured by hand.
+
+Check hardware support before blaming software:
+
+    systeminfo            (Hyper-V requirements block at the end)
+    msinfo32              (OS edition, Secure Boot, virtualization enabled)
+    optionalfeatures.exe   (which virtualization features are actually on)
+
+Windows 11 Home limits you to VMware Workstation Pro, VirtualBox or QEMU. Hyper-V,
+Windows Sandbox and full Hyper-V Manager require Pro or higher. WSL2's Virtual
+Machine Platform does work on Home.
+
+Arm64 hosts (Snapdragon X etc.) are a thinner field: Hyper-V and QEMU/WHPX work,
+VirtualBox has an Arm64 build with known rough edges, VMware's Arm64 story is
+weaker. x64 guests on an Arm64 host run under emulation and are slow.
+
+USB passthrough ranking, best to worst: VMware > VirtualBox (with Extension Pack)
+> QEMU (device-level, manual) > Hyper-V (none).
+
+Graphics ranking for a Windows guest: VMware (best Type 2) > Hyper-V with GPU-P
+(best if your GPU qualifies) > QEMU virtio-gpu > VirtualBox.
+
+Licensing a Windows 11 guest is your problem, not the hypervisor's. Running a
+guest needs its own activation unless your Visual Studio subscription or volume
+agreement grants development rights. The hypervisor being free does not make the
+guest free.
+
+
+------------------------------------------------------------------
+SUMMARY
+------------------------------------------------------------------
+  Fastest on a Windows host ................ Hyper-V (Type 1)
+  Best features, now free .................. VMware Workstation Pro
+  Best free and no-account option .......... VirtualBox (with Hyper-V off)
+  Most scriptable / reproducible ........... QEMU + WHPX
+  Safest for untrusted files ............... Windows Sandbox
+  Least friction to start .................. VMware Workstation Pro on Home,
+                                            Hyper-V on Pro
+
+The honest short version: on Windows 11 Pro, start with Hyper-V. On Home, start
+with VMware Workstation Pro. Only install VirtualBox or QEMU if you deliberately
+need what they offer, because both fight with the Microsoft hypervisor stack.
+
+
+Sources checked 2026-12-12:
+  - Microsoft Learn: Install Hyper-V; Hyper-V system requirements
+    (confirms Pro/Enterprise/Education only, not Home)
+  - QEMU documentation: Windows Hypervisor Platform (WHPX) backend
+  - Broadcom KB 368667 / 368734 and VMware Desktop Hypervisor FAQ
+    (free for commercial, educational and personal use; no licence key)
+  - Oracle VirtualBox changelog 7.2.x and bug tracker issues #837, #972
+    (freezes/stalls under Hyper-V/WHPX on Windows 11 25H2, still open)
