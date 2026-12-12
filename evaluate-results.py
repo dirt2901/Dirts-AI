@@ -40,6 +40,7 @@ Launchers for each platform:
 """
 import argparse
 import csv
+import random
 import re
 import sys
 from datetime import datetime
@@ -51,6 +52,8 @@ GRADE_FILE = "eval-grades.csv"
 TEMPLATE_FILE = "eval-template.md"
 REPORT_FILE = "eval-report.md"
 PACK_FILE = "eval-input.md"
+KEY_FILE = "eval-key.csv"
+PROPOSAL_FILE = "eval-proposals.csv"
 PROMPT_FILE = "prompt.txt"
 
 GRADE_COLUMNS = ["model", "score", "verdict", "reason"]
@@ -399,11 +402,54 @@ def write_grades(run, rows):
     tmp.replace(run.grade_path)
 
 
-def build_pack(run, max_chars, keep_thinking):
-    models = collect_models(run)
+def verdict_for(score):
+    """Verdict implied by a score the owner types during review."""
+    if score >= 90:
+        return "correct"
+    if score >= 60:
+        return "partial"
+    return "incorrect"
+
+
+def ordered_for_pack(run, models, blind):
+    """Blind order: labels only, shuffled so list order cannot leak identity."""
+    if not blind:
+        return [(entry["model"], entry) for entry in models]
+    seed = sum(ord(char) for char in run.run_id) + len(models)
+    shuffled = list(models)
+    random.Random(seed).shuffle(shuffled)
+    return [("Model %02d" % (position + 1), entry)
+            for position, entry in enumerate(shuffled)]
+
+
+def write_key(run, ordered):
+    """Blind label -> real model. The grader must not open this while scoring."""
+    path = run.folder / KEY_FILE
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(["blind", "model", "status", "eval_rate", "file"])
+        for label, entry in ordered:
+            writer.writerow([label, entry["model"], entry["status"],
+                             entry["eval_rate"], entry["file"] or ""])
+    return path
+
+
+def read_key(run):
+    path = run.folder / KEY_FILE
+    if not path.is_file():
+        return {}
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        return {row["blind"]: row["model"] for row in csv.DictReader(handle)
+                if row.get("blind") and row.get("model")}
+
+
+def build_pack(run, models, ordered, max_chars, keep_thinking, blind):
     prompt = run.prompt
-    usable = [m for m in models if m["response"] or m["thinking"]]
-    silent = [m for m in models if not (m["response"] or m["thinking"])]
+    usable = [entry for _label, entry in ordered
+              if entry["response"] or entry["thinking"]]
+    silent = [entry for _label, entry in ordered
+              if not (entry["response"] or entry["thinking"])]
+    label_of = {entry["position"]: label for label, entry in ordered}
 
     lines = []
     lines.append("# Evaluation input - %s" % run.name)
@@ -444,15 +490,18 @@ def build_pack(run, max_chars, keep_thinking):
     lines.append("")
 
     lines.append("## Model outputs (%d)" % len(models))
-    for entry in models:
-        header = "### %d. %s" % (entry["position"], entry["model"])
+    for label, entry in ordered:
+        header = "### %s" % label
         facts = ["status=%s" % entry["status"]]
-        if entry["eval_rate"]:
-            facts.append("eval_rate=%s" % entry["eval_rate"])
-        if entry["file"]:
-            facts.append("file=%s" % entry["file"])
+        if not blind:
+            if entry["eval_rate"]:
+                facts.append("eval_rate=%s" % entry["eval_rate"])
+            if entry["file"]:
+                facts.append("file=%s" % entry["file"])
         if entry["notes"]:
             facts.append("notes=%s" % short(entry["notes"], 90))
+        lines.append("")
+        lines.append("---")
         lines.append("")
         lines.append(header)
         lines.append("`%s`" % ", ".join(facts))
@@ -487,7 +536,7 @@ def build_pack(run, max_chars, keep_thinking):
             lines.append(
                 "- %s - status=%s%s"
                 % (
-                    entry["model"],
+                    label_of[entry["position"]],
                     entry["status"],
                     (", notes=" + short(entry["notes"], 90)) if entry["notes"] else "",
                 )
@@ -516,7 +565,10 @@ def cmd_prepare(run, args):
         print("It will not be offered by the picker again.")
         return 0
 
-    pack = build_pack(run, args.max_chars, args.keep_thinking)
+    blind = not args.show_names
+    models = collect_models(run)
+    ordered = ordered_for_pack(run, models, blind)
+    pack = build_pack(run, models, ordered, args.max_chars, args.keep_thinking, blind)
     target = run.folder / PACK_FILE
     if target.exists() and not args.force:
         raise EvalError("%s already exists. Use --force to overwrite it." % target)
@@ -524,15 +576,18 @@ def cmd_prepare(run, args):
         print("Would write %s (%d characters)." % (target, len(pack)))
         return 0
     target.write_text(pack, encoding="utf-8", newline="\n")
-    models = collect_models(run)
+    key_path = write_key(run, ordered) if blind else None
     print("Run      : %s" % run.folder)
     print("Prompt   : %s" % short(run.prompt, 70))
     print("Models   : %d (%d with output)" % (len(models), sum(1 for m in models if m["response"])))
     print("Pack     : %s" % target)
+    if key_path:
+        print("Key      : %s" % key_path)
+        print("Blind    : names, sizes and speeds are hidden and the order is shuffled.")
+        print("           The grader must not open the key until the grades are written.")
     print("")
-    print("Next: ask the grader to read that file, write %s and %s into the same"
-          % (TEMPLATE_FILE, GRADE_FILE))
-    print("folder, then run:  evaluate-results.py --run \"%s\" --check --report" % run.folder)
+    print("Next: ask the grader to read the pack and write %s." % PROPOSAL_FILE)
+    print("Then review one model at a time:  evaluate-results.py --run \"%s\" --review" % run.folder)
     return 0
 
 
@@ -675,6 +730,108 @@ def cmd_mark_ungradable(runs, args):
     return 0
 
 
+def cmd_review(run, args):
+    """Step through one model at a time, accepting or overriding each proposal."""
+    if not sys.stdin.isatty():
+        raise EvalError("--review needs an interactive terminal.")
+    key = read_key(run)
+    if not key:
+        raise EvalError(
+            "No %s in %s. Prepare the run without --show-names first; reviewing by name "
+            "is not supported." % (KEY_FILE, run.folder))
+    proposal_path = run.folder / PROPOSAL_FILE
+    if not proposal_path.is_file():
+        raise EvalError("No %s. The grader writes proposals before a review." % PROPOSAL_FILE)
+    with proposal_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        proposals = list(csv.DictReader(handle))
+    if not proposals:
+        raise EvalError("%s has no rows." % proposal_path)
+
+    collected = collect_models(run)
+    models = {entry["model"]: entry for entry in collected}
+    order = [entry["model"] for entry in collected]
+
+    existing = {}
+    if run.grade_path.is_file():
+        for row in read_grades(run):
+            existing[(row.get("model") or "").strip()] = row
+
+    total = len(proposals)
+    done = sum(1 for row in proposals
+               if key.get((row.get("blind") or "").strip()) in existing)
+    print("Review   : %s" % run.folder)
+    print("Progress : %d of %d already graded" % (done, total))
+
+    accepted = overridden = skipped = 0
+    for row in proposals:
+        label = (row.get("blind") or "").strip()
+        model = key.get(label)
+        if not model:
+            print("\nSkipping %r: not in %s." % (label, KEY_FILE))
+            continue
+        if model in existing:
+            continue
+
+        entry = models.get(model, {})
+        answer = entry.get("response") or entry.get("thinking") or ""
+        shown = answer if args.show_chars <= 0 else answer[: args.show_chars]
+        print("\n" + "=" * 72)
+        print(label)
+        print("-" * 72)
+        print(shown if shown.strip() else "(no output)")
+        print("-" * 72)
+        print("proposed : score=%s  verdict=%s"
+              % (row.get("score") or "-", row.get("verdict") or "-"))
+        print("reason   : %s" % (row.get("reason") or "-"))
+        sys.stdout.write("\n[Enter] accept   [0-100] override score   [s] skip   [q] quit: ")
+        sys.stdout.flush()
+
+        typed = sys.stdin.readline()
+        if not typed:
+            print("\nInput closed; progress saved.")
+            break
+        choice = typed.strip().lower()
+        if choice == "q":
+            print("Stopped; progress saved.")
+            break
+        if choice == "s":
+            skipped += 1
+            continue
+
+        score = row.get("score") or ""
+        verdict = (row.get("verdict") or "").strip().lower()
+        if choice:
+            value = to_int(choice)
+            if value is None or not 0 <= value <= 100:
+                print("Not a whole number 0-100; skipped and nothing saved.")
+                skipped += 1
+                continue
+            score = str(value)
+            verdict = verdict_for(value)
+            overridden += 1
+        else:
+            accepted += 1
+
+        existing[model] = {
+            "model": model,
+            "score": score,
+            "verdict": verdict,
+            "reason": (row.get("reason") or "").strip(),
+        }
+        write_grades(run, [existing[name] for name in order if name in existing])
+        print("saved %d of %d" % (len(existing), total))
+
+    left = total - len(existing)
+    print("\n" + "-" * 72)
+    print("accepted %d, overridden %d, skipped %d, remaining %d"
+          % (accepted, overridden, skipped, left))
+    if left:
+        print("Run --review again to continue, or --check when the folder is complete.")
+    else:
+        print("Complete. Next:  --check --report")
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="evaluate-results.py",
@@ -690,6 +847,12 @@ def build_parser():
                         help="retire runs that have no prompt.txt")
     parser.add_argument("--report", action="store_true", help="write eval-report.md from the grades")
     parser.add_argument("--check", action="store_true", help="validate eval-grades.csv")
+    parser.add_argument("--review", action="store_true",
+                        help="step through proposals one model at a time")
+    parser.add_argument("--show-names", action="store_true",
+                        help="keep model names in the pack (blind by default)")
+    parser.add_argument("--show-chars", type=int, default=400, metavar="N",
+                        help="answer preview length during --review (0 = all; default 400)")
     parser.add_argument("--max-chars", type=int, default=1200, metavar="N",
                         help="clip each answer in the pack (0 = no limit; default 1200)")
     parser.add_argument("--keep-thinking", action="store_true",
@@ -714,6 +877,9 @@ def main(argv=None):
 
         if args.mark_ungradable:
             return cmd_mark_ungradable(runs, args)
+
+        if args.review:
+            return cmd_review(resolve_run(runs, args), args)
 
         if args.check or args.report:
             run = resolve_run(runs, args)

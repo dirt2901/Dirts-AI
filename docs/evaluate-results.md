@@ -9,9 +9,10 @@ script can compute.
 Grading is deliberately split into two halves so the spreadsheet is auditable:
 
 ```
-you  ->  evaluate-results.py            pick a run, get a pack
-grader -> reads eval-input.md            writes eval-template.md + eval-grades.csv
-you  ->  evaluate-results.py --check --report
+you     ->  evaluate-results.py          pick a run, get a blind pack
+grader  ->  reads eval-input.md          writes eval-proposals.csv
+you     ->  evaluate-results.py --review accept or override each score, one at a time
+you     ->  evaluate-results.py --check --report
 ```
 
 ## What a run folder is
@@ -43,10 +44,19 @@ for them.
 5. **Prepare the pack.** `eval-input.md` holds the prompt verbatim, the grading
    scale, and every model's answer, each clipped to `--max-chars` characters
    (default 1200; `0` for no limit, `--keep-thinking` adds reasoning).
-6. **Check the grades.** `--check` validates the spreadsheet: right columns,
+6. **Hide the identities.** By default the pack is **blind**: models appear as
+   `Model 01`, `Model 02`, … in a shuffled order, with no names, sizes, speeds or
+   file names, so the grader scores the answer rather than the reputation. The
+   mapping goes to `eval-key.csv`. `--show-names` turns this off.
+7. **Review one at a time.** `--review` walks the proposals model by model: it
+   shows the answer, the proposed score, verdict and reason, and waits for
+   `Enter` to accept, a number to override, `s` to skip or `q` to stop. Every
+   decision is written immediately, so a folder can be finished across several
+   sittings and picked up where it stopped.
+8. **Check the grades.** `--check` validates the spreadsheet: right columns,
    every model in the folder covered, scores whole numbers in 0-100, verdicts
    from the fixed set, a reason on every row.
-7. **Report.** `--report` writes `eval-report.md`: counts by verdict, the
+9. **Report.** `--report` writes `eval-report.md`: counts by verdict, the
    average, and a full ranking table.
 
 ## Command lines
@@ -70,6 +80,12 @@ python3 evaluate-results.py --mark-ungradable
 # validate the spreadsheet, then build the report
 python3 evaluate-results.py --run "<run folder>" --check --report
 
+# step through the proposals one model at a time (resumable)
+python3 evaluate-results.py --run "<run folder>" --review
+
+# score with model names visible instead of blind
+python3 evaluate-results.py 3 --show-names
+
 # scan a different results tree
 python3 evaluate-results.py --root C:\Users\dirt\tests\results
 ```
@@ -84,9 +100,11 @@ verdict:
 
 | File | Written by | Contents |
 | --- | --- | --- |
-| `eval-input.md` | this script | prompt, grading scale, every model's answer |
+| `eval-input.md` | this script | prompt, grading scale, every model's answer (blind by default) |
+| `eval-key.csv` | this script | `blind` label → real model; **the grader must not open it while scoring** |
+| `eval-proposals.csv` | the grader | `blind,score,verdict,reason` — one row per model |
 | `eval-template.md` | the grader | the reference answer the scores are measured against |
-| `eval-grades.csv` | the grader | `model,score,verdict,reason` |
+| `eval-grades.csv` | `--review` | `model,score,verdict,reason` — real names restored |
 | `eval-report.md` | this script (`--report`) | counts, average, ranking table |
 
 `eval-grades.csv` is also the "done" marker, which is why the picker can hide
@@ -110,6 +128,9 @@ criteria — the answer is.
 
 ## What it refuses to do
 
+- **It never reveals model names to the grader** unless `--show-names` is passed:
+  the pack carries `Model 01`, `Model 02`, … in a shuffled order, and the mapping
+  is kept in `eval-key.csv`.
 - **It never invents a prompt.** No `prompt.txt` means no grading, reported and
   optionally marked ungradable.
 - **It never guesses a score.** It writes the pack and validates grades; the

@@ -360,10 +360,13 @@ malformed; their timing columns are empty by design.
 ### Grading the answers
 
 Speed is not correctness. `evaluate-results.py` lists the runs that have not been
-graded yet, prepares the chosen one as `eval-input.md` (prompt plus every model's
-answer), and turns the resulting `eval-grades.csv` into `eval-report.md` with an
-average and a ranking. A folder holding `eval-grades.csv` counts as tested and is
-never offered again. Full detail: [docs/evaluate-results.md](docs/evaluate-results.md).
+graded yet, prepares the chosen one as a **blind** `eval-input.md` (prompt plus
+every model's answer, identities replaced by `Model 01`, `Model 02`, … in shuffled
+order), then `--review` walks the proposals one model at a time — Enter accepts, a
+number overrides, `q` stops and resumes later. The result is `eval-grades.csv`, and
+`--report` turns it into `eval-report.md` with an average and a ranking. A folder
+holding `eval-grades.csv` counts as tested and is never offered again. Full detail:
+[docs/evaluate-results.md](docs/evaluate-results.md).
 
 
 ## Notes
