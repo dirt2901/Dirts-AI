@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# ===========================================================================
+#  evaluate-results.mac
+#
+#  macOS launcher for evaluate-results.py. ".mac" is only a label: run it with
+#  bash, for example   bash evaluate-results.mac
+#  or make it executable once:
+#      chmod +x evaluate-results.mac && ./evaluate-results.mac
+#
+#  The script lists the Ollama runs that have not been graded yet, lets you
+#  pick one by number, and writes eval-input.md (the prompt plus every model's
+#  answer) for the grader. Runs already graded are never listed again, and a
+#  run without prompt.txt is reported instead of guessed at.
+#
+#  Examples:
+#    bash evaluate-results.mac
+#    bash evaluate-results.mac 2
+#    bash evaluate-results.mac --root ~/results
+#    bash evaluate-results.mac --mark-ungradable
+#    bash evaluate-results.mac --run "<run folder>" --check --report
+# ===========================================================================
+set -u
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+cd "$here" || exit 1
+
+if [ ! -f evaluate-results.py ]; then
+  printf 'Missing script: %s\n' "$here/evaluate-results.py" >&2
+  printf '\nExit code: 1\n'
+  exit 1
+fi
+
+python=""
+for candidate in python3 python; do
+  if command -v "$candidate" >/dev/null 2>&1 &&
+     "$candidate" -c 'import sys; raise SystemExit(0 if sys.version_info.major == 3 else 1)' >/dev/null 2>&1; then
+    python=$candidate
+    break
+  fi
+done
+if [ -z "$python" ]; then
+  printf 'Python 3 not found on PATH.\n' >&2
+  printf 'On macOS install it with:  brew install python3\n' >&2
+  printf 'or from https://python.org/downloads/\n' >&2
+  printf '\nExit code: 1\n'
+  exit 1
+fi
+
+"$python" evaluate-results.py "$@"
+code=$?
+
+printf '\n'
+if [ "$code" -ne 0 ]; then
+  printf 'Exit code: %s\n' "$code"
+else
+  printf 'Finished.\n'
+fi
+exit "$code"

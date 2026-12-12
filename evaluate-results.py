@@ -1,0 +1,753 @@
+#!/usr/bin/env python3
+"""Pick a result folder, prepare it for grading, and report the grades.
+
+An Ollama benchmark run writes one folder per run, named "<something>-outputs",
+holding one "N-<model>.txt" file per model. A grading spreadsheet is produced
+later by a grader that reads the prompt and each model's answer.
+
+This script does the mechanics around that grading, never the judging itself:
+
+  1. find every run folder under a results root,
+  2. hide the ones that already carry eval-grades.csv ("tested"),
+  3. let you pick one interactively, or pass --run,
+  4. require a prompt.txt before anything is graded - a run without one is
+     reported and, with --mark-ungradable, marked ungradable so it stops
+     appearing,
+  5. write eval-input.md: the prompt plus every model's answer, ready for the
+     grader (this harness's OpenCode agent) to read,
+  6. --report turns a finished eval-grades.csv into eval-report.md.
+
+Grading scale, fixed here so every run is comparable:
+    score   0-100, whole number
+    verdict correct | partial | incorrect | ungradable
+    reason  one line explaining the score
+
+The grader writes eval-grades.csv into the run folder. Its presence is what
+makes the folder "tested", so the picker never offers it again.
+
+Usage:
+    python3 evaluate-results.py
+    python3 evaluate-results.py 3
+    python3 evaluate-results.py --run C:\\path\\to\\ollama-run-...-outputs
+    python3 evaluate-results.py --all
+    python3 evaluate-results.py --mark-ungradable
+    python3 evaluate-results.py --run <folder> --report
+    python3 evaluate-results.py --run <folder> --check
+    python3 evaluate-results.py --root C:\\Users\\dirt\\tests\\results
+
+Launchers for each platform:
+    evaluate-results.bat / .sh / .mac
+"""
+import argparse
+import csv
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+GRADE_FILE = "eval-grades.csv"
+TEMPLATE_FILE = "eval-template.md"
+REPORT_FILE = "eval-report.md"
+PACK_FILE = "eval-input.md"
+PROMPT_FILE = "prompt.txt"
+
+GRADE_COLUMNS = ["model", "score", "verdict", "reason"]
+VERDICTS = ("correct", "partial", "incorrect", "ungradable")
+TESTED_VERDICTS = ("correct", "partial", "incorrect")
+
+THINKING_MARK = "--- thinking ---"
+RESPONSE_MARK = "--- response ---"
+OUTPUT_NAME = re.compile(r"^(\d+)-(.+)\.txt$", re.IGNORECASE)
+
+
+class EvalError(Exception):
+    pass
+
+
+def read_text(path):
+    return path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+
+
+def short(text, limit):
+    """One-line preview, safe for a list row."""
+    flat = " ".join(text.split())
+    if len(flat) <= limit:
+        return flat
+    return flat[: limit - 1].rstrip() + "\u2026"
+
+
+def normalise_model(name):
+    """Filename tag <-> model id. Files rename ':' and '/' to '_'."""
+    return name.replace(":", "_").replace("/", "_")
+
+
+def split_answer(text):
+    """Return (thinking, response) from a stored model output.
+
+    Newer runs write '--- thinking ---' and '--- response ---' sections; older
+    ones hold the answer alone.
+    """
+    thinking = ""
+    response = text
+    if RESPONSE_MARK in text:
+        head, _, tail = text.partition(RESPONSE_MARK)
+        response = tail
+        if THINKING_MARK in head:
+            thinking = head.partition(THINKING_MARK)[2]
+        else:
+            thinking = head
+    elif THINKING_MARK in text:
+        head, _, tail = text.partition(THINKING_MARK)
+        response = ""
+        thinking = tail
+    return thinking.strip(), response.strip()
+
+
+class Run:
+    """One run folder and everything needed to grade it."""
+
+    def __init__(self, folder, root):
+        self.folder = folder
+        self.root = root
+        try:
+            self.name = folder.relative_to(root).as_posix()
+        except ValueError:
+            self.name = folder.name
+        self.run_id = folder.name
+        if self.run_id.endswith("-outputs"):
+            self.run_id = self.run_id[: -len("-outputs")]
+        self.prompt_path = folder / PROMPT_FILE
+        self.grade_path = folder / GRADE_FILE
+        self.models = []
+
+    @property
+    def has_prompt(self):
+        return self.prompt_path.is_file()
+
+    @property
+    def tested(self):
+        return self.grade_path.is_file()
+
+    @property
+    def prompt(self):
+        return read_text(self.prompt_path).strip() if self.has_prompt else ""
+
+    @property
+    def csv_path(self):
+        sibling = self.folder.parent / (self.folder.name[: -len("-outputs")] + ".csv")
+        if sibling.is_file():
+            return sibling
+        base = self.folder.parent / (self.run_id + ".csv")
+        return base if base.is_file() else None
+
+
+def spreadsheet_rows(run):
+    """Rows from the run's metrics spreadsheet, keyed by model id."""
+    path = run.csv_path
+    if path is None:
+        return []
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            return list(csv.DictReader(handle))
+    except OSError:
+        return []
+
+
+def collect_models(run):
+    """Merge the output files with the spreadsheet rows.
+
+    The spreadsheet is the authority for status and metrics; files carry the
+    answers. A model can appear in either place and still be listed, because
+    a missing answer is itself something the grader must see.
+    """
+    by_tag = {}
+    for row in spreadsheet_rows(run):
+        model = (row.get("model") or "").strip()
+        if not model:
+            continue
+        by_tag[normalise_model(model)] = {
+            "model": model,
+            "index": to_int(row.get("run_index"), 0),
+            "file": None,
+            "status": (row.get("status") or "").strip() or "unknown",
+            "eval_rate": (row.get("eval_rate") or "").strip(),
+            "response_chars": (row.get("response_chars") or "").strip(),
+            "notes": (row.get("notes") or "").strip(),
+            "thinking": "",
+            "response": "",
+        }
+
+    for path in sorted(run.folder.glob("*.txt"), key=natural_key):
+        if path.name.lower() == PROMPT_FILE:
+            continue
+        match = OUTPUT_NAME.match(path.name)
+        if not match:
+            continue
+        index = int(match.group(1))
+        tag = match.group(2)
+        thinking, response = split_answer(read_text(path))
+        entry = by_tag.get(tag)
+        if entry is None:
+            entry = {
+                "model": tag.replace("_", ":"),
+                "index": index,
+                "file": None,
+                "status": "output only",
+                "eval_rate": "",
+                "response_chars": str(len(response)),
+                "notes": "",
+                "thinking": "",
+                "response": "",
+            }
+            by_tag[tag] = entry
+        entry["file"] = path.name
+        entry["thinking"] = thinking
+        entry["response"] = response
+
+    models = sorted(by_tag.values(), key=lambda m: (m["index"], m["model"].lower()))
+    for number, entry in enumerate(models, start=1):
+        entry["position"] = number
+    run.models = models
+    return models
+
+
+def natural_key(path):
+    match = OUTPUT_NAME.match(path.name)
+    return (int(match.group(1)), path.name.lower()) if match else (10**9, path.name.lower())
+
+
+def to_int(value, default=None):
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return default
+
+
+def discover(roots):
+    """Every run folder under the given roots, in a stable order."""
+    runs = []
+    seen = set()
+    for root in roots:
+        if not root.is_dir():
+            raise EvalError("Results root not found: %s" % root)
+        for folder in sorted(root.rglob("*-outputs")):
+            if not folder.is_dir():
+                continue
+            resolved = folder.resolve()
+            if resolved in seen:
+                continue
+            if not any(folder.glob("*.txt")):
+                continue
+            seen.add(resolved)
+            runs.append(Run(folder, root))
+    return runs
+
+
+def default_roots():
+    for candidate in (SCRIPT_DIR / "results", SCRIPT_DIR.parent / "results"):
+        if candidate.is_dir():
+            return [candidate.resolve()]
+    raise EvalError(
+        "No results folder found next to this script. Pass --root <results folder>."
+    )
+
+
+def partition(runs):
+    """Split runs into what can be picked, what is done, and what cannot grade."""
+    pickable, tested, blocked = [], [], []
+    for run in runs:
+        if run.tested:
+            tested.append(run)
+        elif run.has_prompt:
+            pickable.append(run)
+        else:
+            blocked.append(run)
+    return pickable, tested, blocked
+
+
+def describe(run):
+    fresh = collect_models(run)
+    preview = short(run.prompt, 58) if run.has_prompt else "(no prompt.txt)"
+    return "%-46s %2d models  \"%s\"" % (run.name, len(fresh), preview)
+
+
+def cmd_list(runs, show_all):
+    pickable, tested, blocked = partition(runs)
+    print("Results runs under:")
+    roots = sorted({str(run.root) for run in runs})
+    for root in roots:
+        print("  %s" % root)
+
+    if pickable:
+        print("\nUntested runs - pick one by number:")
+        for number, run in enumerate(pickable, start=1):
+            print("  %2d. %s" % (number, describe(run)))
+    else:
+        print("\nNothing left to grade: every run with a prompt.txt is already tested.")
+
+    if blocked:
+        print("\nCannot grade - no prompt.txt (%d):" % len(blocked))
+        for run in blocked:
+            print("      %s" % describe(run))
+        print("      Mark them ungradable so they stop appearing:  --mark-ungradable")
+
+    if tested:
+        print("\nAlready tested (hidden from the picker): %d" % len(tested))
+        if show_all:
+            for run in tested:
+                grades = summarise_grades(run.grade_path)
+                print("      %s  %s" % (run.name, grades))
+
+    print("\nNext:  evaluate-results.py <number>   then let the grader read eval-input.md")
+    return 0
+
+
+def summarise_grades(path):
+    try:
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+    except OSError:
+        return "grades unreadable"
+    scored = [to_int(row.get("score")) for row in rows]
+    scored = [value for value in scored if value is not None]
+    if not scored:
+        return "%d models, no scores" % len(rows)
+    return "%d models, average %.1f" % (len(rows), sum(scored) / len(scored))
+
+
+def resolve_run(runs, args):
+    if args.run:
+        folder = Path(args.run).expanduser()
+        if not folder.is_dir():
+            raise EvalError("Run folder not found: %s" % folder)
+        for run in runs:
+            if run.folder.resolve() == folder.resolve():
+                return run
+        root = folder.parent
+        while root.parent != root and not (root / "results").is_dir():
+            root = root.parent
+        return Run(folder.resolve(), root if root.is_dir() else folder.parent.resolve())
+
+    if args.number is None:
+        raise EvalError("Pick a number from the list, or pass --run <folder>.")
+    pickable, _tested, _blocked = partition(runs)
+    if not pickable:
+        raise EvalError("Nothing left to grade.")
+    if args.number < 1 or args.number > len(pickable):
+        raise EvalError(
+            "Pick a number between 1 and %d; %d is not in the list."
+            % (len(pickable), args.number)
+        )
+    return pickable[args.number - 1]
+
+
+def interactive_pick(runs):
+    pickable, tested, blocked = partition(runs)
+    if not pickable:
+        print("Nothing left to grade.")
+        if blocked:
+            print("%d run(s) have no prompt.txt: --mark-ungradable to retire them." % len(blocked))
+        return None
+    print("Untested runs:")
+    for number, run in enumerate(pickable, start=1):
+        print("  %2d. %s" % (number, describe(run)))
+    if blocked:
+        print("  (%d more have no prompt.txt and are not listed - see --mark-ungradable)" % len(blocked))
+    sys.stdout.write("\nNumber to grade (blank cancels): ")
+    sys.stdout.flush()
+    answer = sys.stdin.readline()
+    if not answer.strip():
+        print("Cancelled.")
+        return None
+    try:
+        choice = int(answer.strip())
+    except ValueError:
+        raise EvalError("'%s' is not a number." % answer.strip())
+    if choice < 1 or choice > len(pickable):
+        raise EvalError("Pick a number between 1 and %d." % len(pickable))
+    return pickable[choice - 1]
+
+
+def write_ungradable(run, dry_run=False):
+    """Retire a run that cannot be graded, so the picker stops offering it."""
+    models = collect_models(run)
+    if not models:
+        raise EvalError("No models found in %s; cannot mark it." % run.folder)
+    rows = [
+        {
+            "model": entry["model"],
+            "score": "",
+            "verdict": "ungradable",
+            "reason": "prompt.txt missing - nothing to grade against",
+        }
+        for entry in models
+    ]
+    if not dry_run:
+        write_grades(run, rows)
+    return len(rows)
+
+
+def write_grades(run, rows):
+    tmp = run.grade_path.with_suffix(".csv.tmp")
+    with tmp.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=GRADE_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row.get(key, "") for key in GRADE_COLUMNS})
+    tmp.replace(run.grade_path)
+
+
+def build_pack(run, max_chars, keep_thinking):
+    models = collect_models(run)
+    prompt = run.prompt
+    usable = [m for m in models if m["response"] or m["thinking"]]
+    silent = [m for m in models if not (m["response"] or m["thinking"])]
+
+    lines = []
+    lines.append("# Evaluation input - %s" % run.name)
+    lines.append("")
+    lines.append("Prepared %s by evaluate-results.py." % datetime.now().isoformat(timespec="seconds"))
+    lines.append("")
+    lines.append("- Run folder: `%s`" % run.folder)
+    lines.append("- Prompt file: `%s`" % run.prompt_path)
+    lines.append("- Models listed: %d (%d with output, %d without)" % (len(models), len(usable), len(silent)))
+    lines.append("- Scores go to `%s` and the report to `%s`." % (GRADE_FILE, REPORT_FILE))
+    lines.append("")
+    lines.append("## Prompt (verbatim)")
+    lines.append("")
+    lines.append("```text")
+    lines.append(prompt)
+    lines.append("```")
+    lines.append("")
+    lines.append("## How to grade this run")
+    lines.append("")
+    lines.append("Read the prompt, write the reference answer you would want (save it to")
+    lines.append("`%s`), then score every model below 0-100 for correctness against it:" % TEMPLATE_FILE)
+    lines.append("")
+    lines.append("| verdict | when |")
+    lines.append("|---|---|")
+    lines.append("| correct | answers the prompt fully and accurately |")
+    lines.append("| partial | right direction, but incomplete, vague or with a real error |")
+    lines.append("| incorrect | wrong, off-topic, refuses, or fails the task |")
+    lines.append("| ungradable | no usable output, or the model errored |")
+    lines.append("")
+    lines.append("Write `%s` with the columns: %s." % (GRADE_FILE, ", ".join(GRADE_COLUMNS)))
+    lines.append("Then run: `evaluate-results.py --run <this folder> --check --report`")
+    lines.append("")
+    lines.append("Notes for the grader:")
+    lines.append("")
+    lines.append("- A short answer can be right: a 23-byte `--- response --- 42` scores full marks.")
+    lines.append("- Judge the answer, not the length, the speed or the model size.")
+    lines.append("- An empty thinking section is not a failure; the response is what counts.")
+    lines.append("")
+
+    lines.append("## Model outputs (%d)" % len(models))
+    for entry in models:
+        header = "### %d. %s" % (entry["position"], entry["model"])
+        facts = ["status=%s" % entry["status"]]
+        if entry["eval_rate"]:
+            facts.append("eval_rate=%s" % entry["eval_rate"])
+        if entry["file"]:
+            facts.append("file=%s" % entry["file"])
+        if entry["notes"]:
+            facts.append("notes=%s" % short(entry["notes"], 90))
+        lines.append("")
+        lines.append(header)
+        lines.append("`%s`" % ", ".join(facts))
+        lines.append("")
+
+        response = entry["response"]
+        if response:
+            clipped = response if max_chars <= 0 else response[:max_chars]
+            if clipped != response:
+                clipped += "\n[... truncated; full text in the file]"
+            lines.append("```text")
+            lines.append(clipped)
+            lines.append("```")
+        else:
+            lines.append("(no response section in the file)")
+
+        if keep_thinking and entry["thinking"]:
+            thinking = entry["thinking"] if max_chars <= 0 else entry["thinking"][:max_chars]
+            lines.append("")
+            lines.append("<details><summary>thinking</summary>")
+            lines.append("")
+            lines.append("```text")
+            lines.append(thinking)
+            lines.append("```")
+            lines.append("")
+            lines.append("</details>")
+
+    if silent:
+        lines.append("")
+        lines.append("## Models with no output at all (%d)" % len(silent))
+        for entry in silent:
+            lines.append(
+                "- %s - status=%s%s"
+                % (
+                    entry["model"],
+                    entry["status"],
+                    (", notes=" + short(entry["notes"], 90)) if entry["notes"] else "",
+                )
+            )
+        lines.append("")
+        lines.append("Score these `ungradable` unless the status explains a recoverable answer.")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def cmd_prepare(run, args):
+    if run.tested and not args.force:
+        raise EvalError(
+            "%s is already tested (%s exists). Use --force to prepare it again."
+            % (run.folder, GRADE_FILE)
+        )
+    if not run.has_prompt:
+        if args.dry_run:
+            print("Would mark %s ungradable (no prompt.txt); models: %d"
+                  % (run.folder, len(collect_models(run))))
+            return 0
+        count = write_ungradable(run)
+        print("%s has no %s, so it cannot be graded." % (run.folder, PROMPT_FILE))
+        print("Marked all %d models ungradable in %s." % (count, run.grade_path))
+        print("It will not be offered by the picker again.")
+        return 0
+
+    pack = build_pack(run, args.max_chars, args.keep_thinking)
+    target = run.folder / PACK_FILE
+    if target.exists() and not args.force:
+        raise EvalError("%s already exists. Use --force to overwrite it." % target)
+    if args.dry_run:
+        print("Would write %s (%d characters)." % (target, len(pack)))
+        return 0
+    target.write_text(pack, encoding="utf-8", newline="\n")
+    models = collect_models(run)
+    print("Run      : %s" % run.folder)
+    print("Prompt   : %s" % short(run.prompt, 70))
+    print("Models   : %d (%d with output)" % (len(models), sum(1 for m in models if m["response"])))
+    print("Pack     : %s" % target)
+    print("")
+    print("Next: ask the grader to read that file, write %s and %s into the same"
+          % (TEMPLATE_FILE, GRADE_FILE))
+    print("folder, then run:  evaluate-results.py --run \"%s\" --check --report" % run.folder)
+    return 0
+
+
+def read_grades(run):
+    if not run.grade_path.is_file():
+        raise EvalError("No %s in %s" % (GRADE_FILE, run.folder))
+    with run.grade_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def cmd_check(run):
+    rows = read_grades(run)
+    problems = []
+    if not rows:
+        problems.append("the file has a header but no rows")
+    missing = [c for c in GRADE_COLUMNS if c not in (rows[0].keys() if rows else [])]
+    if missing:
+        problems.append("missing column(s): %s" % ", ".join(missing))
+
+    known = {normalise_model(entry["model"]) for entry in collect_models(run)}
+    seen = set()
+    for number, row in enumerate(rows, start=2):
+        model = (row.get("model") or "").strip()
+        verdict = (row.get("verdict") or "").strip().lower()
+        score = (row.get("score") or "").strip()
+        if not model:
+            problems.append("row %d: empty model" % number)
+            continue
+        key = normalise_model(model)
+        if key in seen:
+            problems.append("row %d: %s listed twice" % (number, model))
+        seen.add(key)
+        if known and key not in known:
+            problems.append("row %d: %s is not in the run folder" % (number, model))
+        if verdict not in VERDICTS:
+            problems.append("row %d: verdict '%s' is not one of %s"
+                            % (number, verdict, ", ".join(VERDICTS)))
+        elif verdict in TESTED_VERDICTS:
+            value = to_int(score)
+            if value is None:
+                problems.append("row %d: %s needs a whole-number score" % (number, model))
+            elif not 0 <= value <= 100:
+                problems.append("row %d: %s score %d is outside 0-100" % (number, model, value))
+        elif score:
+            problems.append("row %d: %s is ungradable but has score %s" % (number, model, score))
+        if not (row.get("reason") or "").strip():
+            problems.append("row %d: %s has no reason" % (number, model))
+
+    for key in sorted(known - seen):
+        problems.append("missing from grades: %s" % key)
+
+    if problems:
+        print("Problems in %s:" % run.grade_path)
+        for problem in problems:
+            print("  - %s" % problem)
+        return 1
+    print("%s looks valid: %d rows, all models covered." % (run.grade_path, len(rows)))
+    return 0
+
+
+def cmd_report(run):
+    rows = read_grades(run)
+    scored = []
+    ungradable = 0
+    for row in rows:
+        verdict = (row.get("verdict") or "").strip().lower()
+        score = to_int(row.get("score"))
+        if verdict == "ungradable" or score is None:
+            ungradable += 1
+            continue
+        scored.append((score, row))
+
+    scored.sort(key=lambda pair: (-pair[0], (pair[1].get("model") or "").lower()))
+    counts = {}
+    for _score, row in scored:
+        verdict = (row.get("verdict") or "").strip().lower()
+        counts[verdict] = counts.get(verdict, 0) + 1
+
+    average = sum(score for score, _row in scored) / len(scored) if scored else 0.0
+
+    lines = ["# Evaluation report - %s" % run.name, ""]
+    lines.append("Generated %s by evaluate-results.py."
+                 % datetime.now().isoformat(timespec="seconds"))
+    lines.append("")
+    lines.append("- Run folder: `%s`" % run.folder)
+    if run.has_prompt:
+        lines.append("- Prompt: %s" % short(run.prompt, 160))
+    lines.append("- Graded: %d, ungradable: %d" % (len(scored), ungradable))
+    if scored:
+        lines.append("- Average score: %.1f" % average)
+        lines.append("- Verdicts: " + ", ".join("%s %d" % (k, counts[k]) for k in sorted(counts)))
+    lines.append("")
+    lines.append("## Ranking")
+    lines.append("")
+    lines.append("| # | model | score | verdict | reason |")
+    lines.append("|---|---|---|---|---|")
+    for rank, (score, row) in enumerate(scored, start=1):
+        reason = (row.get("reason") or "").replace("|", "/").strip()
+        lines.append("| %d | %s | %d | %s | %s |"
+                     % (rank, row.get("model", ""), score,
+                        (row.get("verdict") or "").strip(), reason))
+
+    if ungradable:
+        lines.append("")
+        lines.append("## Ungradable")
+        lines.append("")
+        for row in rows:
+            if (row.get("verdict") or "").strip().lower() == "ungradable":
+                reason = (row.get("reason") or "").replace("|", "/").strip()
+                lines.append("- %s - %s" % (row.get("model", ""), reason))
+
+    lines.append("")
+    target = run.folder / REPORT_FILE
+    target.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    print("Wrote %s" % target)
+    if scored:
+        print("Graded %d, ungradable %d, average %.1f" % (len(scored), ungradable, average))
+        best = scored[0]
+        worst = scored[-1]
+        print("Best : %s (%d)" % (best[1].get("model", ""), best[0]))
+        print("Worst: %s (%d)" % (worst[1].get("model", ""), worst[0]))
+    else:
+        print("No scored rows yet.")
+    return 0
+
+
+def cmd_mark_ungradable(runs, args):
+    _pickable, _tested, blocked = partition(runs)
+    if not blocked:
+        print("Every run either has a prompt.txt or is already marked.")
+        return 0
+    for run in blocked:
+        if args.dry_run:
+            print("Would mark %s ungradable (%d models)."
+                  % (run.name, len(collect_models(run))))
+            continue
+        count = write_ungradable(run)
+        print("Marked %s ungradable (%d models)." % (run.name, count))
+    print("These runs will not be offered again.")
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="evaluate-results.py",
+        description="Pick an untested Ollama run, prepare it for grading, and report grades.",
+    )
+    parser.add_argument("number", nargs="?", type=int,
+                        help="number from the untested list to prepare")
+    parser.add_argument("--root", action="append", metavar="PATH",
+                        help="results folder to scan (repeatable; default: next to this script)")
+    parser.add_argument("--run", metavar="PATH", help="run folder to act on directly")
+    parser.add_argument("--all", action="store_true", help="also list runs already tested")
+    parser.add_argument("--mark-ungradable", action="store_true",
+                        help="retire runs that have no prompt.txt")
+    parser.add_argument("--report", action="store_true", help="write eval-report.md from the grades")
+    parser.add_argument("--check", action="store_true", help="validate eval-grades.csv")
+    parser.add_argument("--max-chars", type=int, default=1200, metavar="N",
+                        help="clip each answer in the pack (0 = no limit; default 1200)")
+    parser.add_argument("--keep-thinking", action="store_true",
+                        help="include thinking text in the pack")
+    parser.add_argument("--force", action="store_true", help="overwrite an existing pack")
+    parser.add_argument("--dry-run", action="store_true", help="report what would change")
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.report and args.check:
+        pass  # check first, then report
+    if args.mark_ungradable and (args.number is not None or args.run):
+        parser.error("--mark-ungradable works on every run; drop the number / --run.")
+
+    try:
+        roots = [Path(item).expanduser().resolve() for item in args.root] if args.root else default_roots()
+        runs = discover(roots)
+
+        if args.mark_ungradable:
+            return cmd_mark_ungradable(runs, args)
+
+        if args.check or args.report:
+            run = resolve_run(runs, args)
+            code = 0
+            if args.check:
+                code = cmd_check(run)
+            if args.report:
+                if code == 0:
+                    cmd_report(run)
+                else:
+                    print("Report not written: fix the problems above first.")
+            return code
+
+        if args.number is not None or args.run:
+            return cmd_prepare(resolve_run(runs, args), args)
+
+        if args.all:
+            return cmd_list(runs, True)
+
+        if not sys.stdin.isatty():
+            return cmd_list(runs, False)
+
+        run = interactive_pick(runs)
+        if run is None:
+            return 0
+        return cmd_prepare(run, args)
+
+    except EvalError as problem:
+        print("evaluate-results: %s" % problem, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nCancelled.", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

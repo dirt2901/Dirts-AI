@@ -14,6 +14,7 @@ does in order, how to run it, and what it refuses to do.
 | [model-lists.md](model-lists.md) | `models-tiny.txt`, `models-small.txt`, `models-large.txt` |
 | [outputs.md](outputs.md) | the four files a run writes, all 27 CSV columns, exit codes |
 | [safety.md](safety.md) | every guarantee, where it is enforced, and how it was tested |
+| [evaluate-results.md](evaluate-results.md) | `evaluate-results.py`: pick an ungraded run, prepare it for grading, validate and report the scores |
 
 ## The shape of the set
 

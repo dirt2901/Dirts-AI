@@ -357,6 +357,15 @@ malformed; their timing columns are empty by design.
 - Thinking models can emit hundreds or thousands of tokens for a "short"
   request, so `total_s` is often output length rather than model speed.
 
+### Grading the answers
+
+Speed is not correctness. `evaluate-results.py` lists the runs that have not been
+graded yet, prepares the chosen one as `eval-input.md` (prompt plus every model's
+answer), and turns the resulting `eval-grades.csv` into `eval-report.md` with an
+average and a ranking. A folder holding `eval-grades.csv` counts as tested and is
+never offered again. Full detail: [docs/evaluate-results.md](docs/evaluate-results.md).
+
+
 ## Notes
 
 - Timings are hardware-specific, and one run per model is indicative, not

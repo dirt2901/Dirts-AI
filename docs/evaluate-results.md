@@ -1,0 +1,134 @@
+# evaluate-results.py
+
+Picks an Ollama run that has not been graded yet, prepares it for grading, and
+turns the grades into a report. It does **not** judge the answers: the judging is
+done by the grader that reads the prepared file (in this installation, the
+OpenCode agent), because correctness is a judgement call rather than something a
+script can compute.
+
+Grading is deliberately split into two halves so the spreadsheet is auditable:
+
+```
+you  ->  evaluate-results.py            pick a run, get a pack
+grader -> reads eval-input.md            writes eval-template.md + eval-grades.csv
+you  ->  evaluate-results.py --check --report
+```
+
+## What a run folder is
+
+An Ollama benchmark run writes one folder per run:
+
+```
+<results>/<machine>/<task>/ollama-run-<runid>-outputs/
+    prompt.txt                 the prompt, when the run recorded one
+    N-<model>.txt              one file per model, answer (+ thinking) inside
+<results>/<machine>/<task>/ollama-run-<runid>.csv     the metrics
+<results>/<machine>/<task>/ollama-run-<runid>.done
+<results>/<machine>/<task>/ollama-run-<runid>-failed.txt
+```
+
+Only folders whose name ends in `-outputs` and that contain at least one `.txt`
+file are treated as runs. Older runs have no `prompt.txt`; nothing is invented
+for them.
+
+## What it does, in order
+
+1. **Find runs.** Walk the results root (`--root`, repeatable; default is the
+   `results` folder beside this script), collecting every `*-outputs` folder.
+2. **Hide what is done.** A folder counts as tested when it holds
+   `eval-grades.csv`. Tested folders are never offered again.
+3. **Separate what cannot be graded.** A folder with no `prompt.txt` is reported
+   separately, with `--mark-ungradable` to retire it.
+4. **Let you pick.** Numbered list, one prompt preview per row; blank cancels.
+5. **Prepare the pack.** `eval-input.md` holds the prompt verbatim, the grading
+   scale, and every model's answer, each clipped to `--max-chars` characters
+   (default 1200; `0` for no limit, `--keep-thinking` adds reasoning).
+6. **Check the grades.** `--check` validates the spreadsheet: right columns,
+   every model in the folder covered, scores whole numbers in 0-100, verdicts
+   from the fixed set, a reason on every row.
+7. **Report.** `--report` writes `eval-report.md`: counts by verdict, the
+   average, and a full ranking table.
+
+## Command lines
+
+```sh
+# list what is left to grade (also the default with no arguments)
+python3 evaluate-results.py
+
+# include the runs already tested, with their averages
+python3 evaluate-results.py --all
+
+# prepare run number 3 from the list
+python3 evaluate-results.py 3
+
+# work on a folder directly, wherever it lives
+python3 evaluate-results.py --run "<run folder>"
+
+# retire runs that have no prompt.txt so they stop appearing
+python3 evaluate-results.py --mark-ungradable
+
+# validate the spreadsheet, then build the report
+python3 evaluate-results.py --run "<run folder>" --check --report
+
+# scan a different results tree
+python3 evaluate-results.py --root C:\Users\dirt\tests\results
+```
+
+`--dry-run` reports what would change and writes nothing. `--force` overwrites an
+existing `eval-input.md`.
+
+## Files it writes, and where
+
+Everything goes **into the run folder being graded**, so a folder carries its own
+verdict:
+
+| File | Written by | Contents |
+| --- | --- | --- |
+| `eval-input.md` | this script | prompt, grading scale, every model's answer |
+| `eval-template.md` | the grader | the reference answer the scores are measured against |
+| `eval-grades.csv` | the grader | `model,score,verdict,reason` |
+| `eval-report.md` | this script (`--report`) | counts, average, ranking table |
+
+`eval-grades.csv` is also the "done" marker, which is why the picker can hide
+finished runs without a separate database.
+
+## The grading scale
+
+| Verdict | Meaning |
+| --- | --- |
+| `correct` | answers the prompt fully and accurately |
+| `partial` | right direction, but incomplete, vague or with a real error |
+| `incorrect` | wrong, off-topic, refuses, or fails the task |
+| `ungradable` | no usable output, or the model errored |
+
+`score` is a whole number, 0-100, required for `correct`/`partial`/`incorrect`
+and blank for `ungradable`. `--check` enforces all of that.
+
+A short answer can be right: a 23-byte `--- response --- 42` is a full-marks
+answer to "what is 17 + 25". Length, speed and model size are not scoring
+criteria — the answer is.
+
+## What it refuses to do
+
+- **It never invents a prompt.** No `prompt.txt` means no grading, reported and
+  optionally marked ungradable.
+- **It never guesses a score.** It writes the pack and validates grades; the
+  judgement is recorded by the grader with a reason on every row.
+- **It never re-offers a tested run** while the grades file is present. Delete
+  `eval-grades.csv` to make a folder testable again.
+- **It does not touch other branches, other projects, or anything outside the
+  run folder** it was pointed at.
+- **It writes nothing without a pick,** except with `--mark-ungradable`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | listed, prepared, checked, reported, or cancelled with a blank line |
+| `1` | problem: missing root, bad number, already tested, invalid grades |
+| `2` | interrupted (Ctrl-C) |
+
+## Requirements
+
+Python 3.7 or newer, standard library only. No Ollama connection is needed —
+everything is read from the run folders on disk.
