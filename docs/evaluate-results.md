@@ -114,6 +114,7 @@ verdict:
 | `eval-template.md` | the grader | the reference answer the scores are measured against |
 | `eval-grades.csv` | `--review` | `model,score,verdict,reason` — real names restored |
 | `eval-report.md` | this script (`--report`) | counts, average, ranking table |
+| `eval-skip.txt` | you | runs to leave alone (one substring per line) |
 
 `eval-grades.csv` is also the "done" marker, which is why the picker can hide
 finished runs without a separate database.
@@ -166,6 +167,26 @@ proves liveness:
 If `last change` keeps climbing while `graded` stays put, nothing is happening — that
 is real information, not a hang. `--review` also prints `[n of total]` on every model
 so you always know where you are.
+
+## Deferred runs (`eval-skip.txt`)
+
+Some tasks cannot be judged by reading an answer. Building a compiler in gforth is
+the example: whether the code works is a question for a compiler and a test harness,
+not for a reader. Those runs are **deferred** rather than scored on a text skim.
+
+`eval-skip.txt` holds one substring per line, matched case-insensitively against the
+run's path **and** its prompt text (the prompt matters: the gforth run's folder name
+says nothing about gforth). Comments start with `#`.
+
+A deferred run:
+
+- never appears in the picker,
+- is listed separately as `Deferred - matched a line in eval-skip.txt`,
+- shows as `deferred (skip pattern: ...)` in `--status`,
+- is never touched by `--mark-ungradable`, and
+- is refused by prepare with exit 1 unless `--force` is given.
+
+Delete the line when you have a better way to test those tasks.
 
 ## What it refuses to do
 

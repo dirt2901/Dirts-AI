@@ -55,6 +55,7 @@ REPORT_FILE = "eval-report.md"
 PACK_FILE = "eval-input.md"
 KEY_FILE = "eval-key.csv"
 PROPOSAL_FILE = "eval-proposals.csv"
+SKIP_FILE = "eval-skip.txt"
 PROMPT_FILE = "prompt.txt"
 
 GRADE_COLUMNS = ["model", "score", "verdict", "reason"]
@@ -124,6 +125,7 @@ class Run:
             self.run_id = self.run_id[: -len("-outputs")]
         self.prompt_path = folder / PROMPT_FILE
         self.grade_path = folder / GRADE_FILE
+        self.skip_pattern = None
         self.models = []
 
     @property
@@ -258,17 +260,45 @@ def default_roots():
     )
 
 
+def load_skips():
+    """Patterns from eval-skip.txt: one substring per line, # starts a comment."""
+    path = SCRIPT_DIR / SKIP_FILE
+    if not path.is_file():
+        return []
+    patterns = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        text = line.strip()
+        if text and not text.startswith("#"):
+            patterns.append(text.lower())
+    return patterns
+
+
+def apply_skips(runs, patterns):
+    """Mark runs the owner wants left alone. Matched against path and prompt."""
+    for run in runs:
+        haystack = run.name.lower()
+        if run.has_prompt:
+            haystack += "\n" + run.prompt.lower()
+        for pattern in patterns:
+            if pattern in haystack:
+                run.skip_pattern = pattern
+                break
+    return runs
+
+
 def partition(runs):
-    """Split runs into what can be picked, what is done, and what cannot grade."""
-    pickable, tested, blocked = [], [], []
+    """Split runs into what can be picked, what is done, what cannot grade, what is deferred."""
+    pickable, tested, blocked, skipped = [], [], [], []
     for run in runs:
         if run.tested:
             tested.append(run)
+        elif run.skip_pattern:
+            skipped.append(run)
         elif run.has_prompt:
             pickable.append(run)
         else:
             blocked.append(run)
-    return pickable, tested, blocked
+    return pickable, tested, blocked, skipped
 
 
 def describe(run):
@@ -278,7 +308,7 @@ def describe(run):
 
 
 def cmd_list(runs, show_all):
-    pickable, tested, blocked = partition(runs)
+    pickable, tested, blocked, skipped = partition(runs)
     print("Results runs under:")
     roots = sorted({str(run.root) for run in runs})
     for root in roots:
@@ -296,6 +326,12 @@ def cmd_list(runs, show_all):
         for run in blocked:
             print("      %s" % describe(run))
         print("      Mark them ungradable so they stop appearing:  --mark-ungradable")
+
+    if skipped:
+        print("\nDeferred - matched a line in %s (%d):" % (SKIP_FILE, len(skipped)))
+        for run in skipped:
+            print("      %s  [skip pattern: %s]" % (describe(run), run.skip_pattern))
+        print("      Edit %s to grade them." % SKIP_FILE)
 
     if tested:
         print("\nAlready tested (hidden from the picker): %d" % len(tested))
@@ -336,7 +372,7 @@ def resolve_run(runs, args):
 
     if args.number is None:
         raise EvalError("Pick a number from the list, or pass --run <folder>.")
-    pickable, _tested, _blocked = partition(runs)
+    pickable, _tested, _blocked, _skipped = partition(runs)
     if not pickable:
         raise EvalError("Nothing left to grade.")
     if args.number < 1 or args.number > len(pickable):
@@ -348,7 +384,7 @@ def resolve_run(runs, args):
 
 
 def interactive_pick(runs):
-    pickable, tested, blocked = partition(runs)
+    pickable, tested, blocked, skipped = partition(runs)
     if not pickable:
         print("Nothing left to grade.")
         if blocked:
@@ -359,6 +395,8 @@ def interactive_pick(runs):
         print("  %2d. %s" % (number, describe(run)))
     if blocked:
         print("  (%d more have no prompt.txt and are not listed - see --mark-ungradable)" % len(blocked))
+    if skipped:
+        print("  (%d deferred by %s and not listed)" % (len(skipped), SKIP_FILE))
     sys.stdout.write("\nNumber to grade (blank cancels): ")
     sys.stdout.flush()
     answer = sys.stdin.readline()
@@ -550,6 +588,10 @@ def build_pack(run, models, ordered, max_chars, keep_thinking, blind):
 
 
 def cmd_prepare(run, args):
+    if run.skip_pattern and not args.force:
+        raise EvalError(
+            "%s is deferred: %s matches '%s'. Remove that line to grade it, or pass --force."
+            % (run.folder, SKIP_FILE, run.skip_pattern))
     if run.tested and not args.force:
         raise EvalError(
             "%s is already tested (%s exists). Use --force to prepare it again."
@@ -716,7 +758,7 @@ def cmd_report(run):
 
 
 def cmd_mark_ungradable(runs, args):
-    _pickable, _tested, blocked = partition(runs)
+    _pickable, _tested, blocked, _skipped = partition(runs)
     if not blocked:
         print("Every run either has a prompt.txt or is already marked.")
         return 0
@@ -912,6 +954,9 @@ def cmd_status(runs, args):
         return 0
     now = time.time()
     for run in selected:
+        if run.skip_pattern and not run.tested:
+            print("%-44s deferred (skip pattern: %s)" % (display_name(run), run.skip_pattern))
+            continue
         print(describe_progress(run, progress_of(run), now))
     return 0
 
@@ -922,7 +967,7 @@ def cmd_watch(runs, args):
     if args.run or args.number is not None:
         selected = [resolve_run(runs, args)]
     else:
-        selected = [run for run in runs if run.has_prompt or run.tested]
+        selected = [run for run in runs if (run.has_prompt or run.tested) and not run.skip_pattern]
 
     print("Watching %d run(s) every %ds. Ctrl-C to stop." % (len(selected), interval))
     try:
@@ -992,6 +1037,7 @@ def main(argv=None):
     try:
         roots = [Path(item).expanduser().resolve() for item in args.root] if args.root else default_roots()
         runs = discover(roots)
+        apply_skips(runs, load_skips())
 
         if args.mark_ungradable:
             return cmd_mark_ungradable(runs, args)
