@@ -532,6 +532,8 @@ def build_pack(run, models, ordered, max_chars, keep_thinking, blind):
     for label, entry in ordered:
         header = "### %s" % label
         facts = ["status=%s" % entry["status"]]
+        if entry["response"]:
+            facts.append("words=%d" % len(entry["response"].split()))
         if not blind:
             if entry["eval_rate"]:
                 facts.append("eval_rate=%s" % entry["eval_rate"])
