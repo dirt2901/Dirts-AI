@@ -43,6 +43,7 @@ import csv
 import random
 import re
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -763,7 +764,7 @@ def cmd_review(run, args):
     print("Progress : %d of %d already graded" % (done, total))
 
     accepted = overridden = skipped = 0
-    for row in proposals:
+    for position, row in enumerate(proposals, start=1):
         label = (row.get("blind") or "").strip()
         model = key.get(label)
         if not model:
@@ -776,7 +777,7 @@ def cmd_review(run, args):
         answer = entry.get("response") or entry.get("thinking") or ""
         shown = answer if args.show_chars <= 0 else answer[: args.show_chars]
         print("\n" + "=" * 72)
-        print(label)
+        print("%s    [%d of %d]" % (label, position, total))
         print("-" * 72)
         print(shown if shown.strip() else "(no output)")
         print("-" * 72)
@@ -832,6 +833,119 @@ def cmd_review(run, args):
     return 0
 
 
+def csv_rows(path):
+    if not path.is_file():
+        return []
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def ago(seconds):
+    seconds = max(0.0, seconds)
+    if seconds < 90:
+        return "%ds" % int(seconds)
+    if seconds < 5400:
+        return "%dm" % int(seconds // 60)
+    return "%.1fh" % (seconds / 3600)
+
+
+def display_name(run, width=44):
+    name = run.name
+    if len(name) <= width:
+        return name
+    return "..." + name[-(width - 3):]
+
+
+def progress_of(run):
+    """How far this folder has got, from the files on disk alone."""
+    total = len(collect_models(run))
+    proposed = len(csv_rows(run.folder / PROPOSAL_FILE))
+    grade_rows = csv_rows(run.grade_path)
+    graded = len(grade_rows)
+    remaining = max(0, total - graded)
+    verdicts = {(row.get("verdict") or "").strip().lower() for row in grade_rows}
+    stamps = [path.stat().st_mtime for path in (
+        run.grade_path,
+        run.folder / PROPOSAL_FILE,
+        run.folder / PACK_FILE,
+        run.folder / KEY_FILE,
+    ) if path.is_file()]
+    last = max(stamps) if stamps else None
+
+    if graded and verdicts == {"ungradable"}:
+        state = "ungradable"
+    elif not run.has_prompt and not graded:
+        state = "ungradable (no prompt)"
+    elif total and graded >= total:
+        state = "complete"
+    elif graded:
+        state = "review in progress"
+    elif proposed:
+        state = "ready to review"
+    else:
+        state = "awaiting proposals"
+    return {
+        "total": total,
+        "proposed": proposed,
+        "graded": graded,
+        "remaining": remaining,
+        "last": last,
+        "state": state,
+    }
+
+
+def describe_progress(run, info, now):
+    changed = "never" if info["last"] is None else ago(now - info["last"]) + " ago"
+    return ("%-44s graded %d/%d  proposed %2d  left %2d  last change %-8s %s"
+            % (display_name(run), info["graded"], info["total"], info["proposed"],
+               info["remaining"], changed, info["state"]))
+
+
+def cmd_status(runs, args):
+    if args.run or args.number is not None:
+        selected = [resolve_run(runs, args)]
+    else:
+        selected = [run for run in runs
+                    if run.has_prompt or run.tested or (run.folder / PACK_FILE).is_file()]
+    if not selected:
+        print("No runs found.")
+        return 0
+    now = time.time()
+    for run in selected:
+        print(describe_progress(run, progress_of(run), now))
+    return 0
+
+
+def cmd_watch(runs, args):
+    """Heartbeat, so a long grading pass never looks frozen."""
+    interval = max(5, args.watch or 30)
+    if args.run or args.number is not None:
+        selected = [resolve_run(runs, args)]
+    else:
+        selected = [run for run in runs if run.has_prompt or run.tested]
+
+    print("Watching %d run(s) every %ds. Ctrl-C to stop." % (len(selected), interval))
+    try:
+        while True:
+            now = time.time()
+            stamp = datetime.now().strftime("%H:%M:%S")
+            active = []
+            for run in selected:
+                info = progress_of(run)
+                if info["state"] in ("complete", "ungradable (no prompt)"):
+                    continue
+                active.append(run)
+                print("[%s] %s" % (stamp, describe_progress(run, info, now)), flush=True)
+            if not active:
+                print("[%s] Nothing left to watch: every selected run is finished."
+                      % stamp, flush=True)
+                return 0
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        print("\nStopped watching.")
+        return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="evaluate-results.py",
@@ -849,6 +963,10 @@ def build_parser():
     parser.add_argument("--check", action="store_true", help="validate eval-grades.csv")
     parser.add_argument("--review", action="store_true",
                         help="step through proposals one model at a time")
+    parser.add_argument("--status", action="store_true",
+                        help="show grading progress and exit")
+    parser.add_argument("--watch", nargs="?", const=30, type=int, metavar="SECONDS",
+                        help="repeat the progress line every SECONDS (default 30) until done")
     parser.add_argument("--show-names", action="store_true",
                         help="keep model names in the pack (blind by default)")
     parser.add_argument("--show-chars", type=int, default=400, metavar="N",
@@ -880,6 +998,12 @@ def main(argv=None):
 
         if args.review:
             return cmd_review(resolve_run(runs, args), args)
+
+        if args.watch is not None:
+            return cmd_watch(runs, args)
+
+        if args.status:
+            return cmd_status(runs, args)
 
         if args.check or args.report:
             run = resolve_run(runs, args)

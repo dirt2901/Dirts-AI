@@ -83,6 +83,14 @@ python3 evaluate-results.py --run "<run folder>" --check --report
 # step through the proposals one model at a time (resumable)
 python3 evaluate-results.py --run "<run folder>" --review
 
+# see how far each folder has got, from the files on disk
+python3 evaluate-results.py --status
+python3 evaluate-results.py --status --run "<run folder>"
+
+# heartbeat while a long grading pass runs (default every 30s, Ctrl-C to stop)
+python3 evaluate-results.py --watch
+python3 evaluate-results.py --watch 10 --run "<run folder>"
+
 # score with model names visible instead of blind
 python3 evaluate-results.py 3 --show-names
 
@@ -125,6 +133,39 @@ and blank for `ungradable`. `--check` enforces all of that.
 A short answer can be right: a 23-byte `--- response --- 42` is a full-marks
 answer to "what is 17 + 25". Length, speed and model size are not scoring
 criteria — the answer is.
+
+## Watching a long grading pass
+
+Grading is not done by this script, so the script sits idle while the grader works.
+That makes "is it stuck?" a fair question, and `--status` answers it from the files
+on disk:
+
+```
+...llama-run-20261211-063742209-65c3-outputs graded 5/43  proposed 43  left 38  last change 34m ago  review in progress
+```
+
+Each row reports the model count, how many proposals exist, how many are graded,
+what is left, how long ago the folder last changed, and a state:
+
+| State | Meaning |
+| --- | --- |
+| `awaiting proposals` | pack written, grader has not proposed anything yet |
+| `ready to review` | proposals exist, nothing accepted yet |
+| `review in progress` | some models graded, the rest are waiting |
+| `complete` | every model has a verdict |
+| `ungradable` | every row is `ungradable` (typically no prompt) |
+
+`--watch` repeats that line with a timestamp, so an idle-looking terminal still
+proves liveness:
+
+```
+[07:37:49] ...graded 5/43  proposed 43  left 38  last change 34m ago  review in progress
+[07:38:19] ...graded 5/43  proposed 43  left 38  last change 34m ago  review in progress
+```
+
+If `last change` keeps climbing while `graded` stays put, nothing is happening — that
+is real information, not a hang. `--review` also prints `[n of total]` on every model
+so you always know where you are.
 
 ## What it refuses to do
 
