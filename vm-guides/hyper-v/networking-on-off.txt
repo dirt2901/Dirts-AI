@@ -1,0 +1,113 @@
+GUEST NETWORKING - OFF BY DEFAULT, ON WHEN YOU SAY SO
+=====================================================
+Policy for every guest in this folder:
+
+  A new guest is created with NO network adapter. It installs offline, it cannot
+  reach your LAN, the internet, or Tailscale, and nothing it runs during setup can
+  phone home. You add a network adapter only when you have decided the guest is
+  ready.
+
+
+WHY THIS IS THE DEFAULT HERE
+----------------------------
+  - An offline guest cannot exfiltrate anything while you are still deciding whether
+    to trust the ISO, the installer or the guest OS.
+  - This host runs Tailscale on a 2.5 GbE adapter. Every VM that touches a bridged
+    switch is one more route that can misbehave. Keeping guests off the network until
+    they are wanted removes that whole class of "why can't I reach my own machine".
+  - A guest that has never been on the network is a clean baseline: when you do turn
+    networking on, any strange behaviour is attributable.
+
+
+WHAT "OFF" ACTUALLY LOOKS LIKE
+------------------------------
+  Hyper-V Manager  : Settings > Network Adapter > Virtual switch: "Not connected"
+                     (or no Network Adapter device at all)
+  PowerShell       : Get-VMNetworkAdapter -VMName <name>   returns nothing, or a
+                     record with an empty SwitchName
+  Inside the guest : no network icon, `ipconfig` shows only loopback. This is
+                     correct, not a fault.
+
+
+CREATING A GUEST WITH NO NETWORK - THE ONE DETAIL THAT MATTERS
+--------------------------------------------------------------
+  When creating a VM with New-VM, simply OMIT -SwitchName:
+
+      New-VM -Name Win11 -Generation 2 -MemoryStartupBytes 8GB `
+             -NewVHDPath C:\VMs\Win11\Win11.vhdx -NewVHDSizeBytes 80GB
+
+  No -SwitchName means no network adapter is created. That is the whole trick.
+  Passing -SwitchName "Default Switch" is what silently gives the guest a NAT
+  connection, and it is what the earlier draft of these guides did.
+
+  In the GUI wizard, the "Configure Networking" page is where it happens. Choose
+  "Not Connected" instead of Default Switch.
+
+
+ENABLING NETWORKING AFTER THE GUEST IS INSTALLED
+------------------------------------------------
+  Add an adapter and put it on the Default Switch (NAT - guest can reach out, your
+  LAN cannot reach in):
+
+      Add-VMNetworkAdapter -VMName Win11 -Name Ethernet -SwitchName "Default Switch"
+
+  If the VM already has an adapter that is simply disconnected, reconnect it:
+
+      Connect-VMNetworkAdapter -VMName Win11 -SwitchName "Default Switch"
+
+  If you want the guest visible on your LAN, use an External switch instead - and
+  read the Tailscale warning in gotcha.txt first:
+
+      New-VMSwitch -Name LAN -NetAdapterName "Ethernet" -AllowManagementOS $true
+      Connect-VMNetworkAdapter -VMName Win11 -SwitchName LAN
+
+  Verify from the host:
+
+      Get-VMNetworkAdapter -VMName Win11 | Select-Object Name,SwitchName,Status
+
+  Verify from the guest:
+      Windows : ipconfig /all
+      Linux   : ip a
+
+
+TURNING IT BACK OFF
+-------------------
+      Disconnect-VMNetworkAdapter -VMName Win11        # keeps the adapter, no link
+      Remove-VMNetworkAdapter -VMName Win11 -Name Ethernet   # removes it entirely
+
+  Disconnect is the reversible option and is what you want for "off for now".
+  Remove is what you want for "this guest should never have had a NIC".
+
+
+OFFLINE INSTALL - WHAT CHANGES
+------------------------------
+  Windows 11
+    Setup reaches "Let's connect you to a network". With no adapter it cannot
+    proceed on its own, and recent builds have removed the "I don't have internet"
+    link. The reliable way past it:
+        Shift + F10  (opens a command prompt in Setup)
+        start ms-cxh:localonly
+    That opens the local-account form. Create the account, finish Setup, then add
+    the network adapter afterwards.
+    Consequences of installing offline: Windows cannot activate during setup, cannot
+    pull updates, and the first sign-in is a local account. All three are fixable in
+    one Windows Update cycle once networking is on.
+
+  Linux
+    Ubuntu/Fedora/Debian all install fine with no network. Ubuntu shows a "no network
+    connection" warning and simply skips package downloads. Nothing is blocked.
+    First `apt update` will fail until you enable the adapter - that is expected.
+
+  Mac
+    Not applicable - macOS cannot be a Hyper-V guest. See guest-mac.txt.
+
+
+ORDER OF OPERATIONS THAT WORKS
+------------------------------
+  1. Create the guest with no adapter. Install it fully.
+  2. Take a checkpoint of the pristine, offline, activated-later state.
+  3. Add the adapter, install updates, activate, and do whatever the guest is for.
+  4. Snapshot again. Now you have a known-clean offline state and a known-clean
+     online state, and you can get back to either.
+
+  That second step is the entire reason to do it in this order.

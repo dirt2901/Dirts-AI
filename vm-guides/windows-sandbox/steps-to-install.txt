@@ -1,0 +1,94 @@
+WINDOWS SANDBOX - STEPS TO INSTALL
+==================================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 10 minutes, plus one reboot.
+This is a disposable environment, not a VM you keep. There is nothing to configure
+unless you want to hand it files.
+
+
+BEFORE YOU START
+----------------
+  - Needs Windows 11 Pro or higher. You have Pro.
+  - Needs the Hyper-V platform underneath. Current state (measured 2026-12-12):
+    Sandbox disabled, Hyper-V disabled, but the hypervisor is already running for VBS.
+    The installer enables both feature flags, so the reboot is unavoidable.
+  - Sandbox is not a VM manager: no snapshots, no saved state, no persistence.
+
+
+STEP 1 - RUN THE INSTALLER
+--------------------------
+  Right-click install.bat, Run as administrator. Accept the prompts.
+  It enables Containers-DisposableClientVM and Microsoft-Hyper-V-All, then stops.
+
+
+STEP 2 - REBOOT
+---------------
+  Required. The sandbox will not launch until you reboot.
+
+
+STEP 3 - LAUNCH IT
+------------------
+  Start menu > type "Windows Sandbox" > Enter.
+  A window opens with a clean Windows desktop. That is it - no setup wizard.
+  First start takes 15-30 seconds. Later starts are faster.
+
+
+STEP 4 - GET FILES IN AND OUT
+-----------------------------
+  Drag and drop a file onto the sandbox window, or use a .wsb config file:
+
+      <Configuration>
+        <MappedFolders>
+          <MappedFolder>
+            <HostFolder>C:\Users\dirt\projects</HostFolder>
+            <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\projects</SandboxFolder>
+            <ReadOnly>true</ReadOnly>
+          </MappedFolder>
+        </MappedFolders>
+        <MemoryInMB>8192</MemoryInMB>
+        <ClipboardRedirection>true</ClipboardRedirection>
+        <Networking>Disable</Networking>
+      </Configuration>
+
+  Save that as sandbox.wsb and double-click it to launch a configured session.
+  Keep ReadOnly true unless you deliberately want the sandbox writing to the host.
+
+  NETWORKING IS ON BY DEFAULT IN THE SANDBOX. Turn it off per session by adding
+  this element to the same .wsb file:
+
+      <Networking>Disable</Networking>
+
+  With networking disabled the sandbox has no internet and no LAN access, which is
+  the right default for testing a suspicious installer. Add the element, save, and
+  relaunch. Omitting the element leaves networking enabled, so a .wsb you build once
+  for offline testing stays offline every time you use it.
+
+
+STEP 5 - VERIFY IT IS ACTUALLY ISOLATED
+---------------------------
+  Inside the sandbox, run:  hostname
+  It is a different machine name. Run:  whodis  - no such thing; instead check
+  that your host user folder is not present. The sandbox runs as WDAGUtilityAccount
+  and cannot see your profile.
+
+
+STEP 6 - CLOSE IT
+-----------------
+  Just close the window. Everything is discarded. Confirm this is what you want
+  before putting work in there - there is no recovery.
+
+
+RAISING THE LIMITS
+------------------
+  Default is about 4 GB RAM. This machine has 91.8 GB, so there is no reason to
+  suffer: set <MemoryInMB>8192</MemoryInMB> (or 16384) in the .wsb file.
+  vGPU can be requested with <VGpu>Enable</VGpu> but support on this integrated
+  Radeon 780M is not guaranteed - test it rather than assume.
+
+
+UNINSTALL
+---------
+      dism /online /disable-feature /featurename:Containers-DisposableClientVM /norestart
+      shutdown /r /t 0
+
+  Leaves Hyper-V enabled; disable that separately if you no longer want it.

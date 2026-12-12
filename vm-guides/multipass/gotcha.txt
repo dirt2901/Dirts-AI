@@ -1,0 +1,66 @@
+MULTIPASS - GOTCHAS ON THIS MACHINE
+===================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS, 91.8 GB RAM, Windows 11 Pro build 26300,
+         Hyper-V feature currently DISABLED (but VBS hypervisor running).
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 2 / 5
+  Realistic time to first working VM : 20 minutes including reboot
+  Verdict    : Easy and genuinely useful if you want Ubuntu boxes on demand. The only
+               real obstacle is that it needs the Hyper-V feature switched on, which
+               this machine currently has off.
+
+WHY IT SUITS THIS BOX
+---------------------
+  - 91.8 GB of RAM makes the usual Multipass constraint disappear. Launch four 8 GB
+    VMs and you still have 60 GB for Windows.
+  - 8C/16T: give each VM 4 vCPUs and they all stay responsive.
+  - NVMe with 2.1 TB free: image pulls and instance disks are fast and cheap.
+  - cloud-init support means reproducible environments, which is more useful on this
+    hardware than a GUI hypervisor.
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. IT NEEDS THE HYPER-V FEATURE, NOT JUST THE HYPERVISOR. This box has
+     HypervisorPresent = True (VBS) with the Hyper-V role disabled. Multipass does not
+     care about the hypervisor being present - it needs Hyper-V enabled as a Windows
+     feature, and will report a connection failure until you enable it and reboot.
+     That is the whole install problem in one sentence.
+
+  2. ENABLING HYPER-V MAKES VIRTUALBOX WORSE HERE. If you are also experimenting with
+     VirtualBox, this pushes you further onto the WHPX path. Decide which one you
+     actually want; do not install everything and then compare.
+
+  3. UBUNTU ONLY. There is no Windows guest and no Debian/Fedora/Arch support through
+     Multipass. For other distributions you need Incus (Linux) or a general
+     hypervisor. Do not install this expecting a general VM tool.
+
+  4. NO HARDWARE ACCESS. No GPU, no USB, no PCI passthrough. Fine for servers, useless
+     for anything that needs a device.
+
+  5. THE DEFAULT SIZE IS A JOKE ON THIS MACHINE. Defaults are around 1 GB RAM and
+     1 vCPU. Always pass --memory 8G --cpus 4 or you will conclude the hardware is
+     slow when you simply starved the guest.
+
+  6. DELETED IS NOT RECLAIMED. `multipass delete` marks an instance for deletion but
+     the disk is only freed by `multipass purge`. Left alone, you accumulate tens of
+     GB of dead images on a machine with plenty of space, which hides the habit until
+     a laptop runs out.
+
+  7. HYPER-V SWITCHING. Multipass creates its own virtual switch. On a box with
+     Tailscale and 2.5 GbE, that can alter routing for the host. If VPN or LAN access
+     breaks after install, look at the hyper-v virtual adapters first.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - Instance names, not folders - you cannot just open the VM in Explorer.
+  - No snapshots in the desktop sense; it is launch/stop/delete.
+  - Console access is a separate window and a bit crude.
+  - Image pulls are network-bound and occasionally slow.
+
+BOTTOM LINE
+-----------
+  Cheap to install, cheap to run, and the machine is vastly overqualified for it.
+  Turn on Hyper-V, launch with explicit memory and CPU flags, and remember to purge.
+  If you want anything other than Ubuntu, this is the wrong tool.

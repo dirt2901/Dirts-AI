@@ -1,0 +1,210 @@
+WINDOWS 11 GUEST ON HYPER-V - STEP BY STEP
+==========================================
+Host: Windows 11 Pro 26H2, Ryzen 9 7940HS 8C/16T, 91.8 GB RAM, 2.1 TB free on C:
+Guest: Windows 11 x64
+Time: about 20 minutes, mostly Windows setup.
+
+PREREQUISITES
+-------------
+  1. Hyper-V enabled and the machine rebooted. Run enable-hyperv.bat, then reboot.
+     Verify:
+         Get-VM
+     An empty table means the service is running correctly.
+  2. The ISO in place:  C:\ISOs\Win11_24H2_x64.iso
+     Download the x64 ISO, not Arm64. See where-to-put-isos.txt.
+  3. A Windows 11 licence. Hyper-V does not include one, and a VM needs its own.
+
+
+--------------------------------------------------------------------
+ROUTE A - BY HAND IN HYPER-V MANAGER (recommended the first time)
+--------------------------------------------------------------------
+
+STEP 1  Open Hyper-V Manager
+        Start menu > "Hyper-V Manager". The left pane lists this machine.
+
+STEP 2  New > Virtual Machine
+        This opens the New Virtual Machine wizard. Click Next.
+
+STEP 3  Name and location
+        Name: Win11
+        Tick "Store the virtual machine in a different location" and use
+        C:\VMs\Win11 - keeps VM files away from the default ProgramData path and
+        away from this git repo.
+        Next.
+
+STEP 4  Generation
+        Choose Generation 2. This is not optional for Windows 11: Gen 2 gives you
+        UEFI, Secure Boot and a vTPM, which are exactly the three things Setup checks.
+        Next.
+
+STEP 5  Memory
+        Startup memory: 8192 MB.
+        Leave "Use Dynamic Memory" ticked. Next.
+
+STEP 6  Networking
+        Connection: **Not Connected**.
+        The guest is deliberately created with no network. It installs fully offline
+        and cannot reach your LAN, the internet or Tailscale. You enable networking
+        after the install - see the section at the bottom of this file.
+        Do not pick Default Switch here, and do not create an External switch.
+
+STEP 7  Virtual hard disk
+        Name: Win11.vhdx
+        Location: C:\VMs\Win11
+        Size: 80 GB (64 is the minimum; 80 leaves room for updates). The file only
+        grows as used, so 80 GB does not cost 80 GB today. Next.
+
+STEP 8  Installation options
+        "Install an operating system from a bootable CD/DVD-ROM"
+        Image file: C:\ISOs\Win11_24H2_x64.iso
+        Next > Finish.
+
+STEP 9  THE STEP EVERYONE MISSES - enable the vTPM
+        Right-click the VM > Settings > Security.
+          - Tick "Enable Secure Boot", template "Microsoft Windows"
+          - Tick "Enable Trusted Platform Module"
+        Without the TPM, Windows Setup stops at "This PC can't run Windows 11"
+        and offers no useful detail. This is the number one first-VM failure.
+
+STEP 10 Start and install
+        Right-click the VM > Connect. Then Start (green button).
+        When "Press any key to boot from CD or DVD" appears, press a key
+        immediately. If you miss it, use Action > Ctrl+Alt+Delete or restart the VM.
+
+STEP 11 Windows Setup
+        Language > Install now > "I don't have a product key" (if you plan to activate
+        later) > Windows 11 Pro > Custom install > select the single 80 GB disk.
+        The disk is unallocated; Setup partitions it. Let it.
+
+        OFFLINE OOBE - this is the one thing that changes without a network:
+        Setup stops at "Let's connect you to a network" and recent builds have removed
+        the "I don't have internet" link. Get past it with a local account:
+            Shift + F10                 (command prompt appears in Setup)
+            start ms-cxh:localonly
+        Fill in the local account form, continue, finish Setup. You can attach a
+        Microsoft account later if you want one.
+
+STEP 12 First boot
+        Setup reboots a few times. The VM window may briefly show "no boot device"
+        between phases - that is normal for Gen 2.
+
+STEP 13 Integration services
+        Nothing to install. Windows guests get the Hyper-V integration services from
+        Windows Update. Check in the guest: Device Manager should show no unknown
+        devices after the first update round.
+
+STEP 14 Enhanced Session Mode (optional, recommended)
+        In the VM window toolbar, click "Enhanced Session".
+        This switches to RDP-based redirection: clipboard, audio, drive sharing,
+        resizable window, better mouse. It requires the guest to have networking
+        and a reachable login, so do it after Windows is set up.
+        Toolbar > Enhanced Session > ask for credentials > connect.
+
+STEP 15 Verify it is actually good
+        In the guest: Task Manager > Performance. 8 GB and 4 vCPUs should be
+        visible, and the CPU graph should respond instantly to load.
+        If the desktop feels sluggish that is the no-GPU limitation on this machine,
+        not a misconfiguration - there is no discrete GPU to pass through.
+
+
+--------------------------------------------------------------------
+ROUTE B - POWERSHELL, ONCE YOU KNOW WHAT YOU ARE DOING
+--------------------------------------------------------------------
+
+  Run in an ADMIN PowerShell. Adjust the ISO name and paths:
+
+    # NOTE: no -SwitchName. No switch means no network adapter, which is the
+    # deliberate default. Add one later (see ENABLING NETWORKING below).
+    New-VM -Name Win11 `
+      -Generation 2 `
+      -MemoryStartupBytes 8GB `
+      -NewVHDPath C:\VMs\Win11\Win11.vhdx `
+      -NewVHDSizeBytes 80GB
+
+    Set-VM -Name Win11 -ProcessorCount 4
+    Set-VMMemory -VMName Win11 -DynamicMemoryEnabled $true `
+      -MinimumBytes 4GB -StartupBytes 8GB -MaximumBytes 16GB
+
+    Set-VMFirmware -VMName Win11 -EnableSecureBoot On `
+      -SecureBootTemplate MicrosoftWindows
+    Set-VMKeyProtector -VMName Win11 -NewLocalKeyProtector
+    Enable-VMTPM -VMName Win11
+
+    Add-VMDvdDrive -VMName Win11 -Path C:\ISOs\Win11_24H2_x64.iso
+    $dvd = Get-VMDvdDrive -VMName Win11
+    Set-VMFirmware -VMName Win11 -FirstBootDevice $dvd
+
+    Start-VM -Name Win11
+    vmconnect.exe localhost Win11
+
+  The three lines that matter are the Secure Boot template, the key protector and
+  Enable-VMTPM. Without the key protector, Enable-VMTPM fails - the vTPM is
+  encrypted with it.
+
+
+--------------------------------------------------------------------
+ENABLING NETWORKING - AFTER THE GUEST IS INSTALLED
+--------------------------------------------------------------------
+  The VM you just built has no network adapter. Everything below is a deliberate
+  choice you make, not something that was on by default.
+
+  Check the current state:
+
+      Get-VMNetworkAdapter -VMName Win11 | Select-Object Name,SwitchName,Status
+
+  Nothing returned, or an empty SwitchName, means the guest is offline. Inside the
+  guest, `ipconfig` shows loopback only. That is correct.
+
+  Turn networking on (NAT - guest reaches out, your LAN cannot reach in):
+
+      Add-VMNetworkAdapter -VMName Win11 -Name Ethernet -SwitchName "Default Switch"
+
+  If an adapter already exists and is merely disconnected:
+
+      Connect-VMNetworkAdapter -VMName Win11 -SwitchName "Default Switch"
+
+  Turn it back off, reversibly:
+
+      Disconnect-VMNetworkAdapter -VMName Win11
+
+  Or remove it for good:
+
+      Remove-VMNetworkAdapter -VMName Win11 -Name Ethernet
+
+  In the GUI: Settings > Network Adapter > Virtual switch: "Default Switch" to
+  enable, "Not connected" to disable. If the VM has no Network Adapter device at
+  all, Settings > Add Hardware > Network Adapter.
+
+  After enabling, in the guest: Windows Update, then activation. Offline installs
+  cannot activate during Setup, so expect "Windows is not activated" until you do.
+
+  Recommended order: install fully offline -> take a checkpoint of that clean
+  offline state -> enable networking -> update and activate -> take a second
+  checkpoint. Now you can return to either state at will.
+
+
+TROUBLESHOOTING
+---------------
+  "This PC can't run Windows 11"
+      vTPM or Secure Boot is off. Settings > Security. Both must be ticked.
+      Do not use the LabConfig registry bypass on a machine you care about.
+
+  Boots to a UEFI shell or "no bootable device"
+      The ISO is not attached, or the boot order points at the disk. Check
+      Get-VMDvdDrive -VMName Win11. Press a key at the boot prompt.
+
+  VM starts but setup cannot see a disk
+      The VHDX was never attached. Settings > SCSI Controller > Hard Drive.
+
+  Very slow desktop, no 3D
+      Expected. No GPU is available to guests on this machine.
+
+  Cannot copy/paste between host and guest
+      Use Enhanced Session Mode, not basic connection.
+
+
+UNINSTALL
+---------
+    Stop-VM -Name Win11 -TurnOff
+    Remove-VM -Name Win11 -Force
+    Remove-Item C:\VMs\Win11 -Recurse -Force

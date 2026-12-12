@@ -1,0 +1,93 @@
+VMWARE WORKSTATION PRO - STEPS TO INSTALL
+=========================================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 15 minutes of clicking, plus however long Broadcom takes to
+approve your account. The download is the slow part, not the software.
+
+
+BEFORE YOU START
+----------------
+  - Free for all use, no licence key, but the download requires a Broadcom Support
+    Portal account and export-compliance screening.
+  - Current machine state (measured 2026-12-12): Hyper-V family features disabled,
+    but VBS/Memory Integrity is running, so the Microsoft hypervisor owns AMD-V.
+    VMware will detect this and use ULM (User Level Monitor) mode. It works, it is
+    just slower than native. See gotcha.txt.
+  - No change to BIOS needed.
+
+
+STEP 1 - GET THE INSTALLER
+--------------------------
+  Run install.bat as administrator. It tries winget, then falls back to opening the
+  Broadcom portal.
+
+  If you are doing it by hand:
+    support.broadcom.com > register/sign in > My Downloads > Free Software Downloads
+    > search "Workstation" > VMware Workstation Pro > latest version for Windows.
+
+  Complete your profile and the Trade Compliance webform truthfully. Approval is
+  automated screening and can take days. Do not use fake details.
+
+
+STEP 2 - INSTALL
+----------------
+  Run VMware-workstation-full-<version>.exe.
+  - Accept the EULA.
+  - When asked for a licence key, choose the free/continue option. There is no key.
+  - Optional: change the install path. Default is fine.
+  - Leave "enhanced keyboard driver" enabled unless you have a reason not to.
+  - Reboot if prompted (usually needed for the virtual network drivers).
+
+
+STEP 3 - VERIFY
+---------------
+  Launch VMware Workstation Pro. Help > About should show a version and no licence
+  warning.
+  Then check the hypervisor situation:
+
+      Get-CimInstance Win32_ComputerSystem | Select HypervisorPresent
+
+  HypervisorPresent True means ULM mode. That is expected on this machine until you
+  disable VBS or Hyper-V.
+
+
+STEP 4 - CREATE A FIRST VM
+--------------------------
+  1. File > New Virtual Machine > Typical.
+  2. Point it at a Windows 11 ISO. If you do not have one, "I will install the
+     operating system later" is fine.
+  3. Guest OS: Microsoft Windows > Windows 11 x64.
+  4. Name and location: put it on C: - you have 2.1 TB free, so a dedicated folder
+     such as C:\VMs keeps things tidy.
+  5. Disk: 80 GB, single file is faster, split is more portable. Either is fine.
+  6. Customize Hardware before finishing:
+       - Memory: 8-16 GB (you have 91.8 GB, be generous)
+       - Processors: 4 (of 16 threads)
+       - Display: enable 3D acceleration - this is the one place it genuinely helps
+         on this machine
+  7. Finish, then Edit virtual machine settings > Options > Access Control >
+     Encrypt to enable a vTPM. Windows 11 needs a TPM, and VMware only offers the
+     vTPM on encrypted VMs.
+  8. Power on and install Windows 11 normally. Secure Boot and UEFI are default in
+     the Windows 11 guest profile.
+
+
+STEP 5 - INSTALL VMWARE TOOLS
+-----------------------------
+  VM menu > Install VMware Tools. In the guest, run the mounted installer.
+  This gives you clipboard, drag-and-drop, shared folders, better display resizing
+  and time sync. Without it the VM feels like a remote desktop.
+
+
+STEP 6 - CONFIRM IT IS NOT CRAWLING
+-----------------------------------
+  In the guest: Task Manager > Performance. Expect the CPU graph to respond
+  sharply. In the VM's status bar, check the message about the hypervisor. If VMware
+  reports it is running in a degraded/ULM mode, that is correct for this machine and
+  not a fault.
+
+
+UNINSTALL
+---------
+  Settings > Apps > VMware Workstation > Uninstall.
+  VMs in C:\VMs are not deleted - remove them separately if you want the space back.

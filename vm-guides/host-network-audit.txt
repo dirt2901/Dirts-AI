@@ -1,0 +1,124 @@
+HOST NETWORK AUDIT - what each script does to networking
+========================================================
+Audited: 2026-12-12, against every .bat in this folder and the guest guides.
+Question asked: is networking off by default, and can it be enabled afterwards?
+
+SUMMARY
+-------
+  Guest networking    : OFF by default everywhere after this audit. No guide creates
+                        a VM with an adapter. Enable later with one command - see
+                        hyper-v\networking-on-off.txt.
+  Script networking   : No script in this folder creates a virtual switch, binds a
+                        host adapter, or adds a route. Verified by searching every
+                        .bat for New-VMSwitch, SwitchName, netsh, portproxy and
+                        Disable/Enable-NetAdapter - the only hit was a comment saying
+                        it does not.
+  Installer networking: The VENDOR installers for VMware, VirtualBox, Multipass and
+                        Docker Desktop DO add host adapters as part of their own
+                        setup. A .bat cannot prevent that; it can only tell you. Table
+                        below, with the exact commands to undo it.
+
+
+PER SCRIPT
+----------
+  hyper-v\enable-hyperv.bat
+      Creates no switch, no adapter, no route. It enables the feature and creates
+      C:\ISOs. Nothing else.
+      BUT, be clear about this: enabling the Hyper-V feature causes Windows itself to
+      create the built-in "Default Switch" and a host adapter named
+      "vEthernet (Default Switch)". That is Microsoft's default NAT network, it
+      exists whether or not you ever connect a VM, and it is not something the script
+      adds.
+      Effect on your existing network: none by default, because Default Switch is
+      internal/NAT and is not bound to your 2.5 GbE or to Tailscale.
+      Verify later:  Get-VMSwitch  and  Get-NetAdapter "vEthernet*"
+
+  hyper-v\install.bat (the earlier guide)
+      Same as above: feature flags only. Explicitly prints "It will NOT create a
+      virtual switch."
+
+  hyper-v\guest-windows11.txt / guest-linux.txt
+      These contained the only genuine problem: they created VMs with
+      -SwitchName "Default Switch" and told you to pick Default Switch in the wizard.
+      Both are now changed to create the guest with NO adapter, with an explicit
+      enable section. See networking-on-off.txt.
+
+  windows-sandbox\install.bat
+      Feature flags only. Note that the sandbox itself has networking ON by default
+      once it runs - that is a sandbox setting, not an installer action. Turn it off
+      per session with <Networking>Disable</Networking> in the .wsb file; see
+      steps-to-install.txt.
+
+  vmware-workstation-pro\install.bat
+      The script adds nothing. The VMware installer adds two host adapters:
+          VMnet1  (host-only)
+          VMnet8  (NAT)
+      These appear in Network Connections and can confuse routing on a Tailscale
+      host. To disable them without uninstalling:
+          Get-NetAdapter | Where-Object Name -like "VMnet*" | Disable-NetAdapter -Confirm:$false
+      To bring them back:
+          Get-NetAdapter | Where-Object Name -like "VMnet*" | Enable-NetAdapter
+      Disabling them breaks host-to-guest and NAT until re-enabled, so do it when you
+      are not using VMware.
+
+  virtualbox\install.bat
+      The script adds nothing. VirtualBox creates a host-only adapter:
+          "VirtualBox Host-Only Network"
+      Same treatment:
+          Get-NetAdapter | Where-Object Name -like "*Host-Only*" | Disable-NetAdapter -Confirm:$false
+      To re-enable, swap Disable-NetAdapter for Enable-NetAdapter.
+
+  qemu-whpx\install.bat
+      Adds nothing. QEMU has no persistent networking at all: the guest only has a
+      network if the command line creates one. The guide's example used
+      -netdev user, which is user-mode NAT. That line is now optional and marked as
+      such; with it removed the guest has no NIC (-nic none is the explicit form).
+      Nothing survives the QEMU process, so "off by default" is free here.
+
+  multipass\install.bat
+      Adds no adapter itself, but Multipass creates its own Hyper-V virtual switch the
+      first time it launches an instance, because it needs one to give the VM an
+      address. It is not optional for Multipass - a Multipass VM without networking
+      is not a thing Multipass offers.
+      Check what it made:  Get-VMSwitch
+
+  docker-desktop\install.bat
+      Adds nothing directly, but Docker Desktop is networking: WSL2 creates a NAT
+      network and a vEthernet adapter, and containers reach out through it. There is
+      no "Docker with networking off" that is still Docker.
+      WSL's network can be constrained in %USERPROFILE%\.wslconfig:
+          [wsl2]
+          networkingMode=mirrored
+          # or, to restrict, use firewall rules rather than disabling
+      If you want no host-network footprint at all, do not install Docker Desktop on
+      this machine.
+
+  vagrant\install.bat
+      Adds nothing. Vagrant asks its provider to create the VM's adapters, so the
+      networking behaviour is whatever the provider does. With the Hyper-V provider,
+      a VM without a switch is created by leaving the switch setting out of the
+      Vagrantfile.
+
+
+YOUR HOST, FOR REFERENCE
+------------------------
+  Adapters measured 2026-12-12:
+      Ethernet        Realtek Gaming 2.5GbE        Up
+      Tailscale       Tailscale Tunnel             Up
+      Ethernet 2      Realtek Gaming 2.5GbE #2     Disconnected
+      Wi-Fi           MediaTek Wi-Fi 6E            Disconnected
+      Bluetooth       PAN                          Disconnected
+
+  Two things to know before you enable any guest networking:
+  - "Ethernet 2" is a second physical 2.5GbE port. Useful later if you want a
+    dedicated External switch that does not touch your main connection.
+  - Tailscale is on "Ethernet". Bridging that adapter into a VM is what breaks
+    Tailscale routing. If you want a LAN-visible guest, prefer Ethernet 2.
+
+
+HOW TO RE-AUDIT THIS YOURSELF
+-----------------------------
+      Select-String -Path *\*.bat -Pattern "New-VMSwitch|SwitchName|netsh|NetAdapter"
+      Get-NetAdapter
+      Get-VMSwitch                       (after Hyper-V is enabled)
+      Get-VMNetworkAdapter -VMName <name>

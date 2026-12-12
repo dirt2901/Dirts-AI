@@ -1,0 +1,134 @@
+QEMU + WHPX - STEPS TO INSTALL
+==============================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 60-90 minutes for a first Windows guest. This is the most
+involved option in the set, and the only one where you write the VM by hand.
+
+
+WHAT YOU NEED BEFORE STARTING
+-----------------------------
+  1. Windows Hypervisor Platform (WHPX) enabled + reboot.
+     Current state (measured 2026-12-12): disabled. install.bat turns it on.
+  2. QEMU for Windows (winget: SoftwareFreedomConservancy.QEMU).
+  3. A Windows 11 x64 ISO from microsoft.com.
+  4. virtio-win driver ISO (storage and network drivers for the guest).
+  5. OVMF UEFI firmware (edk2 builds: OVMF_CODE.fd + OVMF_VARS.fd).
+  6. swtpm for a virtual TPM 2.0 (Windows 11 insists on one).
+
+  Items 4-6 are separate downloads on purpose - QEMU does not bundle Windows guest
+  drivers or a TPM.
+
+
+STEP 1 - ENABLE WHPX AND INSTALL QEMU
+-------------------------------------
+  Right-click install.bat, Run as administrator.
+  Answer Y to WHPX, let winget install QEMU, then REBOOT.
+  Open a NEW terminal afterwards so PATH is refreshed.
+
+
+STEP 2 - VERIFY ACCELERATION IS REAL
+------------------------------------
+  This is the step that decides whether the rest is usable.
+
+      qemu-system-x86_64 --version
+      qemu-system-x86_64 -accel help
+
+  "whpx" must appear in the accelerator list. Then check the feature:
+
+      dism /online /get-featureinfo /featurename:HypervisorPlatform
+
+  State must be Enabled. If whpx is listed but VMs crawl, the accelerator did not
+  initialise - see the troubleshooting section.
+
+
+STEP 3 - CREATE THE DISK AND WORK FOLDER
+----------------------------------------
+      cd C:\Users\%USERNAME%\qemu-work
+      qemu-img create -f qcow2 win11.qcow2 80G
+
+  qcow2 is thin-provisioned, so the file starts small and grows. On this NVMe drive
+  that is the right choice - you have 2.1 TB free.
+
+
+STEP 4 - START THE VM AND INSTALL WINDOWS
+-----------------------------------------
+  A working starting point for this machine. Put the files in one folder and adjust
+  paths:
+
+      qemu-system-x86_64 ^
+        -accel whpx -M q35 ^
+        -cpu max -smp 4 -m 8192 ^
+        -drive if=pflash,format=raw,readonly=on,file=OVMF_CODE.fd ^
+        -drive if=pflash,format=raw,file=OVMF_VARS.fd ^
+        -chardev socket,id=chrtpm,path=swtpm-sock ^
+        -tpmdev emulator,id=tpm0,chardev=chrtpm ^
+        -device tpm-tis,tpmdev=tpm0 ^
+        -device qemu-xhci -device usb-tablet -device usb-kbd ^
+        -drive file=win11.qcow2,if=virtio,index=0 ^
+        -cdrom win11.iso ^
+        -vga virtio -display gtk
+
+  NOTE: there is deliberately no -netdev / -device virtio-net-pci line. The guest
+  gets no network adapter, so it installs offline. QEMU creates no persistent
+  networking of its own - the guest has a NIC only if you ask for one.
+
+  Add networking later by inserting this into the same command:
+
+        -netdev user,id=net0 -device virtio-net-pci,netdev=net0
+
+  That is user-mode NAT: the guest can reach out, nothing reaches in. For a guest
+  with no NIC and no chance of a stray one, state it explicitly:
+
+        -nic none
+
+  Remove the line again and the guest is offline from the next boot. Nothing to
+  uninstall, no switch to clean up.
+
+  swtpm must be listening on the socket first:
+      swtpm socket --tpm2 --tpmstate dir=. --ctrl type=unixio,path=swtpm-sock --log level=20
+
+
+STEP 5 - LOAD THE VIRTIO DRIVERS DURING SETUP
+---------------------------------------------
+  Windows Setup will report "no disks" - that is correct, virtio disks need drivers.
+  Attach virtio-win.iso as a second CD-ROM, click Load driver, and pick:
+    viostor\w11\amd64      (the virtio storage driver)
+    NetKVM\w11\amd64       (the network driver, do this after install)
+  Also install the balloon and serial drivers from the virtio-win media after first
+  boot, or you lose memory reclaim and clean shutdown.
+
+
+STEP 6 - MEASURE IT
+-------------------
+  Do not trust that WHPX engaged. Check:
+    - The QEMU window title / startup output shows whpx, not tcg.
+    - In the guest, Task Manager responds sharply to load.
+  If it feels like a remote desktop over a bad line, you are on TCG.
+
+  A reference figure on this class of hardware: a Windows 11 guest under WHPX boots
+  in well under a minute. Several minutes means TCG.
+
+
+STEP 7 - MAKE IT REPEATABLE
+---------------------------
+  The whole advantage of QEMU is that the VM is a command line. Put it in a .bat or
+  .cmd file in the project folder, version it, and you have reproducible VMs. This is
+  what the ai-vm-framework project is for.
+
+
+TROUBLESHOOTING
+---------------
+  "WHPX: failed to initialise"     -> HypervisorPlatform not enabled, or no reboot.
+  Boots to UEFI shell              -> OVMF_VARS.fd is missing or read-only.
+  "no bootable device"             -> check -drive order and that the ISO is attached.
+  Setup sees no disk               -> load viostor during setup.
+  "this PC can't run Windows 11"   -> the TPM device or Secure Boot is missing. The
+                                      VM must be started with the tpm-tis device above.
+  Extremely slow but working        -> you are on TCG. Fix acceleration, do not
+                                      tune anything else.
+
+
+UNINSTALL
+---------
+  winget uninstall --id SoftwareFreedomConservancy.QEMU
+  Delete C:\Users\%USERNAME%\qemu-work when you no longer want the disk image.

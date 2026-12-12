@@ -1,0 +1,89 @@
+MAC GUEST ON HYPER-V - THE HONEST ANSWER
+=========================================
+Short version: there is no such thing. Hyper-V cannot run a macOS guest, and no
+setting, script or configuration will change that. This file exists so you do not
+lose an evening to it.
+
+
+WHY IT IS IMPOSSIBLE - NOT DIFFICULT, IMPOSSIBLE
+------------------------------------------------
+  1. LICENSING. Apple's macOS Software License Agreement permits macOS to run only
+     on Apple-branded hardware. Section 2B(iii) allows up to two additional macOS
+     instances in virtual machines, and the surrounding terms still restrict that to
+     "each Apple-branded computer you own or control". A Ryzen mini PC is not
+     Apple-branded hardware. Any macOS VM on this machine is a licence breach
+     regardless of whether it boots.
+
+  2. NO APPLE HARDWARE TO EMULATE. macOS depends on the Apple SMC, Apple's own
+     platform firmware and, on Apple Silicon, Apple's Virtualization framework. Every
+     product that runs macOS legally in a VM (Apple's framework, Fusion, Parallels,
+     UTM, Tart) is Apple software running on Apple hardware. Hyper-V has no SMC, no
+     Apple firmware and no relationship with Apple's boot chain.
+
+  3. HYPER-V HAS NO GUEST SUPPORT FOR IT. Microsoft documents Hyper-V guests as
+     Windows, Linux and FreeBSD. macOS has never been one, there are no integration
+     services, and the Gen 2 firmware path has nowhere to put Apple's bootloader.
+
+  4. APPLE SILICON IS A DIFFERENT ARCHITECTURE. Modern macOS is arm64. This machine
+     is x64. Running it would be full emulation of a platform nobody has virtualised
+     officially, at a speed measured in minutes per boot.
+
+
+WHAT PEOPLE TRY, AND WHY IT FAILS HERE
+--------------------------------------
+  "OSX-KVM"  / "OpenCore" projects
+      Those are QEMU/KVM on a Linux host, and they depend on KVM plus custom kernel
+      patches. On AMD they also need separate patches for the CPU. There is no
+      equivalent path on a Windows host with WHPX, and even where it "works" it is
+      unsupported, unstable and a licence violation. I am not giving you steps for
+      it, and you should be sceptical of any guide that does.
+  "Hackintosh" bare metal
+      Not a VM at all, and explicitly prohibited by the licence. Also a different
+      machine from this one - it cannot be done inside Hyper-V.
+  "VMware/VirtualBox can do it"
+      Not on this hardware either. VMware dropped macOS guest support on non-Apple
+      hardware; VirtualBox's macOS guest support exists only on Apple hardware.
+      Anyone telling you otherwise is describing a specific old Intel build and a
+      lot of patching.
+
+
+WHAT YOU CAN ACTUALLY DO INSTEAD
+--------------------------------
+  A. Use a real Mac.
+     Any Apple Silicon Mac runs macOS guests properly. Up to two at a time, per the
+     same licence clause. Tools, cheapest first:
+         UTM (free)       - Virtualization.framework backend, GUI, no account
+         Tart (free)      - CLI, registry-based images, aimed at CI
+         VMware Fusion Pro (free) - official, Arm64 guests
+         Parallels Desktop (paid) - most polished
+     This is the only route that is both legal and technically sound.
+
+  B. Rent a Mac in the cloud.
+         AWS EC2 Mac instances      bare-metal Mac minis, 24-hour minimum
+         MacStadium                 dedicated Macs, Orka for Kubernetes
+         Scaleway Apple Silicon     hourly M-series instances
+         MacinCloud                 shared/desktop Mac access
+     You get a real Mac, remote, licensed correctly. Cheaper than buying hardware if
+     you need it occasionally. All are remote - not a local VM.
+
+  C. Remote into a Mac you already have.
+     macOS Screen Sharing / VNC from this PC. Not a VM, but if the goal is "use macOS
+     from this desk", this is the least effort of all.
+
+  D. Emulate an old Mac instead.
+     If the actual goal is a classic Mac OS environment (System 7, OS 9) rather than
+     modern macOS, emulators exist and are legitimate: Basilisk II, SheepShaver,
+     Mini vMac. They run as normal Windows applications and have nothing to do with
+     Hyper-V. Modern macOS is still out of reach.
+
+
+WHAT THIS MEANS FOR THE REST OF THIS FOLDER
+-------------------------------------------
+  The Hyper-V guide covers Windows and Linux guests, and that is the complete list of
+  what is achievable. If a Mac guest is a genuine requirement, the answer is a Mac
+  or a rented Mac, not a better hypervisor - and that is true on Windows generally,
+  not just Hyper-V.
+
+  For the same reason: `Mac-vm.txt` (the hypervisor survey) is about Macs as HOSTS.
+  It describes running Windows and Linux on a Mac. It does not claim, and should not
+  be read as claiming, that macOS can be a guest anywhere else.

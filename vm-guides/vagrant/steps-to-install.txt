@@ -1,0 +1,94 @@
+VAGRANT - STEPS TO INSTALL
+==========================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 15 minutes for Vagrant, plus whatever your provider needs.
+
+
+WARNING BEFORE YOU START
+------------------------
+  Vagrant does not virtualise anything by itself. It needs a provider, and on this
+  Windows machine that means Hyper-V or VirtualBox - both of which are affected by
+  the fact that VBS currently owns AMD-V here (measured 2026-12-12).
+
+  So the real question is not "how do I install Vagrant", it is "which provider am I
+  willing to live with". Vagrant inherits that answer entirely.
+
+
+STEP 1 - CHOOSE YOUR PROVIDER (do this first)
+---------------------------------------------
+  Hyper-V provider
+    + Already the recommended path on Windows, works with the Default Switch.
+    + No licence issues.
+    - Requires the Hyper-V feature enabled and a reboot.
+    - Slower Type 2 tools on the same machine afterwards.
+
+  VirtualBox provider
+    + Portable boxes, familiar UI.
+    - Needs WHPX enabled (or VBS off) to work at all here. See
+      vm-guides\virtualbox\gotcha.txt.
+    - Slower than Hyper-V on this hardware once acceleration is sorted.
+
+  If you have no strong opinion: use Hyper-V. It is the path of least resistance on
+  Windows 11 Pro.
+
+
+STEP 2 - INSTALL VAGRANT
+------------------------
+  Right-click install.bat, Run as administrator.
+  It reports which providers it can see and installs Vagrant via winget
+  (HashiCorp.Vagrant).
+
+
+STEP 3 - VERIFY
+---------------
+  Open a NEW terminal:
+
+      vagrant --version
+
+  Expect 2.4.x or later. `vagrant box list` should run (empty list is normal).
+
+
+STEP 4 - CREATE A TEST PROJECT
+------------------------------
+      mkdir C:\Users\%USERNAME%\vagrant-test
+      cd C:\Users\%USERNAME%\vagrant-test
+      vagrant init hashicorp/bionic64
+      vagrant up
+
+  With the Hyper-V provider you must run this from an elevated terminal the first
+  time, and you must tell Vagrant which switch to use. Put this in the Vagrantfile:
+
+      config.vm.provider "hyperv" do |h|
+        h.vmname = "vagrant-test"
+        h.cpus = 4
+        h.memory = 8192
+        h.maxmemory = 8192
+        h.enable_virtualization_extensions = false
+      end
+
+  If you get "No usable default provider", Vagrant cannot see a provider that matches
+  your platform - re-check step 1.
+
+
+STEP 5 - WORK WITH IT
+---------------------
+      vagrant status
+      vagrant ssh          # Hyper-V needs a NAT switch or WinRM; use `vagrant winrm`
+      vagrant halt
+      vagrant destroy -f
+
+  On Windows with Hyper-V, SSH into a Linux guest normally works via Vagrant's NAT
+  network; Windows guests use WinRM.
+
+
+STEP 6 - SAVE YOUR BOXES
+------------------------
+  Boxes live in C:\Users\%USERNAME%\.vagrant.d\boxes and get large fast. With 2.1 TB
+  free this is not urgent, but `vagrant box prune` cleans unused versions and is worth
+  running periodically.
+
+
+UNINSTALL
+---------
+  Settings > Apps > Vagrant > Uninstall.
+  Boxes and projects are separate directories - delete them to reclaim space.

@@ -1,0 +1,67 @@
+DOCKER DESKTOP + WSL2 - GOTCHAS ON THIS MACHINE
+================================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS 8C/16T, 91.8 GB RAM, Windows 11 Pro build 26300.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 2 / 5
+  Realistic time to first working container : 25 minutes including reboot and setup
+  Verdict    : Easy, and the hardware is overqualified. The only thing to be careful
+               about is that installing it changes the virtualisation state of the
+               whole machine, which affects the other tools in this folder.
+
+WHY IT SUITS THIS BOX
+---------------------
+  - 91.8 GB RAM is far more than WSL2 needs; give it 16 GB and it will never be the
+    bottleneck. The default 8 GB is already generous here.
+  - 8C/16T keeps container builds parallel without starving Windows.
+  - NVMe with 2.1 TB free: image layers and build caches are the usual disk hogs, and
+    you can afford them.
+  - Windows 11 Pro with build 26300 has current WSL2 support; no upgrade needed.
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. IT CHANGES THE STATE OF EVERY OTHER HYPERVISOR HERE. Enabling WSL2 and Virtual
+     Machine Platform leaves the Microsoft hypervisor owning AMD-V. VirtualBox then
+     needs WHPX and runs slower; VMware runs in ULM mode. If you install Docker "just
+     to try it" and later wonder why VirtualBox broke, this is why.
+
+  2. THE VHDX NEVER SHRINKS BY ITSELF. Docker's data lives in an ext4.vhdx that grows
+     and stays grown, even after you delete images. On a 4 TB disk this is tolerable,
+     but it is how people end up with a 200 GB "empty" Docker install. Compaction is a
+     manual wsl --shutdown plus Optimize-VHD dance.
+
+  3. WSL2 MEMORY IS NOT CAPPED BY DEFAULT. WSL2 can claim a large share of host RAM
+     under load. On this machine that is unlikely to hurt, but a .wslconfig with
+     memory=16GB and processors=8 keeps it predictable and stops a build from
+     competing with everything else.
+
+  4. ADMIN IS REQUIRED. The installer and both DISM calls need elevation. Run
+     install.bat as administrator rather than fighting it later.
+
+  5. THE LICENCE IS NOT "FREE FOR EVERYONE". Docker Desktop is free for personal use,
+     education, non-commercial open source, and small businesses below the revenue/
+     employee threshold. Larger organisations need a paid subscription. Docker Engine
+     itself is open source; Docker Desktop is not the same thing.
+
+  6. TAILSCALE AND WSL NETWORKING. WSL2 does its own NAT. With Tailscale on the host,
+     reaching WSL services from other machines usually needs explicit port forwarding
+     or Tailscale inside WSL. Do not expect inbound connectivity to "just work".
+
+  7. IT IS NOT A VM TOOL. No Windows containers of any consequence, no desktop guest,
+     no snapshots. It is for Linux containers. If you need a real machine, use the
+     hypervisors above.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - First start takes a couple of minutes and looks stalled.
+  - The GUI tray app is heavy for what it does.
+  - Updates sometimes require a full restart of Docker and WSL.
+  - File I/O across the Windows/WSL boundary is dramatically slower than inside it -
+    keep project files in the Linux filesystem for builds.
+
+BOTTOM LINE
+-----------
+  The easiest useful thing to install on this machine, and the one with the widest
+  blast radius. Install it deliberately: it is the switch that decides whether the
+  rest of your VM tooling runs native or through Microsoft's hypervisor.

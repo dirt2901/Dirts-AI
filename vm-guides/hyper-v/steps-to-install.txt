@@ -1,0 +1,94 @@
+HYPER-V - STEPS TO INSTALL
+==========================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 10 minutes, plus one reboot.
+
+
+BEFORE YOU START
+----------------
+  - You are on Windows 11 Pro, so the edition gate is satisfied. Home would stop you.
+  - Current state (measured 2026-12-12): Hyper-V feature disabled, but the Microsoft
+    hypervisor is already running because Memory Integrity (VBS) is on. Enabling
+    Hyper-V mostly adds the management stack on top of what is already there.
+  - No BIOS change is needed: AMD-V (SVM) is already enabled, since VBS could not
+    run otherwise.
+
+
+STEP 1 - RUN THE INSTALLER
+--------------------------
+  Right-click install.bat, choose "Run as administrator".
+  Accept the prompt. Wait for it to finish. It does not reboot.
+
+
+STEP 2 - REBOOT
+---------------
+  Required. Hyper-V services will not start until you do.
+  Reboot now rather than later; half-enabled virtualization is a confusing state.
+
+
+STEP 3 - VERIFY
+---------------
+  Open PowerShell (no admin needed) and run:
+
+      Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All
+
+  Expect State : Enabled.
+  Then, in an admin PowerShell:
+
+      Get-VM
+
+  Expect an empty list, not an error. An empty list means the service is running.
+
+
+STEP 4 - OPEN HYPER-V MANAGER
+-----------------------------
+  Start menu > "Hyper-V Manager".
+  If it is missing, the feature did not apply - re-run install.bat and check the
+  DISM output for the actual error.
+
+
+STEP 5 - CREATE YOUR FIRST VM
+-----------------------------
+  1. Hyper-V Manager > your machine name > New > Virtual Machine.
+  2. Name it. Choose Generation 2 (UEFI + Secure Boot + vTPM support).
+  3. Memory: 8 GB is a sensible starting point on this box. Leave Dynamic Memory on
+     unless you are benchmarking.
+  4. Networking: choose "Not Connected". The guest is deliberately created with no
+     network adapter - it installs offline and cannot touch your LAN, the internet or
+     Tailscale. Enable it afterwards; see networking-on-off.txt. Do not create an
+     External switch, and read gotcha.txt before you ever do.
+  5. Virtual hard disk: 64 GB minimum for Windows 11, 80 GB is comfortable.
+  6. Installation options: attach your Windows 11 ISO.
+  7. Finish, then right-click the VM > Settings > Security:
+       - Enable Secure Boot (Microsoft Windows template)
+       - Enable Trusted Platform Module
+     Both are needed or Windows 11 setup will refuse to install.
+  8. Right-click > Connect > Start.
+
+
+STEP 6 - INSTALL WINDOWS 11
+---------------------------
+  Press a key when "Press any key to boot from CD" appears.
+  Standard install. When Setup complains about hardware requirements, you have almost
+  certainly skipped step 7 (vTPM and Secure Boot).
+  Inside the guest, install the Hyper-V integration services if they are not automatic:
+  the guest sees them as standard Microsoft drivers; no separate ISO is needed for
+  Windows guests.
+
+
+STEP 7 - CHECK PERFORMANCE
+--------------------------
+  In the guest, Task Manager should show all assigned vCPUs busy-capable and disk
+  throughput in the hundreds of MB/s. If the guest feels sluggish on the desktop,
+  that is the expected no-GPU limitation on this machine, not a fault.
+
+
+UNINSTALL / ROLLBACK
+--------------------
+  Turn off all VMs first, then:
+
+      dism /online /disable-feature /featurename:Microsoft-Hyper-V-All /norestart
+      shutdown /r /t 0
+
+  Note: Windows Sandbox, WSL2 and Docker Desktop will also stop working, because they
+  share these components. That is expected, not a bug.

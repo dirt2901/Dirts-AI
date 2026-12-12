@@ -1,0 +1,68 @@
+WINDOWS SANDBOX - GOTCHAS ON THIS MACHINE
+=========================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS, 91.8 GB RAM, Windows 11 Pro build 26300.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 1 / 5
+  Realistic time to first working sandbox : 12 minutes, mostly reboot
+  Verdict    : The easiest thing in this entire set. Enable, reboot, launch. No
+               decisions, no downloads, no accounts. The only reason not to is that
+               it is throwaway, not a machine you can keep.
+
+WHY IT SUITS THIS BOX
+---------------------
+  - Pro edition confirmed, so the edition gate is satisfied.
+  - 91.8 GB of RAM means the default 4 GB allocation is pointless. You can give it 8
+    or 16 GB and barely notice, which makes it usable for real installer testing
+    rather than just clicking around.
+  - NVMe storage makes the ~20 second cold start feel instant.
+  - 16 threads means the sandbox and your host work do not fight each other.
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. IT STILL NEEDS A REBOOT. The hypervisor is already running for VBS, but the
+     Sandbox feature flag is off, so DISM will demand a restart. Do not launch the
+     sandbox before rebooting and conclude it is broken.
+
+  2. NO GPU IN PRACTICE. <VGpu>Enable</VGpu> exists, but this is an integrated
+     Radeon 780M with no discrete card. Expect software rendering. Anything
+     graphics-heavy will be slow, and some 3D apps will simply refuse to start.
+
+  3. NOTHING PERSISTS, INCLUDING YOUR MISTAKES. Close the window and the session is
+     gone. There is no snapshot and no undo. Never use it as a workspace - use
+     Hyper-V or VMware for anything you want to keep.
+
+  4. MAPPED FOLDERS ARE THE DANGEROUS PART. ReadOnly false gives the sandbox write
+     access to real host folders. That defeats much of the isolation and is how
+     people get malware onto their real disk from a "safe" test. Leave it read-only
+     unless you specifically need write-back.
+
+  5. IT COUNTS AS A VM FOR OTHER TOOLS. Enabling Sandbox turns on Hyper-V platform
+     features, which is the same switch that slows VirtualBox down through
+     WHPX/NEM. If you are chasing VirtualBox performance on this machine, every
+     Microsoft feature you enable pushes you further from native AMD-V.
+
+  6. NETWORK IS ISOLATED AND LIMITED. The sandbox gets outbound access through a
+     virtual switch but cannot reach your LAN hosts the way a normal VM can, and it
+     has no access to your Tailscale identity. Testing anything that depends on
+     network identity or LAN discovery will fail for environmental reasons, not
+     because the app is broken.
+
+  7. NO USB PASSTHROUGH. Plugging in a device does nothing. This is a desktop-in-a-
+     window, not a machine with hardware.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - The window is fixed-resolution on first run and looks like a 1990s RDP session
+    until you resize.
+  - Copy-paste works one way unless you enable ClipboardRedirection.
+  - Some installers that check for physical hardware will misbehave.
+  - You cannot install persistent tooling; every session starts clean.
+
+BOTTOM LINE
+-----------
+  Turn it on. It is the cheapest isolation you will ever get and the machine eats it
+  for breakfast. Just do not treat it as a VM - it is a paper cup, not a cup you
+  keep, and mapped folders with write access are the one setting that can actually
+  hurt you.

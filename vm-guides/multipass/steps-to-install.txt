@@ -1,0 +1,85 @@
+MULTIPASS - STEPS TO INSTALL
+============================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 15 minutes, plus a reboot if Hyper-V is not already enabled.
+
+WHAT THIS IS
+------------
+  Multipass creates Ubuntu VMs on demand with one command. It is not a general
+  hypervisor - it runs Ubuntu, uses Hyper-V underneath on Windows, and is aimed at
+  "I need a clean Linux box right now" workflows.
+
+
+STEP 1 - RUN THE INSTALLER
+--------------------------
+  Right-click install.bat, Run as administrator.
+  It checks the edition, offers to enable Hyper-V, then installs Multipass via winget
+  (Canonical.Multipass).
+
+  Current state (measured 2026-12-12): Hyper-V disabled, hypervisor already running
+  for VBS. Multipass will NOT work until the Hyper-V feature is actually enabled -
+  the VBS hypervisor alone is not enough for its backend.
+
+
+STEP 2 - REBOOT IF PROMPTED
+---------------------------
+  Hyper-V being enabled requires a restart. Multipass launching with "cannot connect
+  to Hyper-V" is almost always this.
+
+
+STEP 3 - VERIFY
+---------------
+  Open a NEW terminal (PATH), then:
+
+      multipass version
+      multipass find          # lists available Ubuntu images
+
+  Expect a version line and a list. If `multipass` is not found, close and reopen the
+  terminal, or check that the install completed.
+
+
+STEP 4 - CREATE A VM
+--------------------
+      multipass launch 24.04 --name dev --memory 8G --cpus 4 --disk 40G
+
+  On this machine 8 GB / 4 vCPU is cheap - you have 91.8 GB and 16 threads. Do not
+  accept the 1 GB default unless you are just poking at it.
+
+  Then:
+      multipass list
+      multipass shell dev
+      multipass exec dev -- uname -a
+
+
+STEP 5 - USE CLOUD-INIT (THE USEFUL PART)
+-----------------------------------------
+  Create cloud-config.yaml with your packages, users and SSH keys, then:
+
+      multipass launch 24.04 --name work --cloud-init cloud-config.yaml
+
+  This is where Multipass beats a desktop hypervisor for repeatable dev boxes.
+
+
+STEP 6 - FILE ACCESS AND SHARING
+--------------------------------
+      multipass transfer localfile.txt dev:/home/ubuntu/
+
+  Guest home directories are not automatically mounted from the host on Windows;
+  transfer or mount deliberately rather than assuming a shared folder exists.
+
+
+CLEANUP
+-------
+      multipass stop dev
+      multipass delete dev
+      multipass purge
+
+  purge is required to reclaim the disk. Without it, deleted instances linger.
+
+
+LIMITS TO KNOW
+--------------
+  - Ubuntu guests only. No Windows, no other distributions.
+  - No GPU, no USB, no PCI passthrough.
+  - The Hyper-V backend means Multipass inherits everything Hyper-V implies on this
+    machine: ULM mode for other hypervisors, and no native AMD-V for VirtualBox.

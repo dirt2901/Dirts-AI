@@ -1,0 +1,71 @@
+VAGRANT - GOTCHAS ON THIS MACHINE
+=================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS 8C/16T, 91.8 GB RAM, Windows 11 Pro build 26300,
+         VBS running, Hyper-V and VirtualBox both currently unconfigured for VMs.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 3 / 5
+  Realistic time to first `vagrant up` : 30 minutes, assuming a provider is already set up
+  Verdict    : Trivial to install, and useless until you have solved a provider problem
+               that has nothing to do with Vagrant. Install it last, after you have
+               picked and fixed your hypervisor.
+
+THE HONEST ASSESSMENT
+---------------------
+  Vagrant is a thin layer. On this machine it adds nothing to the virtualisation
+  story and inherits every problem underneath it. Its value is reproducibility -
+  a Vagrantfile that builds the same box on any machine - not performance.
+
+WHY IT STILL MAKES SENSE HERE
+-----------------------------
+  - 91.8 GB RAM and 16 threads: a Vagrantfile can ask for 8 GB and 4 vCPUs and the
+    machine will not notice, which makes box definitions that assume "small laptop"
+    numbers unnecessarily cramped.
+  - 2.1 TB free: box caches are large (1-4 GB each) and you can hold many.
+  - It pairs naturally with the ai-vm-framework idea: environment as a text file in
+    version control.
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. NO PROVIDER, NO VAGRANT. Neither Hyper-V nor VirtualBox is currently usable for
+     VMs on this box. `vagrant up` will fail with "No usable default provider" or a
+     Hyper-V/VT-x error, and it will look like a Vagrant bug. It is not.
+
+  2. HYPER-V PROVIDER NEEDS ELEVATION. Every `vagrant up` against Hyper-V requires an
+     elevated terminal. People miss this and get permission errors on the switch.
+
+  3. THE DEFAULT SWITCH IS NOT AUTOMATIC. Vagrant does not pick a Hyper-V virtual
+     switch for you; you must set it in the Vagrantfile or via VAGRANT_HYPERV_SWITCH.
+     With a 2.5 GbE adapter plus Tailscale, a wrong switch choice produces a VM with
+     no network and a host with strange routes.
+
+  4. VIRTUALBOX + VAGRANT ON THIS BOX = DOUBLE TROUBLE. You inherit the VBS/WHPX
+     conflict described in the virtualbox folder, plus Vagrant's own expectations. If
+     you are going to run VirtualBox here at all, fix that first and verify with a
+     manual VM before pointing Vagrant at it.
+
+  5. BOXES GO STALE SILENTLY. `hashicorp/bionic64` is ancient. Check what a box
+     actually contains before trusting it; "it started" is not "it is current or
+     patched".
+
+  6. DISK GROWTH IS INVISIBLE. .vagrant.d\boxes and each project's .vagrant folder
+     both grow. Nothing warns you. On this machine you have room, but the habit is bad
+     and `vagrant box prune` is not automatic.
+
+  7. VAGRANT CLOUD WANTS AN ACCOUNT. Newer Vagrant versions push you toward HashiCorp's
+     cloud for boxes. It is optional, but the CLI nudges you and error messages point
+     there first.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - Ruby-shaped configuration syntax in a Vagrantfile.
+  - Provider-specific blocks that look similar and behave differently.
+  - Slow first `up` (box download + provision), then fast afterwards.
+  - Plugin ecosystem churn after Vagrant version bumps.
+
+BOTTOM LINE
+-----------
+  Install it only after you have a working Hyper-V or VirtualBox VM on this machine.
+  Then Vagrant becomes genuinely useful for repeatable environments. Before that, it
+  is a wrapper around a problem you have not solved yet.

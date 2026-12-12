@@ -1,0 +1,93 @@
+VIRTUALBOX - GOTCHAS ON THIS MACHINE
+====================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS 8C/16T, Radeon 780M, 91.8 GB RAM,
+         Windows 11 Pro build 26300, VBS/HVCI currently RUNNING.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 4 / 5
+  Realistic time to first running VM : an hour, and it may still be slow afterwards
+  Verdict    : On a clean machine VirtualBox is a 2. On THIS machine it is a 4,
+               because of one fact: the Microsoft hypervisor is already running while
+               WHPX is not enabled. VirtualBox will install perfectly and then refuse
+               to start a VM, or start it in the slow path, and the error message will
+               not explain that.
+
+THE ONE THING THAT DECIDES EVERYTHING
+-------------------------------------
+  Measured 2026-12-12 on this box:
+      HypervisorPresent        = True    (VBS / Memory Integrity is running)
+      Hyper-V role             = disabled
+      HypervisorPlatform(WHPX) = disabled
+      VirtualMachinePlatform   = disabled
+
+  VirtualBox needs exclusive access to AMD-V, or WHPX as a bridge. Right now it has
+  neither: VBS holds AMD-V, and WHPX is off. The result is the classic
+  "VERR_VMX_IN_VMX_ROOT_MODE"-family error, or a VM that starts on the emulated path.
+
+  Two fixes, and only two:
+     A. Enable WHPX (dism /online /enable-feature /featurename:HypervisorPlatform)
+        and reboot. VirtualBox then works through the Microsoft hypervisor - slower,
+        but Memory Integrity and WSL2 keep working.
+     B. Turn off Memory Integrity (Core Isolation) and any Hyper-V features, reboot.
+        VirtualBox gets native AMD-V and is genuinely fast, but you lose VBS, and
+        WSL2/Docker/Sandbox stop working.
+
+  There is no third option. No setting inside VirtualBox fixes this.
+
+WHY THE HARDWARE ITSELF IS FINE
+-------------------------------
+  - 91.8 GB RAM: assign 8-16 GB per VM and forget about it. VirtualBox's default 2 GB
+    is a self-inflicted wound.
+  - 8C/16T: 4 vCPUs per VM, two VMs at once, no problem.
+  - NVMe with 2.1 TB free: VDI files are fast and there is room. Use a fixed-size VDI
+    only if you are benchmarking; dynamic is fine day to day.
+  - Ryzen 7940HS supports AMD-V and nested paging, so once the acceleration path is
+    resolved, performance is respectable.
+
+OTHER TRAPS ON THIS MACHINE
+---------------------------
+  1. THE TURTLE ICON IS YOUR ONLY HONEST SIGNAL. Green turtle in the VM status bar =
+     slow path. People run VirtualBox for weeks believing their machine is weak when
+     they are simply on NEM. Check it on the first boot.
+
+  2. 7.2.x FREEZES WITH HYPER-V PRESENT. There are open reports of guests stalling for
+     a minute or more on Windows 11 hosts with Hyper-V/WHPX/VBS active, including
+     25H2-era builds. This box is 26H2. If you see multi-minute hangs, you are not
+     imagining it - update to the newest 7.2.x, and if it persists, option B is the
+     real fix.
+
+  3. THE EXTENSION PACK IS NOT FREE FOR WORK. USB 2.0/3.0, VRDP and disk encryption
+     live in the Extension Pack, which is PUEL-licensed: personal, educational and
+     evaluation use only. On a work machine you need an Oracle licence. This catches
+     businesses constantly.
+
+  4. NO REAL GPU. The Radeon 780M is the only GPU and VirtualBox's 3D support on AMD
+     iGPUs is thin. Windows guests are usable for office work, not for anything that
+     wants D3D. Do not enable 3D acceleration and expect VMware-like results.
+
+  5. BRIDGED MODE VS TAILSCALE. A bridged adapter binds the 2.5 GbE. With Tailscale
+     also owning routes, a bridged VM can hijack traffic or lose connectivity after a
+     reconnect. NAT is the safe default; add bridged deliberately and re-test.
+
+  6. SHARED FOLDERS NEED GUEST ADDITIONS AND STILL BREAK. They fail after some guest
+     updates and require re-running the Guest Additions installer. Not a reliable
+     long-term file channel.
+
+  7. VRDE/HEADLESS NEEDS THE EXTENSION PACK. If you wanted headless RDP access, that
+     is an Extension Pack feature, not a base one.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - The UI looks unchanged since roughly 2010 and the settings tree is deep.
+  - Default RAM/vCPU values are far too low for this machine.
+  - Error dialogs give result codes, not causes.
+  - Driver install prompts may briefly drop your network.
+
+BOTTOM LINE
+-----------
+  Install it only if you specifically want VirtualBox - portable VDIs, snapshots in a
+  familiar UI, or a free GUI. On this machine it is the worst-performing option once
+  the acceleration question is settled, and the acceleration question is the whole
+  experience. If you are not willing to either enable WHPX or disable Memory
+  Integrity, use VMware Workstation Pro instead and skip the frustration.

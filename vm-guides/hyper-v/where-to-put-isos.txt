@@ -1,0 +1,113 @@
+WHERE TO PUT YOUR ISO FILES
+===========================
+This is the first question everyone gets wrong with Hyper-V, and the wrong answer
+shows up much later as "the VM will not start".
+
+
+THE SHORT ANSWER
+----------------
+  Put every guest ISO in:      C:\ISOs
+
+  Hyper-V has no "ISO folder" of its own. An ISO is attached to a specific VM's
+  virtual DVD drive, at any path you like - but it must stay reachable for as long
+  as the VM exists, and it must be readable by the Hyper-V service, which runs as
+  LocalSystem. A predictable local folder removes both problems.
+
+  enable-hyperv.bat creates C:\ISOs and prints the free space on C: (2.1 TB on this
+  machine, so space is not your constraint).
+
+
+WHY C:\ISOs AND NOT SOMEWHERE ELSE
+----------------------------------
+  Fixed local disk, and that is the whole point:
+
+  - Hyper-V's Virtual Machine Management service (vmms) runs as SYSTEM. It reads the
+    ISO directly. A path the service cannot reach is a path the VM cannot boot from.
+  - Drive letters and network paths change. A VM's configuration stores the literal
+    path. When the path disappears, the VM fails to start - it does not politely
+    prompt you for a new location.
+  - This machine has several USB drives attached (Seagate BUP, Seagate Expansion,
+    WD Elements, WD Drive, ST4000DM). Do NOT store ISOs on any of them. If one is
+    unplugged or its letter shifts, every VM that referenced it breaks. This is the
+    single most common cause of "my VM suddenly will not start".
+  - Network shares (\\server\share) mostly work for reading, but they are slow,
+    they need the machine account or credentials, and they fail at boot time when
+    the network is not up yet. Avoid.
+
+
+WHICH ISO GOES WITH WHICH GUEST
+-------------------------------
+  Windows 11   Windows 11 x64 ISO, about 7 GB
+               microsoft.com/software-download/windows11
+               IMPORTANT: download the x64 ISO. Not the Arm64 one. This machine is
+               x64 (Ryzen 7940HS), and an Arm64 ISO will boot to an error, if at all.
+
+  Linux        Ubuntu Desktop amd64 ISO, 5-6 GB  (or Server, about 3 GB)
+               ubuntu.com/download/desktop
+               Fedora Workstation x86_64, about 2.5 GB - fedoraproject.org
+               Debian netinst amd64, about 700 MB   - debian.org
+
+  Mac          There is no macOS ISO to put anywhere, and no Hyper-V guest to attach
+               it to. Read guest-mac.txt. macOS installers are delivered as recovery
+               images from Apple, licensed for Apple hardware only.
+
+
+NAMING THE FILES
+----------------
+  Use names with no spaces and no parentheses - it makes every PowerShell command
+  you write afterwards shorter and less error-prone:
+
+      C:\ISOs\Win11_24H2_x64.iso
+      C:\ISOs\ubuntu-24.04-desktop-amd64.iso
+      C:\ISOs\Fedora-Workstation-x86_64.iso
+
+  Spaces in paths are legal and quoting works fine, but the mistakes come from
+  forgetting the quotes, not from the spaces being illegal.
+
+
+DO NOT PUT THEM IN THIS GIT REPOSITORY
+-------------------------------------
+  This project is a git repo that publishes to GitHub. A 7 GB ISO in
+  C:\Users\dirt\projects\ai-vm-framework would be committed and pushed, and git
+  never forgets a blob like that. Keep installation media at C:\ISOs, outside the
+  repo. If you ever do want them inside the project, add them to .gitignore first.
+
+  Same logic for the VM disks themselves: Hyper-V's default is
+  C:\ProgramData\Microsoft\Windows\Hyper-V, which is already outside the project
+  and is where they should stay.
+
+
+PERMISSIONS, IF YOU EVER MOVE THEM
+----------------------------------
+  On a default Windows install, C:\ISOs inherited permissions are fine: Users can
+  read, and SYSTEM (which vmms runs as) has full control.
+
+  If you put ISOs somewhere with a locked-down ACL, the VM will fail with an access
+  error at boot. The minimum you need is Read for:
+
+      NT VIRTUAL MACHINE\Virtual Machines
+
+  Check with:
+      icacls C:\ISOs
+
+
+VERIFY THE ATTACHMENT BEFORE BLAMING THE GUEST
+----------------------------------------------
+  In Hyper-V Manager: select the VM > Settings > DVD Drive. The path must exist and
+  the "None" option must not be selected.
+
+  In PowerShell:
+      Get-VMDvdDrive -VMName <name> | Select Path
+
+  If the path is empty the VM has no install media, and it will sit at a boot menu
+  or a "no bootable device" message forever.
+
+
+AFTER THE INSTALL
+-----------------
+  You do not need to keep the ISO attached. Settings > DVD Drive > None, or:
+
+      Set-VMDvdDrive -VMName <name> -Path $null
+
+  Keep the file on disk if you plan to reinstall; 7 GB is nothing on this machine.
+  Removing the attachment does not delete the ISO.

@@ -1,0 +1,74 @@
+QEMU + WHPX - GOTCHAS ON THIS MACHINE
+=====================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS 8C/16T, Radeon 780M, 91.8 GB RAM,
+         2.1 TB free NVMe, Windows 11 Pro build 26300.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 5 / 5
+  Realistic time to a working Windows 11 guest : 90 minutes if nothing goes wrong
+  Verdict    : The most capable and the most annoying option in this set. Nothing
+               about it is impossible on this machine - the hardware is ideal - but
+               nothing is done for you either. Only worth it if you actually want
+               VMs defined as text.
+
+WHY THE HARDWARE SUITS IT
+-------------------------
+  - 8C/16T and 91.8 GB RAM: you can give a guest 8 vCPUs and 32 GB and still be
+    comfortable. QEMU will happily use it, unlike the free desktop hypervisors with
+    their artificial caps.
+  - NVMe with 2.1 TB free: qcow2 overlays and snapshots are cheap here. You can keep
+    several disk chains without thinking about space.
+  - Ryzen 7940HS exposes the virtualisation features WHPX needs; once the feature is
+    enabled, acceleration is real, not emulated.
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. WHPX IS CURRENTLY OFF, SO QEMU HAS NO ACCELERATION. Measured 2026-12-12:
+     HypervisorPlatform disabled. Without it, QEMU silently falls back to TCG, which
+     is 10-50x slower. Enable the feature, reboot, and verify with
+     "qemu-system-x86_64 -accel help". A guest that boots in four minutes is on TCG.
+
+  2. THREE OF THE SIX THINGS YOU NEED ARE NOT IN THE INSTALLER. Windows 11 guests
+     need virtio drivers, OVMF firmware and swtpm. None ship with QEMU. Budget the
+     downloads and the path-wrangling; this is where the hour goes.
+
+  3. NO GPU, AND QEMU IS HONEST ABOUT IT. virtio-gpu is a software-rendered display.
+     On a 780M with no discrete card there is nothing to pass through, so a Windows
+     guest desktop is functional but visibly coarse. For anything graphical, VMware
+     is the better tool on this hardware.
+
+  4. NO GUI. There is no QEMU Manager, no settings tree, no snapshot button. `virsh`
+     and virt-manager are Linux-side tools; on Windows you are on your own with
+     command flags and a .bat file.
+
+  5. THE TPM REQUIREMENT IS A HARD WALL. Windows 11 setup refuses to proceed without
+     a TPM 2.0. QEMU needs swtpm running and the tpm-tis device wired to it before you
+     boot. Miss it and you get the "this PC can't run Windows 11" message with no
+     useful detail. There is a registry bypass (LabConfig) but that produces an
+     unsupported install - do not do it on a machine you care about.
+
+  6. LEGACY GRAPHICS MODES ARE SLOW UNDER WHPX. QEMU's WHPX backend does not
+     accelerate legacy VGA access well, and does not support MMX/SSE/AVX instructions
+     for MMIO at all. If a guest or an installer insists on legacy VGA, it crawls.
+     Use a modern display path (virtio-gpu, UEFI) rather than BIOS/VGA.
+
+  7. IT IS EASY TO THINK IT WORKED WHEN IT DID NOT. The command line looks identical
+     whether WHPX initialised or not. Always verify the accelerator actually engaged
+     before you judge the performance.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - Long command lines with no autocomplete, in a terminal, on Windows.
+  - Path quoting for OVMF and virtio files.
+  - Two separate driver installs (storage at setup, network after boot).
+  - Every mistake looks the same: a black window or a UEFI shell.
+  - Guest clock drift unless you add -rtc base=localtime and the guest agent.
+
+BOTTOM LINE
+-----------
+  On this hardware QEMU is the best-performing and most controllable option, and the
+  worst onboarding experience. Use it if the VM definition belongs in a file you can
+  commit - which, given the project this folder lives in, is arguably the point. If
+  you just want Windows in a window today, use VMware and come back to QEMU when you
+  want reproducibility.

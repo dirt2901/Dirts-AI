@@ -1,0 +1,80 @@
+HYPER-V - GOTCHAS ON THIS MACHINE
+=================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS 8C/16T, 91.8 GB RAM, 2.1 TB free,
+         Windows 11 Pro 26H2 build 26300.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 2 / 5
+  Realistic time to first running VM : 40 minutes including the Windows install
+  Verdict    : This is the natural choice on this machine. It is the only hypervisor
+               that costs nothing, needs no download account, and is already 80%
+               present because VBS is using the hypervisor right now.
+
+WHY IT SUITS THIS BOX
+---------------------
+  - Windows 11 Pro: the edition gate is satisfied. On Home this option would not exist.
+  - 91.8 GB of RAM is absurdly generous for Hyper-V. You can run four Windows 11 VMs at
+    16 GB each and still have 25 GB for the host. Dynamic memory will not save you from
+    overcommitting, but you will not need to.
+  - 8 cores / 16 threads is a comfortable fit: give a VM 4 vCPUs and the host keeps 12
+    threads. Avoid giving one VM more than 8.
+  - 2.1 TB free on NVMe means VHDX files are fast and there is room for many of them.
+    Thin-provisioned VHDX grows slowly; do not pre-allocate unless benchmarking.
+  - AMD Ryzen 7940HS supports nested virtualisation, so a VM can itself host a VM if you
+    enable it explicitly (Set-VMProcessor -ExposeVirtualizationExtensions $true).
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. THE HYPERVISOR IS ALREADY RUNNING. HypervisorPresent is True today because Memory
+     Integrity (VBS/HVCI) is on, even though every Hyper-V feature reads "disabled".
+     That means the reboot you are about to do is not "turn virtualization on" - it is
+     "add the management layer". It also means you were never going to get native
+     AMD-V in VirtualBox on this machine without changing VBS. Know which state you
+     are choosing.
+
+  2. NO GPU FOR GUESTS. The Radeon 780M is an integrated GPU and it is the only GPU in
+     the box. There is no discrete card to partition or pass through. GPU-P on a 780M
+     is not a supported configuration. Every Hyper-V guest gets the basic synthetic
+     display: fine for a server, visibly sluggish for a desktop, useless for 3D.
+     If you need a responsive Windows desktop, this is the wrong tool on this hardware.
+
+  3. EXTERNAL VIRTUAL SWITCH CAN BITE. You have 2.5 GbE plus Tailscale. Creating an
+     External switch binds the physical adapter to a virtual one, and Tailscale's
+     routes can end up pointing at the wrong interface - the classic symptom is
+     "internet works but Tailscale peers are unreachable" or vice versa. Start with
+     the Default Switch (NAT). If you need the VM on the LAN, add the External switch
+     deliberately and re-check Tailscale afterwards.
+
+  4. ENHANCED SESSION MODE IS RDP. It gives you clipboard, audio and drive redirection,
+     but it is Remote Desktop underneath. Some USB devices, some DRM playback and some
+     input-heavy applications behave differently. If something feels broken in the
+     guest, test with a basic connection first.
+
+  5. NO NATIVE USB PASSTHROUGH. You cannot hand a USB device to a Hyper-V VM the way you
+     can in VMware or VirtualBox. Workarounds are network-attached devices, RDP
+     redirection, or a USB-over-IP tool. Plan for it if the workload needs hardware.
+
+  6. VT-x/AMD-V EXPOSURE IS OFF BY DEFAULT. A VM asked to run Docker, WSL2 or another
+     hypervisor inside it will fail until you run:
+         Set-VMProcessor -VMName "<name>" -ExposeVirtualizationExtensions $true
+     and the VM must be off when you do it.
+
+  7. ROLLBACK TAKES THE WHOLE STACK WITH IT. Disabling Hyper-V also disables Windows
+     Sandbox, WSL2 and Docker Desktop. Do not toggle this feature casually if you rely
+     on those.
+
+WHAT WILL ANNOY YOU
+-------------------
+  - Hyper-V Manager looks and feels a decade old next to VMware's UI.
+  - Resizing a VHDX is a two-step affair (resize the VHDX, then extend the volume
+    inside the guest) and there is no wizard that does both.
+  - The Default Switch hands out a new subnet after some reboots; hard-coded IPs in
+    guests break.
+  - Enhanced Session Mode is not obvious - it lives under the VM Connection toolbar.
+
+BOTTOM LINE
+-----------
+  Enable it. It is free, it is already half-installed, and the hardware is more than
+  capable. Just do not expect a desktop experience from the guests, and do not create
+  an External switch until you are ready to re-check Tailscale.

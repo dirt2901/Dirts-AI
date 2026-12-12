@@ -1,0 +1,210 @@
+LINUX GUEST ON HYPER-V - STEP BY STEP
+======================================
+Host: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Guest: Ubuntu 24.04/26.04, Fedora, or Debian (x86_64)
+Time: 15 minutes, plus the distro install.
+
+This works well. Linux on Hyper-V is fully supported - the integration drivers
+(storage, network, balloon, shutdown, time sync) are built into every modern distro
+kernel, so there is no Linux Integration Services download any more.
+
+PREREQUISITES
+-------------
+  1. Hyper-V enabled + rebooted. Run enable-hyperv.bat, then reboot.
+  2. An ISO in C:\ISOs:
+         ubuntu-24.04-desktop-amd64.iso     (5-6 GB, desktop)
+         ubuntu-24.04-live-server-amd64.iso (about 3 GB, server, no GUI)
+         Fedora-Workstation-x86_64.iso      (about 2.5 GB)
+         debian-12-netinst-amd64.iso        (about 700 MB)
+     Use amd64/x86_64 builds. Not Arm64.
+  3. Decide: desktop or server. Server installs in 5 minutes and is far less
+     trouble; a desktop needs the graphics to behave, and this machine has no GPU
+     to give a guest.
+
+
+THE ONE LINUX-SPECIFIC TRAP - SECURE BOOT
+-----------------------------------------
+  Generation 2 VMs have Secure Boot on by default with the "Microsoft Windows"
+  template. Linux will NOT boot with that template. It needs the third-party CA:
+
+      Set-VMFirmware -VMName Ubuntu -SecureBootTemplate MicrosoftUEFICertificateAuthority
+
+  Ubuntu, Fedora and Debian are all signed with Microsoft's UEFI CA, so they boot
+  fine with that template. Get this wrong and you get a black screen or the UEFI
+  shell, with no error explaining why.
+
+  (Alternative: turn Secure Boot off entirely. Works, slightly less protected.)
+
+
+--------------------------------------------------------------------
+ROUTE A - QUICK CREATE (easiest path for Ubuntu)
+--------------------------------------------------------------------
+  Hyper-V Manager > right pane > "Quick Create".
+  Pick Ubuntu from the gallery, click "Create Virtual Machine".
+  It downloads the image and creates a ready Gen 2 VM for you - no ISO handling, no
+  Secure Boot decisions. This is the fastest route to a working Ubuntu VM on this
+  machine, and a good way to confirm Hyper-V works before doing anything manual.
+
+  Then skip to STEP 6.
+
+
+--------------------------------------------------------------------
+ROUTE B - MANUAL INSTALL (any distro, full control)
+--------------------------------------------------------------------
+
+STEP 1  New > Virtual Machine > Next
+        Name: Ubuntu    (or FedoraLinux / Debian)
+        Location: C:\VMs\Ubuntu
+        Next.
+
+STEP 2  Generation: Generation 2. Next.
+        Gen 2 gives UEFI and Secure Boot. If you would rather avoid the Secure Boot
+        complication entirely, choose Generation 1 - it boots with legacy BIOS and
+        just works, at the cost of being older and slower to start.
+
+STEP 3  Memory: 8192 MB. Leave Dynamic Memory ticked. Next.
+
+STEP 4  Networking: **Not Connected**. Next.
+        The guest is created with no network on purpose - it installs offline and
+        cannot reach your LAN, the internet or Tailscale. Enable it after the
+        install; see ENABLING NETWORKING at the bottom of this file.
+        (If you chose Quick Create above, the VM arrives with networking already on.
+        Turn it off first with: Disconnect-VMNetworkAdapter -VMName <name>)
+
+STEP 5  Disk: 40 GB is plenty for a Linux desktop, 20 GB for a server. Next.
+
+STEP 6  Installation options: bootable CD/DVD-ROM, point at your ISO. Finish.
+
+STEP 7  Fix Secure Boot BEFORE starting
+        Right-click VM > Settings > Security.
+          - Secure Boot: ticked
+          - Template: Microsoft UEFI Certificate Authority
+        Or skip this if you chose Generation 1.
+
+STEP 8  Start
+        Connect > Start. Ubuntu shows a GRUB menu; choose "Try or install Ubuntu".
+
+STEP 9  Install
+        - Language, keyboard
+        - Network: the guest has no adapter, so the installer warns it has no
+          network connection. Ignore it and continue - Ubuntu installs fully
+          offline; only the optional updates and third-party driver downloads are
+          skipped, and both can be done later.
+        - Disk: "Erase disk and install Ubuntu" - it is the virtual disk, so this is
+          safe. Use the whole 40 GB.
+        - User account: set a name and password
+        - Let it install, then reboot
+
+STEP 10 First boot and updates
+        Log in, then:
+            sudo apt update && sudo apt upgrade -y
+
+STEP 11 Confirm the Hyper-V drivers are live
+            lsmod | grep -E 'hv_|vmbus|hv_storvsc|hv_netvsc'
+        You should see vmbus, hv_storvsc, hv_netvsc, hv_balloon, hv_utils.
+        If memory balloon and shutdown work correctly, these are what drive them.
+
+STEP 12 Shutdown from the guest, not the host
+        A clean `sudo poweroff` lets Hyper-V shut the VM down properly. Using
+        "Turn Off" from the host is the equivalent of pulling the plug and can
+        corrupt the filesystem.
+
+
+ENHANCED SESSION MODE FOR A LINUX DESKTOP
+-----------------------------------------
+  Basic connection gives you a slow, fixed-resolution console. Enhanced Session uses
+  RDP inside the guest, which is much better - but Linux needs two things installed:
+
+      sudo apt install -y linux-tools-virtual linux-cloud-tools-virtual
+      sudo apt install -y xrdp
+      sudo systemctl enable --now xrdp
+
+  Then in the VM window toolbar: Enhanced Session.
+  Note: xrdp starts a new desktop session, so your running GUI programs are not
+  visible in it. For server VMs, skip all this and just use SSH.
+
+
+ENABLING NETWORKING - AFTER THE GUEST IS INSTALLED
+--------------------------------------------------
+  The VM was built with no adapter. Before you enable it, confirm that:
+
+      Get-VMNetworkAdapter -VMName Ubuntu | Select-Object Name,SwitchName,Status
+
+  Empty SwitchName, or no rows at all, means offline. Expected.
+
+  Enable it (NAT via the Default Switch):
+
+      Add-VMNetworkAdapter -VMName Ubuntu -Name eth0 -SwitchName "Default Switch"
+
+  Reversible off switch:
+
+      Disconnect-VMNetworkAdapter -VMName Ubuntu
+
+  In the GUI: Settings > Network Adapter > Virtual switch: Default Switch.
+
+  Then check inside the guest:
+
+      ip a                     # an interface should appear with an address
+      ping -c 3 ubuntu.com     # DNS and routing
+      sudo apt update          # this will have failed offline; now it works
+
+  The Hyper-V drivers (hv_netvsc etc.) were already present the whole time - the
+  interface simply had nothing to attach to. Enabling the adapter does not require
+  installing anything in the guest.
+
+  Recommended order: install offline -> checkpoint -> enable networking -> apt
+  upgrade -> checkpoint again.
+
+
+SSH INTO THE GUEST (needs networking enabled first)
+---------------------------------------------------
+  Default Switch uses NAT, so the host cannot reach the guest directly. Options:
+
+  a) Add a port forward on the Default Switch network:
+         $ip = (Get-VMNetworkAdapter -VMName Ubuntu).IPAddresses[0]
+         netsh interface portproxy add v4tov4 listenport=2222 listenaddress=0.0.0.0 `
+               connectport=22 connectaddress=$ip
+     then  ssh -p 2222 user@localhost
+
+  b) Create an Internal or External switch and give the VM a LAN address.
+     Read the Tailscale warning in gotcha.txt before choosing External.
+
+  c) Use the console. It is fine for a server.
+
+
+TROUBLESHOOTING
+---------------
+  Black screen / UEFI shell immediately after start
+      Secure Boot template is "Microsoft Windows". Change it to
+      MicrosoftUEFICertificateAuthority, or use Generation 1.
+
+  Installer cannot see the disk
+      The VHDX is not attached, or you are on an ancient kernel without hv_storvsc.
+      Any current distro has it.
+
+  No network in the guest
+      Check the VM is connected to a switch: Get-VMNetworkAdapter -VMName Ubuntu.
+      Inside the guest: ip a
+
+  Clock drifts badly
+      Install and enable the time sync service in the guest:
+          sudo systemctl enable --now hv-kvp-daemon.service
+
+  Very slow desktop
+      Expected - no GPU for guests on this machine. Use a server install and SSH.
+
+
+WHICH DISTRO FOR THIS MACHINE
+-----------------------------
+  Ubuntu LTS  - smoothest Hyper-V experience, best documentation.
+  Fedora      - fine, slightly more manual; good if you want current packages.
+  Debian      - fine, smallest ISO, minimal by default.
+  Avoid rolling-release distros for a first VM; kernel churn against hypervisor
+  drivers is not where you want to spend your evening.
+
+
+UNINSTALL
+---------
+    Stop-VM -Name Ubuntu
+    Remove-VM -Name Ubuntu -Force
+    Remove-Item C:\VMs\Ubuntu -Recurse -Force

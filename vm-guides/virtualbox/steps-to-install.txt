@@ -1,0 +1,99 @@
+VIRTUALBOX - STEPS TO INSTALL
+=============================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 20 minutes, plus a reboot, plus a decision about WHPX.
+
+
+DECIDE THIS FIRST
+-----------------
+  This machine has Memory Integrity (VBS) running, so the Microsoft hypervisor owns
+  AMD-V. VirtualBox has exactly two ways forward:
+
+    A. Enable Windows Hypervisor Platform (WHPX) -> VirtualBox runs, but through the
+       Microsoft hypervisor. Slower. Keeps Memory Integrity and WSL2/Docker working.
+       This is what install.bat offers to do.
+
+    B. Disable Memory Integrity and Hyper-V entirely -> VirtualBox gets native AMD-V
+       and is much faster. Loses Memory Integrity, and stops WSL2/Docker/Sandbox.
+
+  Pick one before you start. Option A is the sane default; option B is for people who
+  want a fast VirtualBox specifically and do not need the Microsoft stack.
+
+
+STEP 1 - RUN THE INSTALLER
+--------------------------
+  Right-click install.bat, Run as administrator.
+  It shows the current hypervisor state, offers to enable WHPX, then installs
+  VirtualBox via winget (Oracle.VirtualBox).
+  Accept the network/driver installation prompts. Windows will briefly drop the
+  connection on some machines.
+
+
+STEP 2 - REBOOT
+---------------
+  Required if WHPX was just enabled. Reboot before testing anything, or you will
+  misdiagnose a working setup as broken.
+
+
+STEP 3 - VERIFY THE INSTALL
+---------------------------
+      & "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" --version
+
+  Expect 7.2.x. If the command is not found, the install did not complete - open the
+  Oracle page and install by hand.
+
+
+STEP 4 - CREATE A TEST VM
+-------------------------
+  1. VirtualBox Manager > New.
+  2. Name: TestWin11. Type: Microsoft Windows. Version: Windows 11 (64-bit).
+  3. RAM: 8192 MB. CPUs: 4.
+  4. Disk: 80 GB, VDI, dynamically allocated.
+  5. Settings > System > Enable EFI.
+  6. Settings > System > TPM: version 2.0. This is what makes Windows 11 setup accept
+     the machine.
+  7. Settings > Display: raise video memory to 128 MB.
+  8. Settings > Network: NAT is fine to start. Bridged if the VM must be on the LAN,
+     but check Tailscale afterwards (see gotcha.txt).
+  9. Start the VM with the Windows 11 ISO attached.
+
+
+STEP 5 - CONFIRM YOU ARE ACCELERATED
+------------------------------------
+  This is the step people skip and then complain about speed.
+
+  - Look at the VM window status bar. A GREEN TURTLE icon means you are on the slow
+    NEM/WHPX path. No turtle means native.
+  - Check the log for the execution engine:
+
+      findstr /i "HM: HMR3Init VT-x AMD-V NEM execution" "C:\Users\dirt\VirtualBox VMs\TestWin11\Logs\VBox.log"
+
+  - In the guest, Task Manager > Performance should show responsive CPU graphs.
+
+  On this machine, expect the slow path unless you chose option B.
+
+
+STEP 6 - GUEST ADDITIONS
+------------------------
+  Devices > Insert Guest Additions CD image, then run the installer inside the guest.
+  Gives you clipboard, shared folders, dynamic resolution and better mouse handling.
+  Re-run it after big guest kernel updates; it breaks quietly.
+
+
+IF THE VM REFUSES TO START
+--------------------------
+  "VT-x is being used by another hypervisor" or similar:
+    - WHPX is not enabled: enable HypervisorPlatform and reboot.
+    - Or VBS is holding AMD-V and you chose option A without enabling WHPX.
+  "VERR_NEM_INIT_FAILED":
+    - Hypervisor Platform feature is missing, or the reboot did not happen.
+  VM starts then freezes for a minute or more:
+    - Known 7.2.x behaviour on Windows 11 hosts with Hyper-V/VBS present. Update to the
+      newest 7.2.x, and consider option B if it persists.
+
+
+UNINSTALL
+---------
+  Settings > Apps > Oracle VirtualBox > Uninstall.
+  Turn off WHPX afterwards if nothing else needs it:
+      dism /online /disable-feature /featurename:HypervisorPlatform /norestart

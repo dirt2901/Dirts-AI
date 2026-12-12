@@ -1,0 +1,77 @@
+DOCKER DESKTOP + WSL2 - STEPS TO INSTALL
+========================================
+Machine: Windows 11 Pro 26H2, Ryzen 9 7940HS, 91.8 GB RAM
+Estimated total time: 20 minutes, plus a reboot and a first-run setup.
+
+WHAT THIS IS (AND IS NOT)
+-------------------------
+  Docker Desktop is not a hypervisor. It runs containers on a hidden Linux VM
+  (WSL2 on Windows). It is in this set because W11-vm.txt lists it and because it is
+  the most common way people accidentally turn on the Microsoft hypervisor stack and
+  then wonder why VirtualBox got slow.
+
+
+STEP 1 - RUN THE INSTALLER
+--------------------------
+  Right-click install.bat, Run as administrator.
+  It enables the WSL and Virtual Machine Platform features, then installs Docker
+  Desktop via winget (Docker.DockerDesktop).
+
+  Current state (measured 2026-12-12): WSL disabled, VirtualMachinePlatform disabled.
+  Both are needed.
+
+
+STEP 2 - REBOOT
+---------------
+  Required. Docker refuses to start with a helpful-sounding but unhelpful error
+  ("WSL kernel version too low" or "Docker Desktop is unable to start") if you skip it.
+
+
+STEP 3 - FIRST RUN
+------------------
+  Launch Docker Desktop from the Start menu.
+  Accept the service agreement. Leave the WSL2 backend selected - do not switch to
+  Hyper-V backend on this machine unless you have a reason.
+  Wait for "Docker Desktop is running" in the bottom-left.
+
+
+STEP 4 - VERIFY
+---------------
+      wsl --status
+      wsl --list --verbose
+      docker version
+      docker run --rm hello-world
+
+  The hello-world container should download and print its message. If `docker` is not
+  found, open a new terminal - PATH changes need a fresh shell.
+
+
+STEP 5 - RIGHT-SIZE IT FOR THIS MACHINE
+---------------------------------------
+  Docker Desktop > Settings > Resources:
+    - Memory: 16 GB is sensible out of 91.8 GB.
+    - CPUs: 8 of 16.
+    - Disk image location: keep it on C: (2.1 TB free); do not put it on a USB disk.
+
+  The WSL2 vhdx file grows and does not shrink automatically. If it balloons, it must
+  be compacted manually - see gotcha.txt.
+
+
+STEP 6 - VERIFY THE HOST STILL BEHAVES
+--------------------------------------
+  Docker Desktop's WSL2 VM changes the host's virtualization state. Check:
+
+      Get-CimInstance Win32_ComputerSystem | Select HypervisorPresent
+
+  True now. That is expected and it is the state that affects every other hypervisor
+  on this machine.
+
+
+UNINSTALL
+---------
+  Settings > Apps > Docker Desktop > Uninstall.
+  Then, to remove the WSL distro data:
+      wsl --unregister docker-desktop
+      wsl --unregister docker-desktop-data
+  Disable the features if nothing else needs them:
+      dism /online /disable-feature /featurename:VirtualMachinePlatform /norestart

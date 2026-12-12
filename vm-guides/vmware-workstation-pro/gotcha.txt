@@ -1,0 +1,76 @@
+VMWARE WORKSTATION PRO - GOTCHAS ON THIS MACHINE
+=================================================
+Machine: GEEKOM A7 Max, Ryzen 9 7940HS 8C/16T, Radeon 780M, 91.8 GB RAM,
+         2.1 TB free on NVMe, Windows 11 Pro build 26300.
+
+HOW EASY IS THIS HERE?
+----------------------
+  Difficulty : 3 / 5  (the software is a 2; the Broadcom download is the 3)
+  Realistic time to first working VM : 30 minutes if you already have the installer,
+                                       or several days if Broadcom is still screening
+                                       your new account
+  Verdict    : The best all-round choice on this machine if you want a real desktop
+               VM with snapshots and decent graphics. The install is easy; the
+               procurement is the annoying part.
+
+WHY IT SUITS THIS BOX
+---------------------
+  - Free including commercial use, so a work machine costs nothing.
+  - 91.8 GB RAM is a luxury: run two or three 16 GB VMs at once without swapping.
+  - 8C/16T means 4 vCPUs per VM is comfortable. Do not hand one VM 16.
+  - Radeon 780M gets its best shot here: VMware's 3D acceleration on an AMD iGPU is
+    genuinely usable for D3D11 desktop work, which is more than any free alternative
+    manages on this hardware.
+  - 2.1 TB free NVMe: snapshots grow quietly, and you have room not to care.
+  - USB passthrough works, which Hyper-V cannot do at all.
+
+THE TRAPS, SPECIFIC TO THIS MACHINE
+-----------------------------------
+  1. YOU ARE IN ULM MODE, NOT NATIVE. Memory Integrity (VBS) is running, so the
+     Microsoft hypervisor already owns AMD-V and VMware falls back to its User Level
+     Monitor. Everything works - snapshots, 3D, USB - but CPU-heavy guests are
+     noticeably slower than on a machine with VBS off. You cannot have both native
+     VMware speed and Memory Integrity. Choose deliberately, and remember that
+     turning VBS off lowers the security posture of the host.
+
+  2. THE DOWNLOAD, NOT THE INSTALL, IS THE OBSTACLE. Broadcom requires an account,
+     a completed profile and an export-compliance webform, and screening is manual
+     on their side. People routinely wait days. Nothing in the software is broken -
+     you are just in a queue. Do not create duplicate accounts to speed it up; it
+     makes screening worse.
+
+  3. NO LICENCE KEY DOES NOT MEAN NO AGREEMENT. It is free, but it is still
+     proprietary software under a EULA, and there is no vendor support on the free
+     tier. If it breaks, the answer is the community forum.
+
+  4. vTPM NEEDS ENCRYPTION. VMware only exposes a virtual TPM on an encrypted VM.
+     Windows 11 setup will fail with "this PC can't run Windows 11" until you encrypt
+     the VM (Options > Access Control) and enable the TPM. This is the number one
+     first-VM stumble in VMware, and it is not obvious.
+
+  5. NETWORKING SERVICES CAN FIGHT TAILSCALE. The install adds VMnet adapters
+     (VMnet1/VMnet8). Bridged mode binds a physical adapter. On a box running
+     Tailscale, a badly chosen bridge can send Guest traffic out an interface that
+     Tailscale also wants. If VPN connectivity breaks after install, check the VMnet
+     binding order before blaming Tailscale.
+
+  6. SNAPSHOTS ARE NOT BACKUPS. They live in the same folder as the VM. A 2.1 TB
+     disk is not a backup strategy, and snapshot chains that grow for months are the
+     classic cause of "my VM takes 10 minutes to boot".
+
+  7. VERSION NUMBERING MOVED. Releases use a date scheme now (25H2, 26H1). "Latest"
+     is a date, not a decimal, and old tutorials will confuse you.
+
+WHAT WILL ANNOUNCE ITSELF
+-------------------------
+  - Windows may warn about the virtual network driver install. It is expected.
+  - Antivirus can slow VM disk I/O badly until you exclude the VM folder.
+  - Unity mode is gone/limited in recent versions; do not buy it for that.
+  - A guest with 3D acceleration on can still stutter if the host is doing GPU work.
+
+BOTTOM LINE
+-----------
+  Best free option on this machine for a usable Windows desktop VM, and the only one
+  with both real 3D and USB passthrough. Just budget for the Broadcom wait, expect
+  ULM-mode performance rather than native, and remember the encrypted-VM step or
+  Windows 11 setup will refuse to start.
