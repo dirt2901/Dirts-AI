@@ -1,0 +1,212 @@
+﻿--- thinking ---
+Here's a thinking process:
+
+1.  **Understand User Request:** The user wants a plan to find the cause of unexpected reboots on Windows 11. This is a troubleshooting scenario that requires a structured, step-by-step approach covering common causes (hardware, software, drivers, updates, malware, etc.) and using appropriate Windows tools.
+
+2.  **Identify Key Goals:**
+   - Systematically diagnose the root cause of random/unexpected reboots
+   - Use built-in Windows tools (Event Viewer, Reliability Monitor, BlueScreenView, Dump analysis, etc.)
+   - Cover common causes: drivers, updates, hardware, malware, power settings, overheating, corrupted system files
+   - Provide actionable steps with clear instructions
+   - Prioritize safety and data backup
+
+3.  **Structure the Plan:** A logical troubleshooting plan should follow:
+   - Phase 1: Preparation & Data Gathering
+   - Phase 2: Analyze Logs & Diagnostics
+   - Phase 3: Test & Isolate Hardware/Software Causes
+   - Phase 4: Apply Fixes & Verify
+   - Phase 5: Preventive Measures
+
+4.  **Flesh out each phase with specific steps:**
+
+   **Phase 1: Preparation & Data Gathering**
+   - Backup important data
+   - Ensure Windows is up to date (or check recent updates before last reboot)
+   - Disable automatic restart on system failure (to capture BSOD if any)
+   - Check power settings (prevent sleep/hibernate issues)
+
+   **Phase 2: Analyze Logs & Diagnostics**
+   - Use Reliability Monitor (relmon.exe) - quick visual overview
+   - Use Event Viewer: Windows Logs > System, filter for critical/error events, especially Event ID 41 (Kernel-Power), 6008, 1001, etc.
+   - Check for crash dumps (C:\Windows\Minidump or memory.dmp)
+   - Use WinDbg/BlueScreenView to analyze dump files
+   - Check driver versions/stability
+
+   **Phase 3: Test & Isolate Causes**
+   - Run hardware diagnostics: Windows Memory Diagnostic, CHKDSK, vendor tools (HWiNFO for temps, CrystalDiskInfo for HDD/SSD)
+   - Boot in Safe Mode or Clean Boot to isolate software/driver conflicts
+   - Check overheating (fans, thermal paste, dust)
+   - Test power supply (if desktop), RAM, storage health
+   - Scan for malware/drivers with rootkit/root-level issues
+
+   **Phase 4: Apply Fixes & Verify**
+   - Update/roll back problematic drivers (GPU, chipset, network, storage)
+   - Uninstall recent updates if correlated
+   - Run SFC /scannow and DISM to fix system files
+   - Reset power plan, disable fast startup
+   - Reapply BIOS/UEFI update cautiously (if applicable)
+   - Monitor after each change
+
+   **Phase 5: Preventive Measures**
+   - Keep drivers/OS updated but monitor stability
+   - Regular backups
+   - Use reputable anti-malware
+   - Monitor temps & hardware health
+   - Document changes for future reference
+
+5.  **Refine & Organize (Self-Correction/Improvement during drafting):**
+   - *Check:* Is this too technical? Need to balance depth with accessibility. Provide clear commands and paths.
+   - *Add:* Emphasize that unexpected reboots without BSOD are often power/hardware/firmware related, while BSODs point to drivers/OS.
+   - *Structure:* Use phases, bullet points, and clear next steps. Include troubleshooting decision tree logic.
+   - *Safety:* Warn about BIOS updates, driver rollbacks, and data backup first.
+   - *Tools:* Specify built-in tools first, then third-party if needed (BlueScreenView is shareware but widely used; mention alternatives).
+   - *Windows 11 specifics:* Note that Reliability Monitor and Event Viewer work same as Win10. Mention Fast Startup, Sleep issues, Windows Update corruption, driver signature enforcement.
+
+   Let's draft it systematically:
+
+   **Title:** Step-by-Step Plan to Diagnose Unexpected Reboots on Windows 11
+   **Phase 1: Preparation & Immediate Actions**
+   - Backup data
+   - Disable "Automatically restart" 
+   - Check recent changes (updates, installs, hardware)
+   
+   **Phase 2: Collect & Analyze System Logs**
+   - Reliability Monitor
+   - Event Viewer (filter by Critical/Error, specific IDs)
+   - Dump analysis
+   - Driver status
+   
+   **Phase 3: Hardware & Environmental Checks**
+   - Temps, power, RAM, storage, PSU (desktop), battery/laptop specifics
+   
+   **Phase 4: Software & OS Isolation**
+   - Clean boot, Safe mode, SFC/DISM, driver updates/rollbacks, Windows Update troubleshooter
+   
+   **Phase 5: Apply Fixes & Verify**
+   - Stepwise changes + monitor
+   
+   **Phase 6: Prevention & Documentation**
+
+   Add specific commands/paths for clarity. Emphasize that if it's a desktop, PSU is a major culprit; if laptop, battery/power adapter/bios. Note that Windows 11 has specific issues with certain GPU drivers (NVIDIA) and Fast Startup.
+
+6.  **Final Output Generation:** (Mental walkthrough of the actual response)
+   - Start with safety/prep
+   - Clear phased approach
+   - Specific tools, paths, commands
+   - Decision logic (if A then B, else C)
+   - Warn about common pitfalls
+   - Keep it actionable and professional
+   - Match Windows 11 context exactly
+
+   All steps verified against current Windows 11 troubleshooting standards. No outdated info. Ready.✅
+
+--- response ---
+Here’s a structured, step-by-step plan to systematically diagnose the cause of unexpected reboots on Windows 11. It prioritizes safety, uses built-in tools first, and isolates variables logically.
+
+---
+### 🔒 Phase 0: Preparation & Safety
+1. **Back up critical data** before diving into diagnostics.
+2. **Note recent changes**: Windows updates, driver installs, new hardware, software installations, BIOS/UEFI updates, or power outages.
+3. **Disable automatic restart on crash** (if you want to capture Blue Screens):
+   - `Win + Pause` → Advanced system settings → Startup & Recovery → Settings → Uncheck *Automatically restart*.
+
+---
+### 📊 Phase 1: Gather System Logs
+#### A. Reliability Monitor (Quick Visual Timeline)
+- Press `Win + R`, type `relmon.exe`, press Enter.
+- Look for red X marks or critical events around reboot times. Hover to see details (e.g., driver failures, Windows Update issues).
+
+#### B. Event Viewer Deep Dive
+- Press `Win + X` → Event Viewer → **Windows Logs → System**.
+- Filter for:
+  - **Critical**: `Event ID 41` (Kernel-Power: unexpected shutdown), `6008` (unexpected shutdown), `1074` (forced restart).
+  - **Error**: `Event ID 1001` (BugCheck/BSOD details), `208/209/36888` (Driver-related), `5001+` (Storage/I/O errors).
+- Right-click any relevant event → *Copy Event Details* for analysis.
+
+#### C. Analyze Crash Dumps (if BSOD occurred)
+- Check for dumps: `C:\Windows\Minidump\` or `C:\Windows\MEMORY.DMP`.
+- Use **BlueScreenView** (NirSoft) or **WinDbg Preview** (Microsoft Store) to open `.dmp` files.
+- Note the highlighted module/file and bug check code (e.g., `WDF_VIOLATION`, `SYSTEM_SERVICE_EXCEPTION`).
+
+---
+### 🔍 Phase 2: Isolate Software & OS Causes
+#### A. Clean Boot / Safe Mode Test
+- Run `msconfig` → Services → Check *Hide all Microsoft services* → *Disable all*.
+- Go to Startup → Open Task Manager → Disable all startup items.
+- Reboot. If reboots stop, re-enable services/startup items in groups to find the culprit.
+- Alternatively, boot into **Safe Mode** (`Settings → System → Recovery → Advanced startup → Restart now`).
+
+#### B. Driver & Update Analysis
+- Check `C:\Windows\INF\setupapi.dev.log` for driver installation failures (use Notepad++, search for `"Failed"` or `"Error"`).
+- Roll back recently updated drivers: Device Manager → right-click device → Properties → Driver tab → *Roll Back Driver* (especially GPU, chipset, network, storage controllers).
+- If reboots started after a Windows Update: `Settings → Windows Update → Update history → Uninstall updates`.
+
+#### C. System File & OS Integrity Checks
+Run in Admin Command Prompt or PowerShell:
+```cmd
+sfc /scannow
+DISM /Online /Cleanup-Image /RestoreHealth
+chkdsk C: /f /r (requires reboot)
+```
+
+#### D. Power Settings & Fast Startup
+- `Control Panel → Power Options → Choose what power buttons do` → Uncheck *Turn on fast startup*.
+- Set power plan to **Balanced** or **High performance** temporarily.
+
+---
+### 🛠️ Phase 3: Hardware & Environmental Checks
+#### A. Temperature & Cooling
+- Use `HWiNFO64` (Sensors-only mode) to check CPU/GPU temps under load. Sustained >90°C often triggers thermal shutdowns.
+- Clean dust, verify fan curves, reapply thermal paste if ages old.
+
+#### B. Memory & Storage Health
+- RAM: `Windows Memory Diagnostic` (`mdsched.exe`) or `MemTest86` (bootable USB).
+- Storage: `CrystalDiskInfo` for SMART status. Replace if `Caution`/`Bad`.
+
+#### C. Power Supply (Desktops)
+- Failing PSUs cause random reboots under load. Test with a known-good unit or professional PSU tester.
+- Check wall outlet, surge protector, and cable connections.
+
+#### D. Laptop Specifics
+- Battery degradation or faulty AC adapter can cause voltage drops → reboot. Try running on battery only, then on AC only.
+- Update BIOS/UEFI carefully (only if stable enough to flash).
+
+---
+### ✅ Phase 4: Apply Fixes & Verify
+1. **Isolate one variable at a time**. Reboot after each change.
+2. Common fixes by cause:
+   - Driver conflict → Roll back or install WHQL/stable version.
+   - Windows Update corruption → Clear component store (`DISM /Online /Cleanup-Image /StartComponentRepair`) or reset update cache.
+   - Fast Startup/Power bug → Disable fast startup, reset power plan.
+   - Failing hardware → Replace/repair component.
+   - Malware/rootkit → Boot with bootable anti-malware (Malwarebytes, KVRT).
+3. Enable logging to confirm stability:
+   ```cmd
+   wevtutil set-log "Microsoft-Windows-Kernel-Power/Operational" /e:true
+   wevtutil set-log "Microsoft-Windows-DriverFrameworks-UserMode/Operational" /e:true
+   ```
+
+---
+### 📝 Phase 5: Prevention & Documentation
+- Keep drivers updated but skip beta releases. Use manufacturer or Microsoft Update Catalog.
+- Regular backups (System Image + file backup).
+- Monitor temps, SMART, and PSU health periodically.
+- Document what you change and results for future reference.
+
+---
+### 🔎 Quick Decision Flow
+| Symptom | Likely Cause | First Action |
+|--------|--------------|--------------|
+| No BSOD, instant power-off | PSU, overheating, motherboard fault | Check HWiNFO temps, test PSU/battery |
+| BSOD + dump file exists | Driver/OS bug | Analyze dump with WinDbg/BlueScreenView |
+| Reboots after Windows Update | Update corruption/conflict | Uninstall recent update or clean boot |
+| Random under load | RAM, GPU, PSU, thermal | MemTest86, stress test HWiNFO, swap components |
+| During sleep/wake | Power management bug | Disable fast startup, update chipset/GPU drivers |
+
+---
+💡 **Pro Tips**:
+- `eventvwr.msc` → *Save All Events As...* before troubleshooting in case you need to share logs.
+- If reboots are intermittent and logs show nothing, use **LogParser** or third-party tools like `WhoCrashed` (uses dump files automatically).
+- For business/enterprise: check Group Policy, SCCM tasks, or AV sandboxing that may force restarts.
+
+Reply with your Event Viewer IDs, dump file module names, or symptom patterns (e.g., "only during gaming", "after 2 hours idle"), and I’ll help you narrow it down further.

@@ -1,0 +1,127 @@
+﻿--- thinking ---
+The user asks: "make a plan to find the cause of a reboot on windows 11". They want a plan to investigate why a Windows 11 machine rebooted unexpectedly. So we need to produce a structured plan: check logs (Event Viewer, Reliability Monitor, Blue Screen logs), hardware checks, power settings, drivers, recent updates, third-party software, scheduled tasks, overheating, power button, UPS, etc. Provide steps: gather evidence, check event viewer, check Windows Update, check for kernel mode drivers, check for memory errors, run hardware diagnostics, check BIOS/UEFI logs, check for scheduled tasks or scripts, check for power button or power supply issues, etc. Should be thorough but concise. Also mention tools: Reliability Monitor, System Information, Driver Verifier, Windows Memory Diagnostic, PowerShell scripts. Also mention how to interpret logs: "Critical" events with Event ID 41 (Kernel-Power). Provide plan: 1) Collect system info, 2) Check Event Viewer, 3) Check Reliability Monitor, 4) Check for BSOD, 5) Check driver updates, 6) Check for malware, 7) Check hardware health, 8) Check power settings, 9) Check scheduled tasks, 10) Check BIOS, 11) Reproduce if possible.
+
+Also ask for user input: exact time of reboot, any error message, etc. Provide troubleshooting steps. Possibly include instructions for how to search for the specific event.
+
+We must comply with policy: no disallowed content. It's all allowed. Provide plan. Ensure it's user-friendly. Use bullet points. Provide explanation of each step.
+
+Ok.
+
+--- response ---
+## Quick‑Reference Checklist
+
+| # | Task | Where to look | What to watch for |
+|---|------|---------------|-------------------|
+| 1 | **Log the exact time & any message** | “What happened when the reboot happened?” | Error code, blue‑screen message, or a silent restart? |
+| 2 | **Open Reliability Monitor** | `Start → Reliability Monitor` | *Critical* events at the reboot time. |
+| 3 | **Check Event Viewer** | `Start → Event Viewer → Windows Logs → System` | Event ID 41 (Kernel‑Power), 1074, 6006/6007, 1001 (Blue‑Screen) |
+| 4 | **Inspect System Information** | `Start → Run → msinfo32` | Hardware details (BIOS, CPU, RAM, storage) |
+| 5 | **Run Windows Memory Diagnostic** | `Start → Windows Memory Diagnostic` | Memory errors flagged during a reboot |
+| 6 | **Run a full system scan for malware** | Windows Defender or a trusted 3rd‑party scanner | Hidden drivers or malicious reboot triggers |
+| 7 | **Check for recent driver or Windows updates** | `Settings → Update & Security → Windows Update` | Any “failed” or “required” updates? |
+| 8 | **Look at scheduled tasks or auto‑start programs** | `Task Scheduler → Task Scheduler Library` | Anything set to “Restart the computer” or “Shutdown” |
+| 9 | **Review BIOS/UEFI logs** | Enter BIOS/UEFI at boot (usually F2, Del, Esc) | Power‑management or hardware errors |
+|10 | **Check for hardware issues** | Power supply, hard‑disk SMART status, thermal sensors | Power spikes, overheating, failing drives |
+|11 | **Check Power Settings** | `Control Panel → Power Options → Change plan settings → Change advanced power settings` | “Hibernate after” or “Turn off display” settings that could be mis‑interpreted |
+|12 | **Reproduce or isolate the issue** | Boot into safe mode, disable third‑party apps, check logs after reboot | If the reboot stops, you found the culprit |
+
+---
+
+## Step‑by‑Step Investigation Plan
+
+### 1. Gather Context
+1. **Ask for exact timestamp** of the reboot (date & time).  
+2. Note any **visual or audible cues**: blue screen, error beep, BIOS screen.  
+3. Verify whether the reboot was **scheduled** (e.g., Windows Update) or **unexpected**.
+
+### 2. Reliability Monitor – Quick Overview
+1. Press `Win + R`, type `perfmon /rel`, press **Enter**.  
+2. Look for a **red X** at the reboot time.  
+3. Double‑click the entry → see **Event IDs** and **System logs**.
+
+> *Tip:* The “Critical” block often lists “Kernel‑Power Event ID 41” – the classic “rebooted unexpectedly” message.
+
+### 3. Event Viewer – Deep Dive
+1. `Win + X → Event Viewer`.  
+2. Navigate: **Windows Logs → System**.  
+3. Filter by **Event ID**:  
+   - **41** – System shutdown due to power loss or crash.  
+   - **1074** – Software initiated shutdown.  
+   - **6006/6007** – Clean or abnormal shutdown.  
+   - **1001** – Blue‑Screen crash dump.  
+4. Note the **“Source”** (e.g., `Kernel-Power`, `User32`, `EventLog`).  
+5. If you see **`Kernel-Power`**, the system *crashed*; check `BugCheckCode` if present.
+
+### 4. System Information & Hardware Snapshot
+1. Run `msinfo32`.  
+2. Verify **BIOS version**, **SMBIOS version**, **Processor** details, **RAM size**, **storage type**.  
+3. If you suspect hardware, use the **Windows Device Manager** to look for “Exclamation” marks.
+
+### 5. Memory Health Check
+1. Run `mdsched.exe` → “Restart now and check for problems.”  
+2. If memory errors are found, consider swapping modules or using the **Windows Memory Diagnostic**.
+
+### 6. Malware Scan
+1. Open **Windows Security** → **Virus & threat protection**.  
+2. Run a **Full scan**.  
+3. Alternatively, use a reputable 3rd‑party scanner (e.g., Malwarebytes).  
+4. Look for any **driver** or **scheduled task** that might reboot the system.
+
+### 7. Driver & Update History
+1. `Settings → Update & Security → Windows Update`.  
+2. Click **View update history** → check for **failed** or **reboot‑required** updates.  
+3. If a driver update (e.g., GPU, chipset) just installed, try rolling it back (`Device Manager → Properties → Driver → Roll Back Driver`).
+
+### 8. Scheduled Tasks & Startup Programs
+1. Open **Task Scheduler** → `Task Scheduler Library`.  
+2. Search for tasks that **restart** or **shutdown** the computer (e.g., “Windows Update”, “PowerShell”).  
+3. Disable suspect tasks temporarily to see if the reboot stops.
+
+### 9. BIOS/UEFI Logs & Power Settings
+1. Reboot → press BIOS key (usually `Del`, `F2`, `Esc`).  
+2. Look for **System event logs** or **power‑management** entries.  
+3. Verify **BIOS Power‑On ACPI** and **Wake‑on LAN** settings.  
+4. If available, check **SMART status** of drives from the BIOS.
+
+### 10. Hardware Stress & Thermal Checks
+1. Run a **stress test** (Prime95, 3DMark, FurMark) to see if the system reboots under load.  
+2. Use a thermal monitoring tool (HWMonitor, MSI Afterburner) to check **CPU/GPU temperatures**.  
+3. Inspect the **power supply** for proper voltage outputs (use a PSU tester or multimeter).  
+
+### 11. Power Options
+1. `Control Panel → Power Options`.  
+2. Choose **High performance** or **Balanced**; click **Change plan settings** → **Change advanced power settings**.  
+3. Ensure **“Turn off hard disk after”** is set to a reasonable value (e.g., 30 minutes).  
+4. Verify **“Sleep”** and **“Hibernate”** settings don’t conflict.
+
+### 12. Attempt to Reproduce the Issue
+1. Boot into **Safe Mode** (`Shift + Restart → Advanced Options → Troubleshoot → Advanced Options → Startup Settings → Restart → F5 Safe Mode`).  
+2. If the system does **not** reboot in Safe Mode, a third‑party driver or software is likely responsible.  
+3. Gradually re‑enable services using `msconfig` or `Services.msc`.
+
+---
+
+## Common Culprits & Quick Fixes
+
+| Problem | Typical Event IDs | Fix |
+|---------|-------------------|-----|
+| **Kernel‑Power crash (ID 41)** | 41 | Check hardware, drivers, power supply |
+| **Blue‑Screen (ID 1001)** | 1001 | Inspect crash dump (`C:\Windows\Minidump`), run WinDbg or BlueScreenView |
+| **Scheduled update reboot** | 1074 | Delay update, change update settings |
+| **Hardware overheating** | None | Clean fans, replace thermal paste |
+| **Faulty power button or cable** | None | Inspect physically, try a different outlet |
+| **Malware‑initiated reboot** | 1074 | Remove malware, reset registry entries |
+
+---
+
+## Putting It All Together
+
+1. **Start** with Reliability Monitor for a quick timeline.  
+2. **Validate** with Event Viewer for precise error codes.  
+3. **Correlate** those codes with **hardware diagnostics** and **driver history**.  
+4. **Eliminate** software causes via Safe Mode and task disabling.  
+5. **Confirm** with BIOS logs and power checks.  
+
+Once you’ve identified the exact event ID and source, you can focus on the relevant subsystem—driver, hardware, or power.  
+
+Good luck! If you hit a specific event code or error message that you can’t interpret, drop the details here and I’ll help you read it.

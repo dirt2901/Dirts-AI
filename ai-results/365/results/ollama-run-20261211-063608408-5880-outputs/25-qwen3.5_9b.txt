@@ -1,0 +1,176 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested plan for troubleshooting Windows 11 reboots:
+
+1.  **Understand the Goal:** The user wants a structured *plan* to identify and fix the cause of unexpected reboots (crash loops or auto-restarts) on a Windows 11 computer. This isn't just asking for a quick fix; it's asking for a methodology ("a plan").
+
+2.  **Analyze the Context:**
+    *   **OS:** Windows 11.
+    *   **Problem:** System reboots unexpectedly (BSOD, black screen followed by restart, or simply power cycling).
+    *   **Potential Causes:** Hardware (RAM, GPU, PSU, overheating), Software/Drivers, System Files, Power Settings, Malware.
+    *   **Goal:** Systematically eliminate causes starting from non-invasive to invasive methods.
+
+3.  **Drafting the Plan - Phase by Phase:**
+
+    *   *Phase 1: Immediate Data Safety.* Before digging deep, protect what matters. Backups are crucial because hardware faults could destroy data.
+    *   *Phase 2: Diagnostic Tools (Built-in).* Windows has powerful built-in tools (Event Viewer, Blue Screen of Death analyzer, Reliability Monitor). This is the easiest first step to get clues without touching hardware.
+    *   *Phase 3: Software/Driver Analysis.* Drivers are a common culprit in Win 11 (especially graphics). System integrity checks are needed here.
+    *   *Phase 4: Hardware Diagnostics.* If software looks clean, it's likely hardware. RAM testing, thermal monitoring, power supply check.
+    *   *Phase 5: Advanced/External Tools.* Third-party tools like FurMark (GPU stress), HWMonitor (temps), MemTest86 (RAM).
+    *   *Phase 6: Clean Reinstall/Nuclear Option.* If nothing works, a fresh install is the reset button.
+
+4.  **Refining the Steps (Adding Detail & Specificity for Win 11):**
+
+    *   *Logs:* `Event Viewer` -> `Windows Logs` -> `System`. Look for "Kernel-Power 41" but dig deeper to see what happened *before* that.
+    *   *Blue Screens:* `C:/Dump/` files, use `WinDbg` or `WhoCrashed`? Keep it simple first. Mention `dcdim` (no), mention `Event Viewer` for bug check codes.
+    *   *Drivers:* Windows Update Driver Assistant (optional), but standard device manager updates are key.
+    *   *Power Settings:* Fast Startup can sometimes cause issues; AC/DC switching checks.
+    *   *Hardware:* Thermal paste, fan spin, PSU age.
+
+5.  **Structuring the Plan for Readability:**
+    *   Use clear headings (Phase 1, Phase 2...).
+    *   Use bullet points for actions.
+    *   Include a "Priority/Severity" indicator (Low Risk -> High Risk).
+    *   Add a section on "What to do if the screen is black before reboot."
+
+6.  **Review against Best Practices:**
+    *   *Safety:* Emphasize backups first.
+    *   *Ordering:* Start with logs, then software, then hardware (to avoid replacing working parts immediately).
+    *   *Win 11 Specifics:* Mention Fast Startup, TPM/Secure Boot issues (less likely for crashes, but possible), specific Win 11 drivers.
+
+7.  **Self-Correction/Edge Cases:**
+    *   *Wait, what if the PC reboots instantly without a blue screen?* This often points to Power Supply Unit (PSU) instability or overheating. Need to explicitly mention thermal monitoring.
+    *   *What about Fast Startup?* It's known to cause driver conflicts or boot loops. I should add checking this.
+    *   *Memory Diagnostics:* `Windows Memory Diagnostic` is built-in but sometimes buggy. Suggest MemTest86 for deeper checks.
+
+8.  **Final Polish:**
+    *   Make the tone professional yet accessible.
+    *   Create a "Cheat Sheet" summary for quick reference.
+    *   Ensure safety warnings (data backup) are prominent.
+
+9.  **(Self-Correction during drafting):** I initially thought about suggesting `SFC /scannow`. Yes, keep that in the software section. What about third-party apps? Mention checking startup apps and recent installations.
+
+10. **Final Output Generation:** (This matches the detailed response provided previously.)
+    *   Structure: Prep -> Logs -> Software -> Drivers -> Hardware -> Advanced.
+    *   Tools listed for each step.
+    *   Clear "Action" commands (like CMD or PowerShell).
+
+**(End of thought process)**
+
+--- response ---
+Here is a comprehensive, step-by-step troubleshooting plan to identify and resolve unexpected reboots on Windows 11. This plan is designed to move from **least invasive** (logs/settings) to **most invasive** (hardware replacement), ensuring you do not replace parts unnecessarily.
+
+---
+
+### Phase 0: Preparation & Safety
+*Before beginning, protect your data.*
+1.  **Backup Critical Data:** Since the PC reboots unpredictably, a drive failure could corrupt your files. Copy important documents/photos to an external drive or cloud immediately.
+2.  **Document the Symptoms:** Note exactly what happens before the reboot:
+    *   Does it crash to a "Blue Screen of Death" (BSOD)? If so, write down the error code (e.g., `CRITICAL_PROCESS_DIED`, `SYSTEM_SERVICE_EXCEPTION`).
+    *   Does the PC just restart instantly with no screen output? (Likely hardware/overheat).
+    *   How frequently does it happen? (Under load? While sleeping? Immediately after waking?)
+
+---
+
+### Phase 1: Gathering Evidence (No Cost)
+*Identify the trigger using built-in Windows diagnostics.*
+
+**1. Analyze Event Viewer Logs**
+*   **Action:** Press `Win + X` > Select **Event Viewer**.
+*   **Path:** `Windows Logs` > `System`.
+*   **Look for:** Events marked with a **Red Error icon** or **Warning**, particularly codes like:
+    *   `Kernel-Power 41 (97)`: This indicates the system shut down unexpectedly. Look at events *just before* this timestamp to see if a specific service crashed or the kernel panicked.
+    *   `BugCheck`: If it was a BSOD, these logs contain crash dump info.
+    *   `WHEA-Logger` (Hardware Errors): Often indicates CPU/RAM voltage or thermal issues.
+
+**2. Review Reliability Monitor**
+*   **Action:** Search "Reliability Monitor" in the Start Menu and open it.
+*   **Look for:** A red X mark. Clicking on the X usually links directly to the Event Viewer event described above. This is often easier to read than raw logs.
+
+**3. Check BlueScreenDump (If BSOD occurs)**
+*   If you see a blue screen, open `C:\Windows\Minidump`.
+*   Download a tool like **BlueScreenView** or use the built-in **BugCheck** in Windows Update > Options > Reliability Monitor to read the `dump` files. These tell you exactly which driver failed.
+
+---
+
+### Phase 2: Software & Driver Checks (Low Cost)
+*Rule out software conflicts and driver corruption.*
+
+**1. System Integrity Check**
+*   **Action:** Open Command Prompt as Administrator (`Win + X` > Terminal/Command Prompt).
+*   **Run:**
+    ```cmd
+    sfc /scannow
+    DISM /Online /Cleanup-Image /RestoreHealth
+    chkdsk C: /f /r
+    ```
+*   **Note:** `chkdsk` may require a restart. The system will run at 0% speed during the reboot, but it is necessary to check disk health.
+
+**2. Update Graphics Drivers (Most Common Culprit)**
+*   Windows 11 often has issues with AMD/Intel/NVIDIA drivers.
+*   **Action:** Do not use `Windows Update` for graphics drivers. Go directly to the manufacturer's site (Nvidia, AMD, Intel). Download the latest *stable* driver, install in **Clean Install** mode if offered.
+
+**3. Disable "Fast Startup"**
+*   Fast Startup can cause kernel issues or boot loops on Windows 11 after an update.
+*   **Action:** Control Panel > Power Options > Choose what power buttons do > Change settings currently unavailable > Uncheck `Turn on fast startup`. Restart PC.
+
+**4. Identify Problematic App/Service**
+*   **Action:** Check if the reboot happens only when running a specific program (e.g., a game or video editor). If yes, update that software's anti-cheat drivers or disable "Hardware Overlay" acceleration in apps like OBS/Chrome.
+*   **Action:** Uninstall recently installed software (30-60 days prior to the first crash) and check if stability returns.
+
+---
+
+### Phase 3: Hardware Diagnostics (Medium Cost)
+*If logs indicate hardware failure or if there are no software errors, test components.*
+
+**1. Thermal Monitoring**
+*   **Tool:** Download **HWMonitor** (free).
+*   **Check:** While idle and under load, monitor CPU and GPU temperatures.
+*   **Warning:** If CPU hits 90°C+ under load, or reaches max limit while idle, you have overheating issues.
+*   **Action:** Clean dust from fans/vents, repaste CPU/GPU, ensure airflow.
+
+**2. Windows Memory Diagnostic**
+*   **Action:** Press `Win + R`, type `mdsched.exe`, press Enter. Choose "Restart now". It will reboot into a test to check RAM sticks for bad sectors.
+
+**3. Stress Test Hardware (If you are technically inclined)**
+*   **GPU:** Run **FurMark** or **Unigine Heaven**. If the PC crashes here, it is likely a GPU fault or overheating.
+*   **RAM:** Download and run **MemTest86** from a USB drive. Leave it running overnight (1-2 passes). Even one red error means RAM failure.
+*   **PSU (Power Supply):** This is difficult to test without opening the case. However, if you hear "fans spinning up" then immediate shutdown when a heavy program loads, your PSU may be failing (unable to handle voltage spikes).
+
+---
+
+### Phase 4: The Nuclear Options (High Effort)
+*If all diagnostics pass and instability remains.*
+
+**1. Clean Boot / Startup Reset**
+*   If third-party software is causing conflicts:
+    *   **Action:** `Win + R` > Type `msconfig`.
+    *   Go to the **Services** tab > Check "Hide all Microsoft services" > Click "Disable all".
+    *   Restart. If the problem stops, re-enable services in batches to find the culprit app.
+
+**2. System Restore / Reset**
+*   If a driver or update recently caused this:
+    *   Go to `Settings` > `System` > `Recovery`.
+    *   Select "Restore system to previous" (Roll back).
+    *   If you must start fresh, use `Reset This PC` but choose **Keep My Files** (this reinstalls Windows without wiping documents, clearing corrupted OS files).
+
+---
+
+### Phase 5: Summary Checklist for Reporting
+When reporting the issue to IT support or a repair shop, provide this summary based on your investigation:
+1.  **Crash Type:** BSOD code (e.g., `WHEA_UNCORRECTABLE_ERROR`) or silent reboot?
+2.  **Timing:** Under load? Idle? After specific update?
+3.  **Thermals:** CPU Temps recorded at crash?
+4.  **Hardware Diagnostics:** Did MemTest86 pass? Did Event Viewer show a WHEA-Logger error?
+
+### Quick Reference Table
+
+| Symptom | Most Likely Cause | Quick Fix Attempt |
+| :--- | :--- | :--- |
+| **BSOD with `MEMORY_MANAGEMENT`** | RAM Failure | Run `mdsched.exe` or MemTest86. |
+| **BSOD with `WHEA_UNCORRECTABLE_ERROR`** | CPU/GPU/Overheating | Check Temps, repaste thermal compound. |
+| **Instant Reboot (No BSOD)** | Power Supply (PSU) | Test different power cable; consider PSU replacement. |
+| **Blue Screen after Update** | Driver Conflict | Revert Driver version via Device Manager > Driver Tab. |
+| **Reboot during Sleep/Wake** | Windows 11 Fast Startup | Disable "Fast Startup" in Power Options. |
+
+### Recommendation
+If you are not comfortable opening the PC, **start with Phase 2**. Most reboot issues on Windows 11 are resolved by updating drivers or disabling problematic features like "Fast Startup." Only move to hardware testing (Phase 3) if software checks yield no results.

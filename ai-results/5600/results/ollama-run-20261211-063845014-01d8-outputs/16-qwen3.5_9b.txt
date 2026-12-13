@@ -1,0 +1,186 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested plan for finding the cause of a Windows 11 reboot:
+
+1.  **Understand the Goal:** The user wants a plan (step-by-step guide) to identify *why* their Windows 11 PC is restarting unexpectedly. This is a common troubleshooting scenario involving crashes, blue screens (BSOD), or unexpected reboots without an error message.
+
+2.  **Analyze the Audience & Context:**
+    *   **OS:** Windows 11.
+    *   **User Level:** Likely intermediate. They might not know what logs are or how to use Command Prompt, but they likely want a clear, actionable path. I should avoid overly technical jargon where possible or explain it.
+    *   **Urgency:** A reboot could mean data loss risk (if due to power/failure) or just annoyance (driver issue). The plan needs to cover both safety and investigation.
+
+3.  **Determine the Strategy:** Investigation starts with gathering information, then narrowing down causes (hardware vs. software), testing fixes, and monitoring.
+    *   *Phase 1: Immediate Observation & Safety* (Check what happened, backup data).
+    *   *Phase 2: Event Viewer (The Gold Mine)* (Look for error codes near the reboot time).
+    *   *Phase 3: Diagnostic Tools* (BSOD analysis, Reliability Monitor).
+    *   *Phase 4: Hardware Checks* (RAM, PSU, Overheating).
+    *   *Phase 5: Software/System Updates* (Drivers, Windows Updates).
+
+4.  **Drafting the Plan - Step-by-Step:**
+
+    *   *Introduction:* Acknowledge that reboots can be scary and need a structured approach.
+
+    *   *Step 1: Gather Context (When it happened).*
+        *   Check the Event Viewer immediately while it's logged.
+        *   Look for BSOD screenshots or text.
+        *   Ask user to note timing patterns (does it happen on specific app? does it get hot?).
+
+    *   *Step 2: Check Windows Built-in Logs.*
+        *   **Event Viewer:** Crucial. specifically `System` log, look for "Kernel-Power" events, check `Windows Error Reporting` logs.
+        *   **Reliability Monitor:** Easier UI than Event Viewer. Shows "stability" history.
+        *   **Bug Check (BSOD):** If they saw a blue screen, need to find `.dmp` files.
+
+    *   *Step 3: Hardware Health Diagnostics.*
+        *   **Overheating:** Check temps with HWMonitor or similar. Dust on fans.
+        *   **Power Supply:** Is the PSU failing? Can jumpers/cables be checked? Suggest using Windows Update for drivers first though.
+        *   **RAM:** Run `Windows Memory Diagnostic`.
+        *   **Storage:** Check SSD/HDD health (`CrystalDiskInfo`).
+
+    *   *Step 4: Driver and Software Issues.*
+        *   **Update Drivers:** Device Manager, especially GPU, Chipset.
+        *   **Corrupt System Files:** SFC and DISM commands (standard procedure).
+        *   **Recent Changes:** Did they install new software/hardware before?
+
+    *   *Step 5: Advanced Analysis (If standard fails).*
+        *   **BlueScreenView** (Third party tool to analyze dump files).
+        *   **Event Viewer -> Windows Error Reporting**.
+        *   **Safe Mode:** Test rebooting in Safe Mode to see if a third-party driver is causing it.
+
+    *   *Step 6: Prevention & Maintenance.*
+        *   Ensure updates are current.
+        *   Thermal paste check?
+        *   Backup data (crucial advice).
+
+5.  **Refining the Content:**
+    *   *Formatting:* Use bold text, lists, and numbered steps for readability.
+    *   *Tone:* Professional, calm, methodical.
+    *   *Windows Specifics:* Mention "System Information" (msinfo32) vs Event Viewer. Mention `Reliability Monitor`. Mention "BugCheck" dump files location.
+    *   *Warning:* Emphasize backing up data first. If the cause is hardware failure (power supply/HDD), backups save life/work.
+
+6.  **Self-Correction/Edge Cases:**
+    *   *What if Event Viewer has no info?* It means a `Kernel-Power 41` event occurred, which often happens during an unplanned reboot where the system couldn't write logs *before* shutting down. I need to advise looking for "critical errors" right before that timestamp.
+    *   *Fast Startup:* Windows Fast Startup can sometimes hide shutdown reboots issues or make logging weird. Suggest disabling it temporarily.
+    *   *Safe Mode Boot:* Important troubleshooting step if drivers are crashing.
+
+7.  **Final Polish:** Organize into logical phases: Preparation, Log Analysis, Hardware Checks, System Repair. Add a "Summary Checklist" for quick reference. (This matches the thought process in the final output).
+
+8.  *(Self-Correction during drafting)*: Make sure to mention *how* to open Event Viewer (`eventvwr.msc`). Remind them about `C:\Windows\Minidump` folder.
+
+9.  **Final Output Generation:** (This matches the detailed response provided previously.)
+
+--- response ---
+Here is a structured, step-by-step troubleshooting plan to identify and resolve unexpected reboots on Windows 11. This plan moves from the easiest checks (logs) to more complex ones (hardware diagnostics).
+
+### ⚠️ Phase 0: Immediate Safety (Before Investigation)
+*   **Back up your data:** If reboots are frequent, the cause might be a failing hard drive or power supply. Your data is at risk. Copy important files to an external drive or cloud storage immediately.
+*   **Note the pattern:** Does it happen at a specific time? When you launch a specific game/app? Is your laptop hot?
+*   **Check for BSOD:** Did you see a Blue Screen of Death before the reboot? Take photos if possible.
+
+---
+
+### 📋 Phase 1: Analyze Windows Logs (Software & System Errors)
+Most unexpected reboots leave a trace in the Windows logs, even if there was no error message shown to the user.
+
+**Step 1: Open Event Viewer**
+1.  Press `Win + I` (Settings), search for "Event Viewer," and open it.
+2.  On the left, expand **Windows Logs** and select **System**.
+3.  Look at the **General tab** in the right sidebar. Change "View" to **Critical**, then **Error**, then **Warning**.
+4.  Sort by **Date/Time** to find entries around the time of the crash.
+
+**Step 2: Identify Key Errors**
+Look for these specific Event IDs (Source `Kernel-Power` is common):
+*   **Event ID 41:** "The system was rebooted." -> This tells you Windows didn't record a reason *before* the reboot. Look at events immediately preceding this one (e.g., Antimalware Scan, Disk Errors, or Driver crashes).
+*   **Event ID 6008:** "Previous shutdown was not complete." (Indicates an unexpected cut-off).
+
+**Step 3: Check Reliability Monitor (Easier UI)**
+1.  Press `Win + R`, type `perfmon /rel` and hit Enter.
+2.  This graph shows a timeline of stability. Red bars indicate crashes/reboots. Clicking on a red bar gives the specific cause.
+
+**Step 4: Analyze Minidump Files (For BSODs)**
+If you saw a blue screen, Windows saves a "crash dump" file to analyze.
+1.  Open File Explorer and navigate to `C:\Windows\Minidump`.
+2.  If there are files with `.dmp` extension, note the date of the largest file (corresponds to the crash).
+
+---
+
+### 🔧 Phase 2: Quick System Fixes (Rule Out Software Corruption)
+Sometimes the issue is just a corrupted system file or driver update that didn't apply correctly.
+
+**Step 1: Repair System Files**
+1.  Open **Command Prompt** as Administrator (Search "cmd", right-click, Run as Admin).
+2.  Type this and press Enter: `sfc /scannow`
+3.  Wait for it to finish. If it says "found corrupt files," let it fix them and reboot.
+4.  *Optional Advanced:* If SFC didn't fix it, run this next (takes longer): `DISM /Online /Cleanup-Image /RestoreHealth`.
+
+**Step 2: Disable Fast Startup**
+"Fast Startup" hibernates the kernel on shutdown, which can cause boot loops or crash issues.
+1.  Open Control Panel > Power Options > Choose what power buttons do.
+2.  Click "Change settings that are currently unavailable".
+3.  Uncheck **Turn on fast startup**.
+
+**Step 3: Update Drivers**
+Outdated or buggy drivers (especially Graphics and Network) are a top cause of Windows 11 reboots.
+1.  Right-click Start button > **Device Manager**.
+2.  Look at the status icons next to your devices (Yellow triangle means issues).
+3.  Check **Windows Update** for driver updates automatically, or visit the manufacturer's website (NVIDIA/AMD/Intel) to get the latest drivers manually.
+
+---
+
+### 🔌 Phase 3: Hardware Health Checks
+If logs are clear but reboots continue, the issue is likely hardware-related.
+
+**Step 1: Check for Overheating**
+Windows 11 will throttle or reboot if the CPU gets dangerously hot (Thermal Throttling).
+1.  Download a lightweight tool like **HWMonitor** or use **Core Temp**.
+2.  Run your PC and check temperatures.
+3.  If CPU/GPU hits >85°C-90°C under load, this is likely the cause. Clean fans and apply new thermal paste.
+
+**Step 2: Check Storage Drive Health**
+A failing SSD or HDD can cause system files to corrupt, leading to reboots.
+1.  Download **CrystalDiskInfo**.
+2.  Check your main drive (usually C:).
+3.  If the health status is **Warning** or **Caution**, replace the drive immediately.
+
+**Step 3: Check RAM Integrity**
+Bad memory causes random crashes and data corruption.
+1.  Type "Windows Memory Diagnostic" in the search bar.
+2.  Select **Restart now and check for problems**.
+3.  Your PC will reboot and run a test; you can choose to ignore the crash screen if it doesn't finish before a reboot (just wait). If it finds errors, your RAM sticks are faulty.
+
+**Step 4: Check Power Supply Unit (PSU)**
+If your power supply is failing, it may cut power suddenly.
+1.  If you have Windows built-in diagnostic tools installed (rare for internal PSU), use them.
+2.  *Physical check:* Smell for burning smells around the PC case or hear clicking noises from the power brick.
+
+---
+
+### 🛠 Phase 4: Advanced Troubleshooting
+If the above steps yield no results, proceed here.
+
+**Step 1: Boot into Safe Mode**
+Boot Windows in "Safe Mode" to rule out third-party drivers/apps (like Antivirus or GPU software).
+1.  Go to Settings > System > Recovery > Advanced Startup.
+2.  Click "Restart Now".
+3.  Select Troubleshoot > Advanced options > Startup settings > Restart.
+4.  Press **4** or **F4** for Safe Mode.
+5.  Test the PC usage in this mode. If it stays on, a driver is crashing you (likely GPU or Antivirus).
+
+**Step 2: Use BlueScreenView (If BSOD exists)**
+1.  Download and open **BlueScreenView**.
+2.  It automatically scans the Minidump files found in Phase 1.4.
+3.  Look for a highlighted line at the top indicating the "Problem Driver."
+4.  Google that driver name + "crash fix".
+
+---
+
+### 📝 Summary Checklist: Quick Reference
+
+1.  **Backup Data** (Critical First Step).
+2.  **Check Event Viewer** (`eventvwr.msc`) for `Kernel-Power 41`.
+3.  **Run Memory Diagnostic** to rule out RAM failure.
+4.  **Run `sfc /scannow`** in Command Prompt.
+5.  **Check Temps** (CPU/GPU) using HWMonitor.
+6.  **Update Drivers**, specifically GPU and Chipset.
+7.  **Disable Fast Startup**.
+8.  **Check Storage Health** via CrystalDiskInfo.
+
+If you have tried all steps above and the problem persists, consider backing up your Windows drive to an external hard drive and installing a fresh copy of Windows 11 to see if the issue moves with the installation (if it doesn't move, it is a new hardware fault).

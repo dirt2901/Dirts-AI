@@ -1,0 +1,171 @@
+﻿--- thinking ---
+Okay, the user wants a plan to find the cause of a reboot on Windows 11. Let me think about how to approach this. First, I should recall common reasons for unexpected reboots. Hardware issues, driver problems, software conflicts, system updates, or even malware could be culprits. 
+
+Starting with the basics, checking the Event Viewer seems essential. The System log might have entries related to crashes or shutdowns. I should mention looking for events with IDs like 6008 or 6006, which indicate unexpected shutdowns. Also, checking the Windows Update history could show if a recent update caused the issue.
+
+Next, the user might need to check for hardware problems. The System Information tool can provide details about the system's hardware. Maybe suggest running memory diagnostics with Windows Memory Diagnostic or third-party tools like MemTest86. Checking disk health with tools like CrystalDiskInfo could also be useful.
+
+Driver issues are common. The Device Manager can show problematic drivers. Advising them to update or roll back drivers might help. Also, checking for driver signature enforcement and using the Driver Verifier might be good steps.
+
+Software conflicts could be another area. Safe Mode testing can isolate if third-party software is causing the reboot. Using System File Checker (sfc /scannow) and DISM commands to repair system files is a standard troubleshooting step. Also, checking for malware with a reputable antivirus scan.
+
+Power settings might be a factor, especially if the laptop is shutting down due to battery issues. Adjusting power options to prevent sleep or hibernation could be necessary. Checking the BIOS/UEFI settings for any recent changes that might affect the system.
+
+Advanced diagnostics like the Windows Memory Diagnostic, CHKDSK for disk errors, and checking the registry for corruption could be included. If all else fails, system restore or resetting Windows might be the last resort.
+
+I should structure this in a logical order, starting from the simplest checks to more advanced diagnostics. Making sure each step is clear and actionable. Also, reminding the user to back up data before making major changes. Let me organize these thoughts into a coherent plan with numbered steps and explanations for each.
+
+
+--- response ---
+To diagnose the cause of an unexpected reboot on **Windows 11**, follow this structured plan. This approach combines **system logs**, **hardware checks**, **software diagnostics**, and **advanced troubleshooting** to identify the root cause.
+
+---
+
+### **1. Initial Checks and Basic Diagnostics**
+#### **A. Check Event Viewer for System Logs**
+- **Purpose**: Identify crash events or shutdown triggers.
+- **Steps**:
+  1. Open **Event Viewer** (`eventvwr.msc`).
+  2. Navigate to **Windows Logs > System**.
+  3. Filter by **Event ID**:
+     - **6008**: Unexpected shutdown (e.g., crash, power failure).
+     **6006**: Unexpected restart (e.g., system crash, driver failure).
+  4. Look for events with **Source: Kernel-General** or **Source: System** that occurred around the reboot time.
+  5. Check **Event Details** for error codes (e.g., `0x80000003` for driver issues).
+
+#### **B. Check Windows Update History**
+- **Purpose**: Determine if a recent update caused the reboot.
+- **Steps**:
+  1. Go to **Settings > Windows Update > Update History**.
+  2. Look for recent updates or pending updates.
+  3. If a recent update coincided with the reboot, consider rolling back the update (via **Settings > Windows Update > Advanced Options > Roll Back**).
+
+---
+
+### **2. Hardware and System Health Checks**
+#### **A. Check Memory (RAM) Health**
+- **Purpose**: Faulty RAM can cause crashes or reboots.
+- **Steps**:
+  1. Run **Windows Memory Diagnostic**:
+     - Press `Win + S`, type **Windows Memory Diagnostic**, and select it.
+     - Choose **Restart now and check for problems**.
+  2. For advanced testing, use **MemTest86** (boot from USB).
+
+#### **B. Check Disk Health**
+- **Purpose**: Bad sectors or file system errors can trigger reboots.
+- **Steps**:
+  1. Open **Command Prompt** as Admin and run:
+     ```
+     chkdsk /f /r C:
+     ```
+     (Replace `C:` with your system drive if different.)
+  2. Use **CrystalDiskInfo** (free tool) to check SMART status of your HDD/SSD.
+
+#### **C. Check Power Settings**
+- **Purpose**: Power-related issues (e.g., battery failure, hibernation) can cause reboots.
+- **Steps**:
+  1. Go to **Control Panel > Power Options**.
+  2. Ensure **"Turn off the display"** and **"Put the computer to sleep"** are set to **Never**.
+  3. Check **Battery** settings (if laptop) for low-power mode or charge thresholds.
+
+---
+
+### **3. Driver and Software Diagnostics**
+#### **A. Device Manager for Driver Issues**
+- **Purpose**: Faulty drivers (especially graphics, chipset, or storage) can cause crashes.
+- **Steps**:
+  1. Open **Device Manager** (`devmgmt.msc`).
+  2. Look for devices with **yellow exclamation marks**.
+  3. Right-click problematic devices and select **Update Driver** or **Roll Back Driver**.
+  4. Disable **Driver Signature Enforcement** temporarily (via **Settings > Update & Security > For developers**).
+
+#### **B. Use Driver Verifier**
+- **Purpose**: Detect problematic drivers.
+- **Steps**:
+  1. Open **Command Prompt** as Admin.
+  2. Run:
+     ```
+     verifier /standard /all
+     ```
+  3. Reboot and monitor for crashes. If a crash occurs, the verifier will log the culprit.
+
+#### **C. Check for Malware**
+- **Purpose**: Malware can cause unexpected reboots.
+- **Steps**:
+  1. Run a full system scan with **Windows Defender** or a third-party antivirus (e.g., Malwarebytes).
+  2. Use **Microsoft Safety Scanner** for additional checks.
+
+---
+
+### **4. Advanced System Diagnostics**
+#### **A. System File Checker (SFC) and DISM**
+- **Purpose**: Repair corrupted system files.
+- **Steps**:
+  1. Open **Command Prompt** as Admin.
+  2. Run:
+     ```
+     sfc /scannow
+     ```
+  3. If issues persist, run:
+     ```
+     DISM /Online /Cleanup-Image /RestoreHealth
+     ```
+
+#### **B. Check Registry for Corruption**
+- **Purpose**: Registry errors can cause instability.
+- **Steps**:
+  1. Use **Registry First Aid** (built into Windows) via **Settings > System > About > Advanced system settings > System File Checker**.
+  2. Alternatively, use **CCleaner** or **Glary Utilities** (caution: backup registry first).
+
+#### **C. Test in Safe Mode**
+- **Purpose**: Isolate software conflicts.
+- **Steps**:
+  1. Boot into **Safe Mode**:
+     - Restart your PC, press `F8` (or `Shift + Restart` in Windows 11).
+     - Select **Troubleshoot > Advanced Options > Startup Settings > Restart**.
+     - Choose **Enable Safe Mode**.
+  2. If the system runs normally in Safe Mode, a third-party app or service is likely the cause.
+
+---
+
+### **5. BIOS/UEFI and Firmware Checks**
+- **Purpose**: Firmware issues or incorrect settings can trigger reboots.
+- **Steps**:
+  1. Enter **BIOS/UEFI** (usually by pressing `Del`, `F2`, or `Esc` during boot).
+  2. Check for:
+     - Overclocking settings (reset to defaults).
+     - Power management settings (e.g., AC Power Plan).
+     - Secure Boot status.
+  3. Update BIOS/UEFI firmware from the manufacturer’s website.
+
+---
+
+### **6. System Restore or Reset**
+- **Purpose**: Revert to a stable state if all else fails.
+- **Steps**:
+  1. **System Restore**:
+     - Go to **Settings > Recovery > Reset this PC**.
+     - Choose **Go back to a previous version of Windows**.
+  2. **Reset This PC**:
+     - If the issue persists, reset Windows (will erase data, so back up first).
+
+---
+
+### **7. Professional Tools and Support**
+- **Purpose**: If self-diagnosis fails, use advanced tools or support.
+- **Steps**:
+  1. Use **Windows Performance Monitor** to analyze system crashes.
+  2. Contact **Microsoft Support** or the device manufacturer for hardware-specific diagnostics.
+
+---
+
+### **Summary of Common Causes**
+| Cause                | Diagnostic Step                          |
+|----------------------|------------------------------------------|
+| Driver Conflict      | Check Device Manager, update/rollback drivers |
+| Software Malfunction | Run SFC, DISM, antivirus scans          |
+| Hardware Failure     | Memory test, disk check, BIOS update    |
+| System File Corruption | SFC, DISM, System File Checker         |
+| Power Issues         | Adjust power settings, check battery    |
+
+By following this plan, you should narrow down the root cause of the reboot. Start with the simplest checks (Event Viewer, updates, drivers) and progress to more advanced diagnostics if needed. Always back up data before making major changes!

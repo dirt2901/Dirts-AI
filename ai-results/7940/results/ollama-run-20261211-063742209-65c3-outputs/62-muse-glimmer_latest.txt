@@ -1,0 +1,168 @@
+﻿--- thinking ---
+make a plan to find the cause of a reboot on windows 11
+
+We need to make a plan to find cause of reboot on Windows 11. Provide steps. Probably troubleshooting steps: check Event Viewer, Reliability Monitor, Blue Screen, minidump, crash dump analysis, etc. Use Windows logs, system logs, kernel dump.
+
+Provide step-by-step plan. Possibly ask for symptoms? Might give structured plan.
+
+Should be clear, actionable. Possibly include tools: Event Viewer, Reliability Monitor, BlueScreenView, WinDbg, etc.
+
+Maybe include hardware vs software.
+
+Provide plan: Gather info, reproduce, check logs, analyze dumps, check updates/drivers, temperature, power.
+
+Could give checklist.
+
+Probably give phases: 1. Document symptom, 2. Collect data, 3. Analyze logs, 4. Hypothesis test, 5. Fix.
+
+User wants plan to find cause of reboot. Provide steps.
+
+We should be concise but thorough.
+
+Potentially also mention unexpected shutdown vs BSOD.
+
+Windows 11 specific: Settings > System > Recovery > Advanced startup.
+
+Provide commands: wevtutil, powercfg -lastwake, powercfg -lastsleep.
+
+Check Event ID 41 Kernel-Power, Event ID 1074, etc.
+
+Check minidump folder C:\Windows\Minidump.
+
+Use Windows Memory Diagnostic.
+
+Check Reliability Monitor: perfmon /rel
+
+Maybe provide script.
+
+Provide final summary.
+
+Possibly ask clarifying questions? Probably just give plan.
+
+Provide in bullet points.
+
+Make sure not too verbose? Probably detailed.
+
+Could give flowchart.
+
+Also mention safe mode.
+
+Ensure compliance.
+
+No disallowed content. It's fine.
+
+Probably provide step-by-step plan.
+
+Use friendly tone.
+
+Potential output:
+
+Phase 0: Define problem
+Phase 1: Quick checks
+Phase 2: Logs
+Phase 3: Deep dive
+Phase 4: Test
+
+Provide tools.
+
+Add caution.
+
+Maybe include PowerShell commands.
+
+Ok.
+
+Final answer.
+
+Possibly also mention Windows 11 Event Viewer paths.
+
+Let's produce final answer with clear numbered steps.
+
+Possibly also mention checking BIOS/UEFI, overheating.
+
+Provide plan.
+
+Ensure answer helpful.
+
+Maybe provide template to fill.
+
+Ok output.
+
+--- response ---
+Here is a systematic plan to find the cause of an unexpected reboot on Windows 11. Work in order from easy/fast to deep.
+
+### Phase 1: Document the symptom
+Before you change anything, get the basics:
+* Is it a **hard reboot / instant off** or a **Blue Screen of Death with a code**?
+* Does it happen on idle, under load, gaming, startup, or randomly?
+* Any new hardware, driver, Windows Update, or software installed in the last 2 weeks?
+* Does it happen in Safe Mode? `Settings > System > Recovery > Advanced startup > Restart now > Troubleshoot > Advanced options > Startup Settings`
+
+### Phase 2: Collect the first evidence
+
+**1. Reliability Monitor**
+Fastest overview of crashes.
+`Windows key + R` → `perfmon /rel`
+Look for red X marks on the days of reboot. Click each for details: Bug Check, Application Error, Windows Update, Driver installation.
+
+**2. Event Viewer - Kernel-Power**
+This is the #1 source for unexpected reboots.
+`Windows key + X` → Event Viewer → Windows Logs → System
+Filter for the reboot time. Look for:
+
+* **Event ID 41, Kernel-Power, Level Critical** = Unexpected shutdown / power loss. Usually means no dump was written, often hardware/power issue.
+* **Event ID 1074** = Reboot was initiated by user/process
+* **Event ID 6008** = Previous shutdown was unexpected
+* **Event ID 55, 153, 98** = NTFS, disk errors
+
+Also check Windows Logs → Application for crashes just before.
+
+**3. Check for a dump file**
+If you got a BSOD, Windows created a dump.
+`C:\Windows\Minidump` and `C:\Windows\MEMORY.DMP`
+If the Minidump folder is empty, dumps are disabled. Enable them:
+`Settings > System > About > Advanced system settings > Startup and Recovery > Settings` → Write debugging information: Small memory dump.
+
+### Phase 3: Analyze the dump and logs
+
+**A. Quick dump analysis without WinDbg**
+Download NirSoft BlueScreenView. It will list all minidumps and show the probable cause: Bug Check Code, Driver name, etc. Look for repeated `ntoskrnl.exe`, `nvlddmkm.sys`, `amdxx64.sys`, `storport.sys`, etc.
+
+**B. Proper analysis**
+If you want the real cause:
+Install WinDbg Preview from Microsoft Store.
+Open a dump → `!analyze -v`
+It will give you the Bug Check code, e.g.:
+* `0x124 WHEA_UNCORRECTABLE_ERROR` = CPU / motherboard / RAM / overheating
+* `0x9F DRIVER_POWER_STATE_FAILURE` = Driver power issue
+* `0x116 VIDEO_TDR_FAILURE` = GPU driver
+* `0x7E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED` = Driver/software
+
+**C. Power related checks**
+Run in PowerShell as Admin:
+`powercfg -lastwake`
+`powercfg -lastsleep`
+Check BIOS/UEFI for unexpected power events, and test the power supply / outlet.
+
+### Phase 4: Narrow down hardware vs software
+
+**Software/Driver suspects**
+1. Check recent Windows Update: `Settings > Windows Update > Update history`
+2. Roll back or update drivers for the culprits found in Phase 3. GPU, chipset, storage controller, network.
+3. Uninstall recently installed software.
+4. Test Clean Boot: `msconfig` → Services → Hide Microsoft services → Disable all → Startup tab → Open Task Manager → Disable all.
+
+**Hardware suspects**
+1. **Heat:** Use HWInfo64 or HWMonitor. CPU > 90C / GPU > 85C under load = thermal throttle/shutdown.
+2. **RAM:** Run Windows Memory Diagnostic: `mdsched.exe` or better MemTest86 overnight.
+3. **Storage:** `wmic diskdrive get status` and `chkdsk C: /f /r` and CrystalDiskInfo for SMART health.
+4. **Power Supply:** If Event 41 with no dump, suspect PSU, cable, or overheating protection.
+5. **Overclock / XMP:** Reset BIOS to defaults.
+
+### Phase 5: Verify the fix
+
+After each change, stress test for 1-2 hours with the workload that triggers the reboot, e.g. Prime95 for CPU, FurMark for GPU, or just normal use.
+
+Keep a log:
+Date | Time | What was running | Event ID / Bug Check | Action taken
+
+If you want, paste me the Event ID 41 details and the Bug Check code from BlueScreenView / WinDbg and I can interpret it for you.

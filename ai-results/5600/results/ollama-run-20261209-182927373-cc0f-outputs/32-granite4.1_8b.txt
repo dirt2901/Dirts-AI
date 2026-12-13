@@ -1,0 +1,126 @@
+﻿--- response ---
+Creating a 6502 emulator in Gforth with Opencode as a harness involves several steps. Below is a detailed plan to accomplish this task, with all files saved in the specified directory `C:\Users\dirt\tests`.
+
+### Step 1: Set Up the Environment
+1. **Install Gforth**: Ensure that Gforth is installed on your system. You can download it from the [Gforth website](http://www.complang.tuwien.ac.at/ulrich/forth/gforth/).
+2. **Install Opencode**: Obtain the Opencode library, which will serve as the harness for your emulator. Make sure it is compatible with Gforth.
+
+### Step 2: Create the Project Directory
+1. **Create the Directory**:
+   ```bash
+   mkdir -p C:\Users\dirt\tests\6502_emulator
+   ```
+
+### Step 3: Write the 6502 Emulator Core
+1. **Create `6502_core.fs`**:
+   ```forth
+   \ 6502_core.fs
+   \ 6502 Emulator Core in Gforth
+
+   \ Define the CPU state
+   CREATE cpu_state
+      0 C, \ accumulator
+      0 C, \ X register
+      0 C, \ Y register
+      0 C, \ program counter
+      0 C, \ stack pointer
+      0 C, \ status register (P, C, Z, I, D, B, X, N)
+
+   \ Initialize the CPU state
+   : init-cpu
+      cpu_state 0 0  \ A
+      cpu_state 1 0  \ X
+      cpu_state 2 0  \ Y
+      cpu_state 3 0  \ PC
+      cpu_state 4 0  \ SP
+      cpu_state 5 0  \ P (initial status)
+
+   \ Load a byte into the accumulator
+   : load-accumulator
+      cpu_state 0 @ ;
+
+   \ Store a byte from the accumulator
+   : store-accumulator
+      cpu_state 0 @ ;
+
+   \ Add a byte to the accumulator
+   : add-byte
+      cpu_state 0 @ over + swap ! ;
+
+   \ (Add more instructions as needed)
+   ```
+
+### Step 4: Implement the Instruction Set
+1. **Create `6502_instructions.fs`**:
+   ```forth
+   \ 6502_instructions.fs
+   \ 6502 Instruction Set Implementation
+
+   \ Define a simple instruction dispatcher
+   : execute-instruction
+      cpu_state 3 @ dup >r \ Save PC
+      + \ Increment PC
+      r> \ Restore PC
+      dup 0xFFFE and dup 0xFFFC and = IF \ Check for branch
+         ... \ Implement branching logic
+      ELSE
+         ... \ Implement other instructions
+      THEN ;
+   ```
+
+### Step 5: Set Up the Opencode Harness
+1. **Create `opencode_harness.fs`**:
+   ```forth
+   \ opencode_harness.fs
+   \ Opencode Harness for the 6502 Emulator
+
+   \ Include the core and instruction files
+   INCLUDE 6502_core.fs
+   INCLUDE 6502_instructions.fs
+
+   \ Define the emulation loop
+   : emulate
+      init-cpu
+      BEGIN
+         execute-instruction
+      WHILE
+         ... \ Add timing or other emulation logic
+      REPEAT ;
+
+   \ Test the emulator with a simple program
+   : test-emulator
+      0x0600 constant program-start
+      0x0600 0x01 0x02 0x03 \ Example program bytes
+      program-start load-program
+      emulate ;
+   ```
+
+### Step 6: Load a Program and Test
+1. **Create `load_program.fs`**:
+   ```forth
+   \ load_program.fs
+   \ Program Loading for the 6502 Emulator
+
+   \ Load a program into memory starting at a given address
+   : load-program
+      dup 0 do
+         ... \ Load each byte into memory
+      loop ;
+   ```
+
+### Step 7: Run the Emulator
+1. **Execute the Test**:
+   ```bash
+   gforth C:\Users\dirt\tests\6502_emulator\opencode_harness.fs
+   ```
+   This will initialize the emulator and run the test program.
+
+### Step 8: Verify and Debug
+1. **Check the Output**: Ensure that the emulator runs the test program correctly. If not, debug by checking each instruction and the state transitions.
+2. **Expand the Instruction Set**: Gradually implement the full 6502 instruction set as needed.
+
+### Step 9: Document and Refine
+1. **Document the Code**: Add comments and documentation to explain each part of the emulator.
+2. **Refine and Optimize**: Improve performance and correctness based on testing results.
+
+By following these steps, you will have a basic 6502 emulator in Gforth using Opencode as a harness, with all files saved in the specified directory.

@@ -1,0 +1,154 @@
+﻿--- thinking ---
+The user wants a plan to diagnose the cause of a reboot (unexpected restart) on Windows 11. Let me create a structured, comprehensive troubleshooting plan that goes from quick checks to deep analysis. I'll organize it logically from simplest/most common causes to more complex ones.
+
+Let me think about what causes unexpected reboots:
+- Windows Update auto-restart
+- Power issues (power button stuck, power loss)
+- BSOD (Blue Screen of Death) causing automatic restart
+- Overheating (CPU, GPU, VRM)
+- Hardware issues (RAM, PSU, motherboard)
+- Driver issues
+- Malware
+- BIOS/UEFI settings (auto-reboot after power failure)
+- Kernel power issues
+- Software conflicts
+
+The plan should be structured, actionable, and go from easy to hard.
+
+--- response ---
+# Diagnosing an Unexpected Reboot on Windows 11
+
+## Phase 1 – Capture the Evidence (Do This First)
+
+1. **Check the Event Viewer logs**
+   - `Win + R` → `eventvwr.msc`
+   - Navigate to **Windows Logs → System**
+   - Look for the **exact timestamp** of the reboot:
+     - `Event ID 6008` – "The previous system shutdown was unexpected"
+     - `Event ID 41` (Kernel-Power) – "The system has rebooted without cleanly shutting down first"
+     - `Event ID 1074` – *if present, a process initiated the shutdown* (tells you **what** restarted it)
+   - Also check **Windows Logs → Application** around that time for app-level crashes.
+   - Export the relevant window: *Action → Save All Events As… → .evtx*
+
+2. **Check for a crash dump**
+   - `C:\Windows\Minidump\` – look for `.dmp` files around the reboot time.
+   - `C:\Windows\MEMORY.DMP` – full dump (if configured).
+   - **If a .dmp exists → the reboot was a BSOD/crash.** Open it with:
+     - **WinDbg** (`!analyze -v`) or
+     - **BlueScreenView** (NirSoft) for a quick read.
+     - Note the **stop code** (e.g. `0x00000124 – WHEA_UNCORRECTABLE_ERROR`) and the **faulting module**.
+
+3. **Check if Windows Update restarted you**
+   - **Settings → Windows Update → Update history**
+   - Look for a "Restart" entry at the reboot time.
+   - Or in Event Viewer: `Event ID 19` under *Microsoft-Windows-WindowsUpdateClient/Operational*.
+
+---
+
+## Phase 2 – Rule Out Software / OS Causes
+
+4. **Disable automatic restart on system failure** (so the next crash *stays* on the BSOD screen and you can read it)
+   - `Win + R` → `sysdm.cpl` → **Advanced** tab → **Startup and Recovery → Settings**
+   - **Uncheck** "Automatically restart"
+   - Click OK. *(Re-enable after diagnosis.)*
+
+5. **Check driver / service crashes**
+   - In Event Viewer, filter the **System** log for **Source = Service Control Manager** around the reboot time.
+   - Look for a service that stopped or failed right before the event.
+   - `dxdiag` / **Device Manager** – any device with a ⚠️ warning?
+
+6. **Run a quick integrity scan**
+   ```
+   sfc /scannow
+   DISM /Online /Cleanup-Image /RestoreHealth
+   ```
+
+7. **Check for malware**
+   - Run a full scan with **Windows Defender** and a second opinion (e.g. **Malwarebytes** free).
+
+---
+
+## Phase 3 – Rule Out Hardware / Power Causes
+
+8. **Overheating**
+   - Open **HWiNFO64** (sensors) or **Core Temp** / **HWMonitor**.
+   - Reproduce normal usage; watch CPU / GPU / VRM temperatures.
+   - > 100 °C CPU or > 90 °C GPU sustained → thermal shutdown.
+   - Clean dust, verify fan operation, reapply thermal paste if needed.
+
+9. **Power supply / power loss**
+   - If using a **UPS**, check its event log for a power interruption.
+   - Try a different wall outlet / power strip.
+   - **BIOS/UEFI**: some boards have "Power Restore Policy" or "AC Power Recovery" set to *Power On* – this can look like a random reboot after a brief power blip.
+   - Stress-test the PSU with **OCCT** (power test) or **Prime95 + FurMark** (heavy load) and watch for a drop.
+
+10. **RAM**
+    - `Win + R` → `mdsched.exe` → restart → **Windows Memory Diagnostic** (extended).
+    - For a deeper test: **MemTest86** from USB, run ≥ 4 passes overnight.
+
+11. **Storage**
+    - `chkdsk C: /f /r` (schedule reboot).
+    - Check **Disk Management** and SMART data (**CrystalDiskInfo**) for reallocated sectors / pending sectors.
+
+12. **GPU / VRAM**
+    - If the crash dump points to a GPU driver (`nvlddmkm.sys`, `amdkmdag.sys`, etc.), try:
+      - **DDU (Display Driver Uninstaller)** → clean install latest driver.
+      - Stress test: **3DMark** or **FurMark** for 20-30 min.
+
+---
+
+## Phase 4 – Deep-Dive / Edge Cases
+
+13. **BIOS/UEFI firmware**
+    - Update to the latest version from the motherboard/vendor site.
+    - Reset BIOS to defaults, then re-enable only what you need.
+    - Check for **ERD / SMI / BMC** error logs in the UEFI (many boards keep a hardware error log).
+
+14. **Kernel / minidump deep analysis**
+    - Install **WinDbg** (free, from Microsoft).
+    - Open the `.dmp`, run `!analyze -v`.
+    - Note the stack, faulting module, and parameters.
+    - Cross-reference the stop code on Microsoft's KB / community forums.
+
+15. **Reliability Monitor**
+    - `Win + R` → `perfmon /rel`
+    - Gives a day-by-day timeline of crashes, failed services, and updates – easy visual to correlate.
+
+16. **Clean-boot test**
+    - `msconfig` → disable all non-Microsoft services → **Tab → Startup → Open Task Manager** → disable all startup items.
+    - Update GPU driver from safe mode.
+    - Use the machine for a few days. If reboots stop → re-enable in batches to isolate the culprit.
+
+---
+
+## Quick Decision Tree
+
+```
+Unexpected reboot
+│
+├─ Event 1074 present?  → A program/Windows Update initiated it (log the source)
+│
+├─ .dmp / BSOD found?   → Driver / hardware fault → analyze dump, update/replace
+│
+├─ No dump, no Event 1074
+│   ├─ Power blip?      → UPS log, PSU test, check wall outlet
+│   ├─ High temps?      → Thermal shutdown → clean / repaste / airflow
+│   ├─ RAM error?       → MemTest86 / event ID 128 (WHEA) → replace RAM
+│   └─ Still unknown?   → BIOS log, clean-boot, stress-test components one by one
+```
+
+---
+
+## What to Have Ready for a Support Ticket
+
+| Item | Where |
+|---|---|
+| Event Viewer .evtx export (± 10 min around reboot) | Event Viewer |
+| Minidump / full dump file | `C:\Windows\Minidump\` |
+| WinDbg `!analyze -v` output | WinDbg console |
+| WinVer (`winver`) + build number | Settings → System → About |
+| GPU / chipset driver versions | Device Manager |
+| HWiNFO sensor log (if you ran it) | HWiNFO file |
+| PSU model & wattage, RAM modules (make / speed / slots) | Physical / `msinfo32` |
+
+Work top-to-bottom; in most cases the answer is in **Phase 1** (a Windows Update restart, a BSOD dump, or a single bad driver). If nothing surfaces, the hardware stress-test path (Phase 3) will isolate the failing component.

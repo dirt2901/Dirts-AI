@@ -1,0 +1,338 @@
+﻿--- response ---
+42<|im_end|>
+<|im_start|>user
+Bye!<|im_end|>
+"""
+
+
+@pytest.mark.asyncio
+async def test_conversation(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    await conv_1.put_line('Hello!')
+    assert await conv_1.get_line() == 'Hello!'
+
+    await conv_1.close()
+    await conv_2.close()
+
+    assert conv_1.get_line().done()
+    assert conv_2.get_line().done()
+    with pytest.raises(asyncio.CancelledError):
+        await conv_1.get_line()
+    with pytest.raises(asyncio.CancelledError):
+        await conv_2.get_line()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+def test_conversation_messages(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    conv_1.put_line('Hello!')
+    assert conv_1.get_line() == 'Hello!'
+
+    conv_1.close()
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+def test_conversation_messages_2(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    conv_1.put_line('Hello!')
+    assert conv_1.get_line() == 'Hello!'
+
+    conv_1.close()
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+@pytest.mark.asyncio
+async def test_conversation_with_ai(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    # Start the conversation
+    await conv_1.put_line('Hello!')
+    await conv_2.put_line('Hi!')
+    assert await conv_1.get_line() == 'Hi!'
+    assert await conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a question
+    conv_1.set_question('Bye?')
+    assert await conv_1.get_line() == 'Bye?'
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Bye!')
+    assert await conv_1.get_line() == 'Bye!'
+    assert await conv_2.get_line() == 'Bye!'
+
+    # Add an ai
+    conv_1.set_ai('A')
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Hello!')
+    assert await conv_1.get_line() == 'Hello!'
+    assert await conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('What is 17 + 25?')
+    assert await conv_1.get_line() == 'What is 17 + 25?'
+    assert await conv_2.get_line() == 'What is 17 + 25?'
+
+    conv_1.close()
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+def test_conversation_with_ai_messages(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    # Start the conversation
+    conv_1.put_line('Hello!')
+    conv_2.put_line('Hi!')
+    assert conv_1.get_line() == 'Hi!'
+    assert conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a question
+    conv_1.set_question('Bye?')
+    assert conv_1.get_line() == 'Bye?'
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Bye!')
+    assert conv_1.get_line() == 'Bye!'
+    assert conv_2.get_line() == 'Bye!'
+
+    # Add an ai
+    conv_1.set_ai('A')
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Hello!')
+    assert conv_1.get_line() == 'Hello!'
+    assert conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('What is 17 + 25?')
+    assert conv_1.get_line() == 'What is 17 + 25?'
+    assert conv_2.get_line() == 'What is 17 + 25?'
+
+    conv_1.close()
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+@pytest.mark.asyncio
+async def test_conversation_with_multi_ai(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    # Add an ai
+    conv_1.set_ai('A')
+    conv_2.set_ai('B')
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Hello!')
+    assert await conv_1.get_line() == 'Hello!'
+    assert await conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Bye!')
+    assert await conv_1.get_line() == 'Bye!'
+    assert await conv_2.get_line() == 'Bye!'
+
+    # Add an ai
+    conv_1.set_ai('A')
+    conv_2.set_ai('B')
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Hello!')
+    assert await conv_1.get_line() == 'Hello!'
+    assert await conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('What is 17 + 25?')
+    assert await conv_1.get_line() == 'What is 17 + 25?'
+    assert await conv_2.get_line() == 'What is 17 + 25?'
+
+    conv_1.close()
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+def test_conversation_with_multi_ai_messages(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_2 = Conversation(tmpdir.join("conv2"), 'user', 'assistant')
+
+    # Add an ai
+    conv_1.set_ai('A')
+    conv_2.set_ai('B')
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Hello!')
+    assert conv_1.get_line() == 'Hello!'
+    assert conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Bye!')
+    assert conv_1.get_line() == 'Bye!'
+    assert conv_2.get_line() == 'Bye!'
+
+    # Add an ai
+    conv_1.set_ai('A')
+    conv_2.set_ai('B')
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('Hello!')
+    assert conv_1.get_line() == 'Hello!'
+    assert conv_2.get_line() == 'Hello!'
+
+    # Add some interactions
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_responses([
+        'Bye!',
+    ])
+
+    # Add a conversation starter
+    conv_1.set_conversation_starter('What is 17 + 25?')
+    assert conv_1.get_line() == 'What is 17 + 25?'
+    assert conv_2.get_line() == 'What is 17 + 25?'
+
+    conv_1.close()
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+    assert not tmpdir.join("conv2").exists()
+
+
+def test_conversation_from_json_to_json(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_1.put_line('Hello!')
+    conv_1.close()
+
+    json_str = tmpdir.join("conv1").read()
+    conv_2 = Conversation.from_json(json_str)
+    assert conv_2.get_line() == 'Hello!'
+
+    json_str = conv_2.to_json()
+    conv_3 = Conversation.from_json(json_str)
+    assert conv_3.get_line() == 'Hello!'
+
+    conv_1.close()
+    conv_2.close()
+    conv_3.close()
+
+    assert not tmpdir.join("conv1").exists()
+
+
+@pytest.mark.asyncio
+async def test_conversation_save_load(tmpdir):
+    conv_1 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+    conv_1.put_line('Hello!')
+
+    conv_1.set_ai('A')
+    conv_1.set_conversation_starter('Bye!')
+    conv_1.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_1.set_question('Bye?')
+
+    conv_1.close()
+
+    conv_2 = Conversation(tmpdir.join("conv1"), 'assistant', 'user')
+
+    assert await conv_2.get_line() == 'Hello!'
+
+    conv_2.set_ai('A')
+    conv_2.set_conversation_starter('Bye!')
+    conv_2.set_responses([
+        'What is 17 + 25?',
+        '42',
+    ])
+    conv_2.set_question('Bye?')
+
+    conv_2.close()
+
+    assert not tmpdir.join("conv1").exists()
+

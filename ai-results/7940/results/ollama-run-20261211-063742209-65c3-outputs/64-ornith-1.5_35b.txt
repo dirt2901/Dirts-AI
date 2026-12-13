@@ -1,0 +1,144 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. Let me think about the different ways reboots can happen and how to investigate them on Windows 11.
+
+Reboots on Windows can happen for several reasons:
+1. Intentional reboots (user-initiated, Windows Update, app installs)
+2. Unexpected crashes/bluescreens (BSOD)
+3. Automatic restart due to system failure
+4. Power issues
+5. Malware
+6. Scheduled tasks
+
+To find the cause, I should provide a systematic plan covering:
+- Event Viewer logs
+- Reliability Monitor
+- Windows Update history
+- Minidump analysis
+- PowerShell commands
+- Perfmon/reboot tracker
+- Event IDs to look for
+
+Key Event IDs for reboots:
+- Event ID 1074 - Process initiated by user (logged shutdown/reboot reason, process name, comment)
+- Event ID 41 - Kernel-Power (unexpected shutdown/restart, no clean shutdown)
+- Event ID 6005 - Event Log service started (system booted up)
+- Event ID 6006 - Event Log service stopped (clean shutdown)
+- Event ID 6008 - Unexpected shutdown
+- Event ID 1001 - BugCheck (BSOD with minidump)
+- Event ID 1001 (Kernel-Power sometimes)
+- Event ID 1076 - Historical shutdown data (BUSYLOCK)
+
+Tools:
+- Event Viewer (eventvwr.msc)
+- Reliability Monitor (perfmon /rel)
+- PowerShell: Get-WinEvent, Get-EventLog
+- bluesdump/WinUndumper for minidumps
+- BlueScreenView (third-party)
+- WER (Windows Error Reporting)
+
+Let me create a structured, actionable plan. I'll format this well since it's a technical how-to with clear steps. A mix of prose and structured lists would work well.
+
+Let me organize this into a phased approach:
+1. Gather quick information
+2. Check for intentional reboots
+3. Check for crashes
+4. Analyze dumps
+5. Investigate further
+
+I'll include specific PowerShell commands that are actionable.
+
+Let me write this out.
+
+--- response ---
+# Finding the Cause of a Reboot on Windows 11
+
+Here's a systematic plan, from quickest checks to deep-dive analysis.
+
+## Step 1: Establish the Timeline
+
+First, find **when** the reboot happened so you can narrow down the logs.
+
+- Open **Task Manager** → **Performance** tab → **CPU** → look at **Boot Time** to get the exact reboot time.
+- Open **Settings** → **System** → **About** → check *Last boot time*.
+
+This timestamp is your anchor point for searching logs.
+
+## Step 2: Check Reliability Monitor (Fastest Overview)
+
+This gives a user-friendly visual history of crashes, failed updates, and unexpected shutdowns.
+
+1. Press `Win + R`, type `perfmon /rel`, press Enter.
+2. Look for red "X" marks (failures) or yellow warnings around your reboot time.
+3. It often directly identifies bug checks, Windows Update failures, or application crashes.
+
+## Step 3: Analyze Event Viewer Logs
+
+Open **Event Viewer** (`eventvwr.msc`) → **Windows Logs** → **System**, then filter by the relevant **Event IDs**.
+
+| Event ID | Meaning |
+|----------|---------|
+| **1074** | Intentional reboot — shows the *process* (e.g., `svchost.exe`, `explorer.exe`) and any shutdown *comment* |
+| **41 (Kernel-Power)** | **Unexpected reboot / clean boot failed** — no shutdown was logged (crash, power loss) |
+| **1001 (BugCheck)** | **BSOD occurred** — a minidump was created |
+| **6008** | Unexpected shutdown (previous shutdown was bad) |
+| **6005/6006** | System started/stopped cleanly — helps confirm timing |
+
+**Filter by clicking "Filter Current Log…" and entering these IDs.**
+
+### PowerShell (faster than clicking around)
+
+```powershell
+# Find intentional reboots (process + comment that triggered it)
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=1074} -ErrorAction SilentlyContinue
+
+# Unexpected shutdowns
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=41} -ErrorAction SilentlyContinue
+
+# Bluescreens
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001} -ErrorAction SilentlyContinue
+```
+
+**Key clue:** Event 1074 tells you *who* caused it (Windows Update, a rebooting app, or the user). If 1074 is present, the reboot was intentional and logged. If only **41** appears with no 1074/6006, the system crashed or lost power.
+
+## Step 4: Investigate a BSOD (if one occurred)
+
+If you found Event 1001 or see crash patterns:
+
+1. Locate the minidump files here:
+   - `%SystemRoot%\Minidump\` (smaller dumps)
+   - `%SystemRoot%\MEMORY.DMP` (full memory dump, if enabled)
+2. Use **WinDbg** (from the Windows SDK / Microsoft Store) to analyze:
+   ```
+   !analyze -v
+   ```
+3. For a quicker third-party option, use **BlueScreenView** or **WhoCrashed** to read the minidump and identify the failing driver/module.
+
+Common culprits: recent driver updates, failing hardware (RAM/disk), or overheating.
+
+## Step 5: Check Windows Update History
+
+Reboots are frequently Windows Update-driven.
+
+- **Settings** → **Windows Update** → **Update history**.
+- Look for recent install dates matching your reboot time.
+
+## Step 6: Rule Out Other Causes
+
+- **Power issues:** Event 41 with a high **"BugcheckCode"** of `0` and no dump often indicates power loss or a hardware/power-supply problem.
+- **Scheduled tasks / restart triggers:** Check **Task Scheduler** for tasks set to reboot the machine.
+- **Malware:** Run a scan with **Windows Security** (offline scan) if behavior is suspicious.
+- **Overheating/hardware:** Monitor temps and run diagnostics (`mdsched.exe` for RAM, check disk health).
+
+## Quick Decision Summary
+
+| Symptom | Likely Cause |
+|---------|-------------|
+| Event 1074 present | Intentional (Update, app, user) |
+| Only Event 41, no clean stop | Crash or power loss |
+| Event 1001 + minidump | BSOD |
+| Reboots match update install time | Windows Update |
+| Random, with high temps/no logs | Hardware/power issue |
+
+---
+
+**Start with Step 2 and 3** — they resolve most cases. If you share the specific Event IDs or minidump output you find, I can help you interpret them.

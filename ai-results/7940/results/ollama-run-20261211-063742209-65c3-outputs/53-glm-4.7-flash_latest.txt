@@ -1,0 +1,179 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11.
+Reboots can be caused by various things: hardware failure, software crashes (BSODs), automatic updates, scheduled tasks, or power settings.
+
+My goal is to provide a structured, logical, and comprehensive troubleshooting plan.
+
+**Structure of the Plan:**
+1.  **Gather Initial Information:** When does it happen? (Specific time, regularity, before/after an event)?
+2.  **Check System Event Logs (The "Meat"):** Windows logs are the primary source for this.
+3.  **Check for Automatic Updates:** Windows Update is a common culprit.
+4.  **Check Scheduled Tasks:** Can be scheduled to shut down/restart.
+5.  **Check Hardware/Driver Issues:** Crashes leading to reboots.
+6.  **Check Power/Thermal Issues:** Overheating or power loss.
+7.  **Check for Software Conflicts:** Antivirus, third-party tools.
+8.  **Advanced Troubleshooting (If needed):** System Restore, Last Known Good Configuration.
+
+**Drafting the Steps (Iterative Refinement):**
+
+*   *Step 1: The Event Logs.*
+    *   How to access? `Event Viewer`.
+    *   What to look for?
+        *   *System* log: Source "Kernel-Power" (event ID 41/6006/6008), "Service Control Manager" (event ID 1074).
+        *   *Windows Logs* > *System*: Look for recent critical events.
+        *   *Application* log: Look for application crashes (crashed services).
+
+*   *Step 2: Automatic Updates.*
+    *   Windows 11 updates can force reboots.
+    *   Check "View installed updates".
+    *   Look for "Update" entries.
+
+*   *Step 3: Scheduled Tasks.*
+    *   Open Task Scheduler.
+    *   Look at "History".
+    *   Check "Task Scheduler Library" for tasks set to trigger a shutdown or restart.
+
+*   *Step 4: Hardware/Drivers (BSOD).*
+    *   If the PC crashes and reboots, it often hits a Blue Screen of Death (BSOD) first.
+    *   Look for error codes in the logs (e.g., `CRITICAL_PROCESS_DIED`, `VIDEO_TDR_FAILURE`).
+    *   Check Device Manager.
+
+*   *Step 5: Power and Overheating.*
+    *   Is it random or hot?
+    *   Check CPU temps.
+    *   Check power settings (Sleep/USB suspension).
+
+*   *Step 6: Third-party Apps.*
+    *   Did a game or software crash the system?
+
+**Refining the Steps for a User Guide:**
+
+*   *Tone:* Professional, instructional, structured.
+*   *Formatting:* Use bolding, lists, and numbered steps for readability.
+*   *Tools:* Mention "Event Viewer," "Task Scheduler," "System Information."
+
+**Detailed Breakdown of Steps:**
+
+*   **Phase 1: The Logs (Event Viewer)** - This is the most reliable first step. I need to explain exactly which IDs to look for.
+    *   Event ID 41: Kernel Power (Unexpected shutdown/restart).
+    *   Event ID 1074: The specific shutdown/restart initiation.
+    *   Event ID 6006: Clean shutdown.
+    *   Event ID 6008: Unexpected shutdown.
+
+*   **Phase 2: Software & Updates** - Very common on Windows 11.
+    *   Windows Update logs.
+    *   Pending reboots in "Settings".
+
+*   **Phase 3: Automation** - Scheduled Tasks.
+    *   Check for tasks that are *not* Microsoft's standard ones.
+
+*   **Phase 4: Hardware Diagnostics**.
+    *   Driver updates (Nvidia/AMD/Intel).
+    *   Memory (RAM) checks (chkdsk/memtest).
+    *   Temperature monitoring (HWMonitor).
+
+*   **Phase 5: Analysis of Causes**.
+    *   Categorize common fixes.
+
+**Self-Correction/Safety Check:**
+*   *Warning:* Editing logs requires permissions (usually Admin), but reading is fine for standard users.
+*   *Suggestion:* Remind them to look for the *date/time* of the logs to match the reboot.
+*   *Tip:* Mention "Reliability Monitor" as a quick visual alternative to Event Viewer.
+
+**Final Polish:** Organize logically from least invasive to most invasive. Start with Reliability Monitor (visual), move to Event Logs (detailed), then software checks, then hardware.
+
+Let's write out the plan based on this structure.
+
+1.  **Preparation:** Note the time and frequency.
+2.  **Quick Check (Reliability Monitor).**
+3.  **Deep Dive (Event Viewer).**
+4.  **Update/Software Check.**
+5.  **Scheduled Tasks.**
+6.  **Hardware/Driver Check.**
+
+This looks solid. I will generate the response following this structure.
+
+--- response ---
+Here is a comprehensive plan to find the cause of random reboots on Windows 11. I have organized this from the quickest visual checks to the most detailed technical analysis.
+
+### Phase 1: Gather Evidence (The "Reliability Monitor")
+Before digging into complex logs, use this tool to get a quick visual timeline of what happened.
+
+1.  Press the **Start** button and type **Reliability Monitor**.
+2.  Open **View reliability history**.
+3.  **What to look for:** Look for a red "X" or a red "!" in the "Critical" or "Warnings" columns that corresponds to the time the reboot occurred.
+4.  Click on that event row. It will tell you the underlying cause (e.g., "Windows failed to load" or "Hardware error").
+
+---
+
+### Phase 2: Deep Analysis (Event Viewer)
+If Reliability Monitor isn't specific enough, use the Event Viewer. This is the standard tool for this job.
+
+1.  Press the **Start** button and type **Event Viewer**.
+2.  Expand the **Windows Logs** folder on the left.
+3.  **Crucial Step:** Make sure the "Current View" is set to "Filter Current Log" at the top. Select "Critical" and "Error" checkboxes, and click OK. This filters out boring info and shows only problems.
+
+#### Look for these specific Event IDs:
+
+**1. Check for Critical Events (Likely the culprit):**
+*   **Source: System**
+*   **Event ID 41:** `Kernel-Power`.
+    *   *Meaning:* The system rebooted without shutting down cleanly.
+    *   *Action:* This often indicates a driver crash, overheating, or hardware failure.
+*   **Source: Service Control Manager**
+    *   **Event ID 1074:** The specified service was successfully terminated.
+        *   *Meaning:* Windows or an application initiated the shutdown/restart.
+    *   **Event ID 6006:** The Event log service was stopped.
+    *   **Event ID 6008:** An unexpected shutdown occurred.
+*   **Source: Application**
+    *   Look for Event ID **1000** or **1001**. These usually indicate a specific application crashed.
+
+**2. Analyze the "Previous Kernel Power" event:**
+*   Once you find the **Event ID 41**, expand the **Details** panel in the right-hand pane.
+*   Scroll down to the "Bugcheck Code" section (if there is one). This is a hexadecimal code (e.g., `0x0000001A`, `0x000000D1`).
+    *   *Search this code online* immediately to see what driver or hardware is failing.
+
+---
+
+### Phase 3: Check for Scheduled Tasks
+Sometimes a program or a virus is programmed to restart the computer automatically at a specific time.
+
+1.  Press the **Start** button and type **Task Scheduler**.
+2.  In the "Task Scheduler Library" on the left, look for **Microsoft** and then **Windows**.
+3.  You will see many "UpdateOrchestrator," "Windows Update," and "DiskCleanup" tasks.
+4.  **Check History:** Click on the "History" tab at the top right. Look for tasks marked "Failed" or "Succeeded (Ended at [Time])" right before the reboot.
+    *   *Common Culprit:* A corrupted update task trying to run.
+
+---
+
+### Phase 4: Check Windows Update (The "Always Suspect")
+Windows 11 is set to automatically install updates and reboot the PC to apply them. This often happens silently.
+
+1.  Press **Windows Key + I** to open Settings.
+2.  Go to **Windows Update**.
+3.  Click **View update history**.
+    *   **Uninstall Updates:** If the reboot happens right after a restart, you can try uninstalling the most recent Feature update or Quality update to see if it stops.
+4.  Click **Advanced options** > **Choose when updates are installed**.
+    *   Check if "Defer upgrades" is active.
+
+---
+
+### Phase 5: Hardware and Driver Diagnostics
+If the Event Viewer points to a "Kernel-Power" event (ID 41) and there is no specific software or scheduled task involved, it is likely hardware or driver related.
+
+1.  **Check for the Blue Screen (BSOD):**
+    *   Sometimes the PC hits a "Blue Screen of Death" and then reboots to hide the error. Check the C: drive root for a file named `minidump-[random numbers].dmp`.
+    *   Use a tool like *BlueScreenView* to analyze the dump file.
+2.  **Check Device Manager:**
+    *   Right-click the **Start** button and select **Device Manager**.
+    *   Look for any devices with a yellow triangle or exclamation mark. This indicates a faulty driver.
+    *   Check **Display Adapters** (if you see a 3D driver failing, it's a GPU issue), **System Devices** (look for errors in "ACPI" or "Processor"), and **Network Adapters**.
+3.  **Run Hardware Diagnostics:**
+    *   **RAM:** If the PC turns off randomly, it could be faulty RAM. Use the "Windows Memory Diagnostic" tool in the Start menu.
+    *   **Power Supply/Overheating:** If you have access to the case, check the fans. If you don't, use monitoring software like *HWMonitor* or *HWiNFO* to see if the CPU/GPU temperatures spike before the reboot.
+
+### Summary Checklist for the User
+1.  **Did it happen on a specific time?** (Check Event ID 1074).
+2.  **Is the computer hot?** (Check CPU temps).
+3.  **Did you install new software/drivers recently?** (Check Event Viewer Source: Application).
+4.  **Is Windows trying to update?** (Check Windows Update history).

@@ -1,0 +1,161 @@
+﻿--- thinking ---
+Okay, so I need to figure out why my Windows 11 PC keeps rebooting. Hmm, where do I start? Let me think. I remember that when a system reboots unexpectedly, there might be some logs or error messages that can help pinpoint the cause. Maybe the Event Viewer? I've heard of that before. Let me check. 
+
+First, I should check the Event Viewer for any critical errors around the time of the reboots. The System log might have events with error codes. If there's a blue screen, maybe there's a stop code. But how do I find that? I think the stop code would be in the System log as well. Wait, or maybe in the Windows Logs under Application? Not sure. Maybe I should look in both places.
+
+Also, the Reliability Monitor could show when the reboots happened. I can open it by typing "View reliability history" in the Start menu. That might give a timeline of events leading up to the reboot. But I need to make sure I check the most recent entries.
+
+Another thing to consider is hardware issues. Maybe the power supply is failing, or there's a problem with the motherboard. But how do I check that? I could run hardware diagnostics. Maybe the built-in Windows Memory Diagnostic tool for RAM, or using tools like memtest86. For the hard drive, checking the disk with chkdsk. Oh, and SMART status for the drive. Maybe the disk is failing, causing the system to crash.
+
+Overheating could be another cause. If the CPU or GPU is overheating, the system might shut down to prevent damage. I can check the temperatures using tools like HWMonitor or Core Temp. But I need to install those, which I might not have. Alternatively, maybe the Task Manager can show high temperatures? Not sure. Maybe the system has a built-in way to check thermal throttling.
+
+Driver issues could also lead to reboots. Outdated or incompatible drivers for hardware components like the graphics card or chipset. Updating drivers through Device Manager might help. Also, checking for recent driver updates from the manufacturer's website. Maybe rolling back a driver if a recent update caused the issue.
+
+Windows updates might be a culprit too. If an update failed to install or caused a conflict, it could lead to a reboot. Checking the update history in Settings under Windows Update. Maybe there's a recent update that's problematic. Or using System File Checker (sfc /scannow) to repair corrupted system files. Also, DISM commands for more thorough repairs.
+
+Malware could be another possibility. Running a full system scan with Windows Defender or another antivirus. Although I'm not sure if that's the most likely cause here, it's worth checking.
+
+Power settings might be set to hibernate or sleep, but if there's a power issue, like a faulty power supply or a surge, that could cause unexpected shutdowns. Checking the power settings in Control Panel to ensure it's not set to shut down. Also, checking the power supply unit in the hardware.
+
+Looking at the system event log for specific error codes. For example, if there's a Kernel-Power event with a power code, that could indicate a power supply issue. If it's a critical process failure, maybe a driver or service crash. The event details might have a source and a description that points to the component causing the problem.
+
+Another thing is to check the minidump files if there was a blue screen. The minidump files are usually located in C:\Windows\Minidump. Using tools like BlueScreenView or WinDbg to analyze the dump files and find the driver or module that caused the crash. The stop code and parameter would be important here.
+
+Also, checking the system for any recent software installations or changes. Maybe a new program is conflicting with the system. Uninstalling recent software to see if the problem stops. Or using System Restore to roll back to a point before the reboots started.
+
+If all else fails, maybe performing a clean boot to disable all startup programs and services to see if the issue persists. That can help identify if a third-party service or application is causing the problem.
+
+Wait, but I need to make sure I cover all possible angles: software, drivers, updates, hardware, power, malware, etc. Let me structure this step by step, maybe in a checklist. Start with the easiest checks first, like Event Viewer and Reliability Monitor, then move to hardware diagnostics, check for updates, run system file checks, check for malware, look at driver issues, and so on. Also, consider if the problem is recent or has been ongoing, which might affect the approach. Maybe the user should document the time and frequency of reboots to correlate with logs.
+
+
+--- response ---
+To systematically identify the cause of a reboot on Windows 11, follow this structured plan:
+
+---
+
+### **1. Check System Logs and Event Viewer**
+   - **Access Event Viewer**:
+     - Press `Win + R`, type `eventvwr.msc`, and press Enter.
+     - Navigate to **Windows Logs > System**.
+   - **Look for Critical Errors**:
+     - Filter by **Event Level = Error/Critical** around the time of the reboot.
+     - Common error codes:
+       - **Kernel-Power (6006/41)**: Power-related issues (e.g., power supply failure, overheating).
+       - **BugCheck (6006/41)**: Blue Screen of Death (BSOD) with a stop code.
+       - **Event ID 6008**: Unexpected shutdown (no error details).
+   - **Analyze BSOD Stop Code**:
+     - If a BSOD occurred, note the **stop code** (e.g., `IRQL_NOT_LESS_OR_EQUAL`, `PAGE_FAULT_IN_NONPAGED_AREA`) and search online for its meaning.
+
+---
+
+### **2. Use Reliability Monitor**
+   - Open **Reliability Monitor**:
+     - Press `Win + S`, type "View reliability history," and open it.
+   - **Review Timeline**:
+     - Look for recent reboots or critical failures (red X icons).
+     - Check for software/hardware changes (e.g., driver updates, new installations) before the reboot.
+
+---
+
+### **3. Analyze Minidump Files (BSOD)**
+   - **Locate Dumps**:
+     - Go to `C:\Windows\Minidump` and identify the most recent `.dmp` file.
+   - **Analyze with Tools**:
+     - Use **BlueScreenView** (free) to open the dump and identify the problematic driver/file.
+     - For advanced analysis, use **WinDbg** (from Windows SDK) to parse the dump:
+       - Open the dump in WinDbg, run `!analyze -v` to get detailed information.
+
+---
+
+### **4. Check Hardware Issues**
+   - **Run Memory Diagnostic**:
+     - Press `Win + R`, type `mdsched.exe`, and select **Restart now and check for problems** to test RAM.
+   - **Scan Disk for Errors**:
+     - Open Command Prompt as Admin, run:  
+       `chkdsk C: /f /r` (replace `C:` with your drive if necessary).
+   - **Check SMART Status**:
+     - Use tools like **CrystalDiskInfo** to assess drive health.
+   - **Test Power Supply**:
+     - If running on a desktop, test the PSU with a **PSU tester** or replace with a known working unit.
+   - **Monitor Temperatures**:
+     - Use **HWMonitor** or **Core Temp** to check CPU/GPU temperatures for overheating.
+
+---
+
+### **5. Update/Reinstall Drivers**
+   - **Update Drivers**:
+     - Open **Device Manager** (`Win + X` > Device Manager).
+     - Right-click devices (e.g., GPU, chipset) and select **Update Driver**.
+   - **Roll Back Recent Drivers**:
+     - If a recent driver update caused the issue, right-click the device and select **Roll Back Driver**.
+   - **Reinstall Problematic Drivers**:
+     - Uninstall the driver, then restart to let Windows reinstall it automatically.
+
+---
+
+### **6. Check for Windows Updates**
+   - **Review Update History**:
+     - Go to **Settings > Windows Update > View update history**.
+     - Uninstall recent updates if they correlate with the reboots.
+   - **Run System File Checker**:
+     - Open Command Prompt as Admin and run:  
+       `sfc /scannow`  
+       `DISM /Online /Cleanup-Image /RestoreHealth` (if SFC fails).
+
+---
+
+### **7. Scan for Malware**
+   - **Run Windows Defender Full Scan**:
+     - Open **Virus & Threat Protection** in Settings and initiate a full scan.
+   - **Use Third-Party Tools**:
+     - Tools like **Malwarebytes** can detect hidden threats.
+
+---
+
+### **8. Review Power Settings**
+   - **Check Power Plan**:
+     - Go to **Control Panel > Power Options**.
+     - Ensure the plan is set to **High Performance** and not set to "Hibernate" or "Sleep" during reboots.
+   - **Adjust Advanced Settings**:
+     - Disable **Fast Startup** in **Power Options > Choose what the power buttons do > Change settings that are currently unavailable**.
+
+---
+
+### **9. Perform Clean Boot**
+   - **Disable Startup Programs**:
+     - Open **Task Manager**, go to the **Startup** tab, and disable all entries.
+   - **Disable Services**:
+     - Press `Win + R`, type `msconfig`, go to the **Services** tab, and check **Hide all Microsoft services**, then disable remaining services.
+   - Restart and test if the issue persists.
+
+---
+
+### **10. System Restore or Reset**
+   - **System Restore**:
+     - If the issue started recently, use **System Restore** to roll back to a previous state.
+   - **Reset Windows**:
+     - As a last resort, go to **Settings > Recovery > Reset this PC** to reinstall Windows while keeping files.
+
+---
+
+### **11. Document and Correlate**
+   - **Track Reboot Times**:
+     - Note when reboots occur (e.g., during specific tasks, after updates).
+   - **Correlate with Logs**:
+     - Match timestamps from Event Viewer with your observations to narrow down the cause.
+
+---
+
+### **Common Causes and Solutions**
+| **Cause**               | **Solution**                                                                 |
+|--------------------------|-----------------------------------------------------------------------------|
+| **Hardware Failure**     | Replace faulty RAM, PSU, or SSD.                                           |
+| **Overheating**          | Clean dust, improve airflow, or reapply thermal paste.                     |
+| **Driver Conflict**      | Reinstall/update drivers or roll back recent updates.                      |
+| **Malware**              | Run full antivirus/malware scans.                                          |
+| **Power Supply Issues**  | Test/replace PSU.                                                          |
+| **Corrupted System Files**| Run `sfc /scannow` and `DISM`.                                             |
+
+---
+
+By following this plan, you can methodically isolate the root cause of the reboot. Start with software and logs, then move to hardware diagnostics if no software issues are found.

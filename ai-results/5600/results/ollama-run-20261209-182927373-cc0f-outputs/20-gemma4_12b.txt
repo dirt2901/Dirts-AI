@@ -1,0 +1,132 @@
+﻿--- thinking ---
+6502 Emulator (CPU emulation).
+Gforth (a Forth dialect).
+Opencode (a tool/environment for harness/execution).
+`C:\Users\dirt\tests`.
+Provide a structured plan to achieve this.
+
+    *   What is a 6502? An 8-bit processor (registers A, X, Y, PC, SP, Status Flag). It has a specific instruction set (LDA, LDX, JMP, etc.).
+    *   What is Gforth? A Forth implementation. It's good at low-level bit manipulation, stack operations, and word definitions.
+    *   What is Opencode? (Assuming it's a framework or script wrapper provided by the user context, or a general term for a harness). I should treat it as the "host" that loads the 6502 binary and provides the interface.
+
+    *   Phase 1: Environment & Setup (Directory structure, Opencode integration).
+    *   Phase 2: State Modeling (Registers, Memory).
+    *   Phase 3: Instruction Decoding (The "Fetch-Decode-Execute" loop).
+    *   Phase 4: Implementation of Instructions (The actual logic).
+    *   Phase 5: I/O and Debugging (Displaying memory, register state).
+    *   Phase 6: Testing & Validation (Running known binaries like a simple "Hello World" or "Add" program).
+
+    *   *Setup:* Create the folder. Define the memory space (64KB).
+    *   *Registers:* How to store them in Forth? Variables or an array? Variables/Words are best.
+    *   *Memory:* A large array of bytes (`0..65535`).
+    *   *Fetch-Decode-Execute:*
+        *   Fetch: Get byte at PC.
+        *   Decode: Determine the opcode.
+        *   Execute: Call a specific Forth word.
+        *   Update PC.
+    *   *Opcode Mapping:* Use a "dispatch table" or a big `CASE` (if available) or a series of `IF`s.
+
+    *   *Optimization:* Gforth is fast, but thousands of `IF` statements might be slow. A jump table of words is better.
+    *   *Memory Mapping:* Need to distinguish between RAM and ROM (or just a single array).
+    *   *Flags:* A single byte for the Status Register (Z, C, D, I, U, V, B, P).
+
+    *   Title: 6502 Emulator in Gforth.
+    *   Directory Structure: Explicitly state the path.
+    *   Step-by-step phases.
+    *   Code snippets (pseudo-code/forth-style) to show "how" to think about the logic.
+
+    *   *Initial thought:* Maybe use an array for instructions.
+    *   *Correction:* In Forth, a word map is very natural. Each opcode maps to a word.
+    *   *Opencode integration:* Ensure it's clear that Opencode is the *runner*.
+
+--- response ---
+Developing a 6502 emulator in Gforth is an excellent project because Forth’s low-level nature and stack-based architecture mirror the way hardware components communicate.
+
+Below is a structured development plan. Since you are using **Opencode** as the harness, we will treat the Gforth code as the "Engine" and Opencode as the "Loader/Runner."
+
+---
+
+### Project Directory Structure
+All files will be saved in: `C:\Users\dirt\tests\`
+
+*   `\6502_core.fs` (The main emulator logic)
+*   `\instructions.fs` (The mapping of opcodes to Forth words)
+*   `\memory.fs` (Memory map and data handling)
+*   `\test_cases.fs` (Small binaries to test the emulator)
+*   `\main.fs` (The entry point for Opencode)
+
+---
+
+### Phase 1: Environment & Memory Setup
+**Goal:** Define the hardware constraints (Registers and RAM).
+
+1.  **Memory Allocation:**
+    *   Create a 64KB array (65,536 bytes) to represent the address space.
+    *   In Gforth, use `VARIABLE` or a large `ARRAY` to hold these bytes.
+2.  **Register Definition:**
+    *   Define the 8-bit registers: `A` (Accumulator), `X`, `Y`.
+    *   Define the 16-bit registers: `PC` (Program Counter), `SP` (Stack Pointer).
+    *   Define the **Status Register (P)**: (Carry, Zero, Interrupt, Decimal, Break, Overflow).
+3.  **Opencode Integration:**
+    *   Write a script to load a binary file from `\test_cases.fs` into the memory array at a specific address (e.g., `$C000`).
+
+### Phase 2: The Fetch-Decode-Execute Loop
+**Goal:** Create the heart of the emulator.
+
+1.  **The Fetch:** Create a word that reads the byte at the current `PC` and increments the `PC`.
+2.  **The Decode:** Implement a "Dispatch Table." This is a list of opcodes where each index corresponds to an opcode and points to a specific Gforth word.
+3.  **The Execute Loop:**
+    *   Create a `RUN` word.
+    *   Inside `RUN`: Fetch byte $\rightarrow$ Look up word in Dispatch Table $\rightarrow$ Execute word $\rightarrow$ Repeat.
+
+### Phase 3: Instruction Set Implementation (The "Heavy Lifting")
+**Goal:** Implement the actual 6502 instructions.
+
+*Prioritize implementing these first to get a working "Hello World" logic:*
+1.  **Data Movement:** `LDA` (Load Accumulator), `LDX`, `LDY`, `STA` (Store Accumulator), `STX`, `STY`.
+2.  **Arithmetic:** `ADC` (Add with Carry), `SBC` (Subtract with Borrow), `INC`, `DEC`.
+3.  **Branching:** `JMP` (Jump), `BEQ` (Branch if Equal), `BNE` (Branch if Not Equal).
+4.  **Stack:** `PHA` (Push Accumulator), `PLA` (Pull Accumulator), `JSR` (Jump to Subroutine), `RTS` (Return from Subroutine).
+
+### Phase 4: Flag Logic & Bit Manipulation
+**Goal:** Ensure the Status Register updates correctly.
+
+1.  **Flag Updates:** Every arithmetic instruction must check for conditions:
+    *   Is the result Zero? (Update `Z` flag).
+    *   Did it overflow? (Update `V` flag).
+    *   Was there a Carry? (Update `C` flag).
+2.  **Bitwise Operations:** Use Gforth's bitwise operators (`.AND.`, `.OR.`, `.XOR.`, `.NOT.`) to manipulate the Status Register.
+
+### Phase 5: Debugging & Visualization
+**Goal:** See what the emulator is doing.
+
+1.  **Register Dump:** Create a word to print the current state of `A, X, Y, PC, SP, P` to the console.
+2.  **Memory View:** Create a word to print a specific range of memory (e.g., the first 64 bytes of RAM) in Hex format.
+3.  **Breakpoints:** Implement a simple "Trap" instruction that stops execution and prints the current `PC` and register state.
+
+### Phase 6: Testing & Validation
+**Goal:** Prove the emulator works.
+
+1.  **Test Case 1 (Addition):** Create a binary that adds two numbers and stores them in a memory location.
+2.  **Test Case 2 (Loop):** Create a binary that counts down from 10 to 0 using a loop.
+3.  **Opencode Harnessing:** Use Opencode to feed these binary files into the Gforth engine and verify the final memory state matches the expected output.
+
+---
+
+### Example Snippet (Gforth Logic Idea)
+*This is how you might structure an `LDA` (Load Accumulator) instruction:*
+
+```forth
+: LDA_IMM ( addr -- )
+    DUP  \ -- Get address
+    READ \ -- Read byte from memory
+    \ -- Store byte into Register A
+    \ -- Increment PC
+    ;
+```
+
+### Immediate Next Steps:
+1.  Create the folder `C:\Users\dirt\tests`.
+2.  Install/Verify Gforth and Opencode environment.
+3.  Write the `memory.fs` file to initialize a 64K array.
+4.  Write a basic "Read Memory" word to verify you can access the array.

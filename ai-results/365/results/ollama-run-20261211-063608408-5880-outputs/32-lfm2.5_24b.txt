@@ -1,0 +1,178 @@
+﻿--- thinking ---
+The user asks: "make a plan to find the cause of a reboot on Windows 11". They want a plan (presumably steps) to identify the cause of a reboot on Windows 11. This is a troubleshooting guide. The user didn't request disallowed content. It's allowed. So we can comply. Provide a structured plan: gather info, check Event Viewer logs, check recent updates, drivers, hardware issues, power settings, etc. Also mention using built-in tools like Windows Reliability Monitor, Device Manager, System Restore, safe mode, etc. Provide steps: 1) Document the event (time, error messages). 2) Check Event Viewer for critical errors. 3) Review recent updates and driver changes. 4) Use System File Checker, DISM. 5) Check hardware health (temperature, power supply). 6) Disable fast startup. 7) Check for malware. 8) Use Windows Performance Monitor. 9) If needed, create a restore point or system image. Also mention contacting Microsoft support.
+
+We need to produce a plan. The user didn't ask for anything disallowed. So we can comply.
+
+We should be thorough: include pre-requisites (admin rights), tools needed (Event Viewer, PowerShell, etc.), step-by-step instructions.
+
+Potential structure:
+
+- Overview
+- Prerequisites
+- Step 1: Gather information about the reboot
+- Step 2: Check Event Viewer logs
+- Step 3: Review recent updates and driver changes
+- Step 4: Analyze system files and integrity
+- Step 5: Check hardware health (temperature, power)
+- Step 6: Test in Safe Mode / clean boot
+- Step 7: Use Windows built-in diagnostics (Reliability Monitor, Performance Monitor)
+- Step 8: Check for malware
+- Step 9: If unresolved, consider system restore or reset
+
+Also mention using command line tools: "wmic", "powercfg", "bcdedit", etc.
+
+We can also suggest creating a backup of important data before making changes.
+
+We should keep it concise but thorough.
+
+Potential pitfalls: The user might be a non-technical person; we can include simple instructions.
+
+Thus, answer with a plan.
+
+Now produce final answer.
+
+--- response ---
+Below is a practical, step‑by‑step **troubleshooting plan** you can follow on a Windows 11 PC that keeps rebooting unexpectedly.  
+The goal is to isolate the root cause (software, driver, hardware, or configuration) and then fix it safely.
+
+---
+
+## 1️⃣ Prepare & Gather Basic Info
+| Action | Why |
+|--------|-----|
+| **Note the exact time** of each reboot (e.g., “2026‑01‑25 03:14 AM”). | Helps correlate with updates, scheduled tasks, or events. |
+| **Record any error messages** shown on the screen before the restart. | Often points to a specific driver or service failure. |
+| **Check if the PC is connected to a UPS or power strip** – note the power‑supply status. | Power issues can be the culprit. |
+| **Make sure you’re logged in as an Administrator** (or have admin rights). | Required for most diagnostic tools. |
+
+---
+
+## 2️⃣ Capture Event Viewer Logs
+1. **Open Event Viewer**  
+   - Press `Win + X` → **Event Viewer**.  
+2. **Navigate to:**  
+   - **Windows Logs → System** (for driver/service errors)  
+   - **Windows Logs → Application** (for application crashes)  
+   - **Windows Logs → Security** (if you suspect a malicious cause).  
+3. **Filter for the reboot time window** (right‑click → **Filter Current Log…** → set start/end times).  
+4. **Look for critical/high severity events** such as:  
+   - `Kernel‑Power` (event ID 41 – unexpected shutdown/reboot)  
+   - Driver‑related errors (e.g., “Driver … failed to load”)  
+   - Service‑level failures (e.g., “Windows Update” or “Disk”).  
+
+> **Tip:** Export the filtered logs (`Save All Events As…`) for later reference.
+
+---
+
+## 3️⃣ Review Recent Changes
+| What to check | How |
+|---------------|-----|
+| **Windows updates** (especially feature or quality updates) | Settings → **Update & Security** → **Update History**. Look at the “Installed on” date. |
+| **Driver updates** (graphics, chipset, storage, network) | Device Manager → right‑click each category → **Properties → Driver → Update driver** (or check the manufacturer’s site). |
+| **Software installs** (new apps, antivirus, utilities) | List anything installed around the reboot time. |
+| **Scheduled tasks** (e.g., Windows Defender scans) | Task Scheduler → **Task Scheduler Library** → check for tasks set to run at the reboot time. |
+
+If a change coincides with the first reboot, try **undoing it** (uninstall driver, roll back update, or disable the task) and see if the problem stops.
+
+---
+
+## 4️⃣ Run Built‑in System Integrity Checks
+1. **System File Checker (SFC)**  
+   - Open PowerShell as admin → `sfc /scannow`.  
+2. **DISM (Deployment Image Servicing & Management)** – if SFC fails:  
+   - `DISM /Online /Cleanup-Image /RestoreHealth`.  
+
+These tools repair corrupted system files that can cause crashes.
+
+---
+
+## 5️⃣ Check Power & Hardware Health
+| Tool | What to look for |
+|------|------------------|
+| **Power & Performance** (`powercfg /energy`) | Shows power‑related warnings (e.g., “The system is experiencing high CPU usage”). |
+| **Task Manager → Performance tab** | Monitor CPU, memory, disk, and GPU spikes before a reboot. |
+| **Windows Reliability Monitor** (in Settings) | Visual timeline of errors & warnings leading up to the crash. |
+| **Hardware diagnostics** (built‑in Windows memory test) | Run “Windows Memory Diagnostic” from the **Advanced startup** menu → **Troubleshoot → Advanced options → Memory**. |
+| **External tools** (e.g., HWMonitor, Core Temp) | Check temperatures of CPU/GPU; overheating can trigger forced reboots. |
+
+If you suspect a failing PSU or RAM, consider using a known‑good power supply or reseating memory modules.
+
+---
+
+## 6️⃣ Test in Safe Mode / Clean Boot
+**Safe Mode** loads only essential drivers, making it easier to spot driver conflicts.
+
+1. **Boot into Safe Mode**  
+   - `Win + I` → **Recovery** → **Advanced startup** → **Restart now** → **Troubleshoot** → **Advanced options** → **Startup Settings** → **Restart** → press **4** (or **F4**) for Safe Mode.  
+2. **Observe whether the reboot still occurs** after a period of normal operation.  
+
+If it’s stable in Safe Mode, a third‑party driver or startup program is likely the culprit.
+
+**Clean Boot (minimal startup services)**  
+- Press `Win + R`, type `msconfig`.  
+- Go to the **Services** tab → check **Hide all Microsoft services** → **Disable all**.  
+- Then **Startup** tab → **Open Task Manager** and disable non‑Microsoft startup items.  
+- Reboot and test.
+
+If the problem disappears, re‑enable services/startup items in small batches to pinpoint the offending one.
+
+---
+
+## 7️⃣ Scan for Malware / Unwanted Software
+1. **Run a full scan** with Windows Defender (or your preferred AV).  
+2. **Use a second opinion scanner** such as Malwarebytes (free version) to catch PUPs or rootkits that may be causing the reboot.  
+
+Malware can inject code that triggers unexpected shutdowns.
+
+---
+
+## 8️⃣ Use Performance Monitor for Deeper Insight
+1. Open **Performance Monitor** (`perfmon.msc`).  
+2. Add counters for:  
+   - **Processor** – % Processor Time, Processor Exceptions  
+   - **Memory** – Page Faults In/Out  
+   - **Disk** – Read/Write Errors, Disk Queue Length  
+   - **System** – Kernel‑Power (if present)  
+3. Run the system for a while (or under stress) and watch for spikes that precede a reboot.
+
+---
+
+## 9️⃣ If All Else Fails – System Restore / Reset
+| Option | When to use |
+|--------|-------------|
+| **System Restore** (to a point before the first reboot) | If you have restore points enabled. |
+| **Reset this PC** (keep files or “Remove everything”) | As a last resort when the OS is unstable. |
+
+> **Important:** Back up important data before performing a reset or restore.
+
+---
+
+## 🔟 Document & Verify
+1. **Record each step** and its outcome (e.g., “After uninstalling Realtek Audio driver, no reboot for 48 h”).  
+2. **Test the system under normal usage** for at least a few days after the fix to confirm stability.  
+
+If the reboot still occurs after exhausting the above steps, consider:
+
+- **Hardware replacement** (PSU, RAM, motherboard) based on diagnostic results.  
+- **Contacting Microsoft Support** or the PC manufacturer’s support line with the collected logs and test results.
+
+---
+
+### Quick Checklist (print‑out friendly)
+
+| ✅ | Task |
+|---|------|
+| 1 | Note reboot time & error messages |
+| 2 | Open Event Viewer → System/Application logs |
+| 3 | Look for recent Windows updates / driver changes |
+| 4 | Run `sfc /scannow` + DISM if needed |
+| 5 | Check power settings (`powercfg /energy`) |
+| 6 | Test in Safe Mode (or clean boot) |
+| 7 | Scan for malware |
+| 8 | Use Performance Monitor to spot spikes |
+| 9 | If unresolved → System Restore or Reset |
+|10 | Document everything & verify stability |
+
+---
+
+**Bottom line:** Start with the simplest, least‑invasive checks (logs, recent updates) and progressively move toward hardware diagnostics and system resets. By systematically isolating software vs. hardware factors, you’ll be able to pinpoint the exact cause of the unexpected reboot on Windows 11. Good luck!

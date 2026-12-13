@@ -1,0 +1,121 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a technical troubleshooting question. Let me create a comprehensive, well-organized plan.
+
+Let me think about the various ways Windows can reboot and how to diagnose them:
+
+1. **Windows Event Logs** - The primary diagnostic tool
+   - System log (Event Viewer)
+   - Kernel-Power event ID 41 (unexpected shutdown/reboot)
+   - BugCheck event IDs (0x1E etc.)
+
+2. **Windows Reliability Monitor** - Built-in tool
+
+3. **Automatic Restart setting** - Windows can auto-restart after a bugcheck
+
+4. **Power settings** - Fast startup, power failures
+
+5. **Blue Screen of Death (BSOD)** - If it was a crash
+
+6. **Third-party software** - Scheduled tasks, monitoring tools
+
+7. **Hardware issues** - PSU, RAM, overheating
+
+8. **Driver issues**
+
+9. **Windows Update**
+
+Let me structure this as a clear, actionable plan with steps to follow. I'll use headers and organized lists since this is a technical procedure that benefits from structure.
+
+Let me think about the best order:
+- Start with the most reliable diagnostic (Event Viewer)
+- Then Reliability Monitor (easier for users)
+- Then check specific causes
+
+I should cover:
+1. Quick preliminary info gathering
+2. Windows Event Viewer (the main tool)
+3. Reliability Monitor
+4. Checking for automatic restart settings
+5. Analyzing crash info
+6. Hardware checks
+7. Third-party software review
+
+Let me be thorough but not overly verbose. This is a legitimate technical support question that deserves a complete answer.
+
+--- response ---
+# Plan to Find the Cause of a Windows 11 Reboot
+
+## Step 1: Gather Preliminary Information
+
+Before diving in, note these details:
+- **When** does it reboot? (startup, shutdown, during a program, randomly)
+- **How often**? (one time, occasionally, frequently)
+- **Before** the reboot, what were you doing? (running specific apps, updates, etc.)
+- **Any visible errors**? (blue screen, warning message, freezing)
+
+## Step 2: Check the Windows Reliability Monitor (Easiest Start)
+
+This is the simplest built-in tool:
+1. Type **Reliability History** in the Start menu and open it
+2. Look for red "stability events" around the reboot date
+3. Click each event to see what triggered it (crash, error, or scheduled restart)
+
+## Step 3: Examine the Event Viewer (Most Detailed)
+
+1. Press `Win + X` → **Event Viewer**
+2. Go to **Windows Logs → System**
+3. Look for the reboot timestamp and check these key event IDs:
+
+| Event ID | What It Means |
+|----------|---------------|
+| **41** (Kernel-Power) | Unexpected shutdown/reboot (power lost or hard reset) |
+| **1074** | Planned/rebooted by a user or program (shows the reason) |
+| **6008** | Unexpected shutdown |
+| **BugCheck / 1001** | Blue Screen of Death crash |
+
+**Tip:** Open the event details to see the faulting application, driver, or module.
+
+## Step 4: Check for Automatic Restart Settings
+
+Windows may silently restart after a crash. To find out:
+1. Press `Win + R`, type `sysdm.cpl`, press Enter
+2. Go to the **Advanced** tab → **Startup and Recovery** section
+3. If **Automatically restart** is checked, crashes are being masked — uncheck it to see future errors
+
+## Step 5: Analyze Crash Files (If a BSOD Occurred)
+
+1. Open **Event Viewer → Windows Logs → Application**
+2. Search for **BugCheck** events
+3. Check **C:\Windows\Minidump** for memory dump files
+4. Use **Windows Error Reporting** or a tool like **BlueScreenView** to identify the faulty driver/module
+
+## Step 6: Rule Out Common Causes
+
+**Hardware:**
+- Check the **Power Supply** (weak PSU can cause random reboots under load)
+- Run memory check: `Win + R` → `mdsched.exe`
+- Watch for **overheating** (check CPU temps with HWMonitor)
+
+**Software:**
+- **Windows Update** may have completed mid-session
+- Review **Scheduled Tasks** for auto-restarting programs
+- Check **recently installed software or drivers**
+
+## Step 7: Check System Stability Tools
+
+Run these to confirm system health:
+- **Windows Memory Diagnostic** (`mdsched.exe`)
+- **sfc /scannow** in an elevated Command Prompt (checks system files)
+
+---
+
+## Quick Decision Guide
+
+- **Event 41** → Power/hardware issue (PSU, RAM, overheating)
+- **Event 1074** → Program or user initiated the reboot (check the message)
+- **BugCheck event** → Driver or software crash (check minidump files)
+- **Nothing logged** → Could be power supply or a hard power loss
+
+---
+
+Would you like me to go deeper on any specific step, or help interpret results if you find particular event IDs or error messages?

@@ -1,0 +1,135 @@
+﻿--- response ---
+Here's a systematic plan to find the cause of an unexpected reboot on Windows 11—whether it happened recently or you're troubleshooting recurring reboots:
+
+---
+
+### 🔍 **Phase 1: Gather Initial Information**
+1. **Confirm the reboot occurred**  
+   - Check `Event Viewer` for `Event ID 41` (Unclean shutdown) or `Event ID 6008` (Unexpected shutdown).  
+   - Open **Command Prompt** and run:  
+     ```cmd
+     systeminfo | find "System Boot Time"
+     systeminfo | find "System Manufacturer"
+     ```
+     Compare with `Last Boot Time` to see when it restarted.
+
+2. **Check Windows Update status**  
+   - Reboots are often triggered by updates.  
+   - Go to **Settings > Windows Update > Update History**.  
+   - Run in PowerShell (Admin):
+     ```powershell
+     Get-WUHistory -MaxDate (Get-Date).AddDays(-7) | Where-Object {$_.Title -match "Update"}
+     ```
+
+---
+
+### 📋 **Phase 2: Check System Logs (Event Viewer)**
+1. Open **Event Viewer** (`eventvwr.msc`)  
+2. Navigate to:  
+   - **Windows Logs → System**  
+   - Look for critical errors/warnings **around the reboot time**:
+     - **Event ID 41** (Kernel-Power): Indicates unexpected shutdown (e.g., crash, power loss).
+     - **Event ID 1001** (Windows Error Reporting): May detail a kernel crash.
+     - **Event ID 4634/4647**: User logoff/shutdown events.
+     - **Event ID 10112**: WDF violator (driver issue).
+     - **Critical errors from `BugCheck`, `WHEA`, `Power-Troubleshooter`**.
+
+3. Check **Applications and Services Logs → Microsoft → Windows → Kernel-Power → Diagnostics**  
+   - This log shows *why* the system rebooted (e.g., thermal shutdown, critical error).
+
+---
+
+### ⚠️ **Phase 3: Check for Kernel Crashes (BSOD)**
+1. Look for `C:\Windows\Minidump\*.dmp` files  
+   - Use **BlueScreenView** (NirSoft) or **WinDbg Preview** (Microsoft Store) to analyze `.dmp`.  
+   - Key commands in WinDbg:
+     ```
+     !analyze -v
+     k (to see call stack)
+     ```
+
+2. In Event Viewer, search for **Event ID 1001** (Application Error) or **Event ID 4100** (BugCheck).  
+   - Note the `BugCheckCode` (e.g., `0x0000007B` = INACCESSIBLE_BOOT_DEVICE).
+
+3. Check **Reliability Monitor**:  
+   - Run `reliabilitymonitor`  
+   - Look for red “X” icons with “Windows shutdown unexpectedly”.
+
+---
+
+### 🌡️ **Phase 4: Hardware & Thermal Checks**
+1. **Temperature Monitoring**  
+   - Use tools like **HWiNFO**, **OpenHardwareMonitor**, or **MSI Afterburner** (run *after* boot to check current temps; check logs if possible).  
+   - Look for CPU/GPU temps >95°C (thermal shutdown trigger).
+
+2. **Power Issues**  
+   - Check Event ID `41` — if `BugCheckCode = 0`, likely power loss or reset button pressed.  
+   - Try swapping power supply/cable if suspect.  
+   - On laptops, try without battery (plugged in only) to rule out battery issues.
+
+3. **Hardware Diagnostics**  
+   - Run **Windows Memory Diagnostic** (`mdsched.exe`) → check for RAM errors.  
+   - Use `chkdsk /f /r` for disk errors.  
+   - Check **Device Manager** for yellow exclamation marks (especially under *System devices*, *Batteries*, *Desktop display adapters*).
+
+---
+
+### 🔌 **Phase 5: Software & Driver Analysis**
+1. **Recent changes?**  
+   - New drivers? Drivers are a common cause of reboots.  
+   - Check driver install dates:
+     ```powershell
+     Get-WindowsDriver -Online | Sort-Object InstallDate -Descending | Select-Object -First 10
+     ```
+
+2. **Update or rollback drivers**  
+   - Use **Device Manager** or **DDU** (Display Driver Uninstaller) for GPU drivers.  
+   - Prefer **WHQL-certified** or manufacturer’s latest drivers.
+
+3. **Clean Boot**  
+   - Disable non-Microsoft services & startup items:  
+     `msconfig` → **Services** (hide Microsoft services) & **Startup** (disable all).  
+   - Reboot → if stable, re-enable halves iteratively to isolate culprit.
+
+---
+
+### 🛠️ **Phase 6: Advanced Troubleshooting**
+1. **Check for malware**  
+   - Run full scan with **Windows Security** + **Malwarebytes**.
+
+2. **System File Integrity**  
+   ```cmd
+   sfc /scannow
+   DISM /Online /Cleanup-Image /RestoreHealth
+   ```
+
+3. **Check for Windows bugs**  
+   - Search [Microsoft Support](https://support.microsoft.com) for your exact **Event IDs** or **BugCheck codes**.  
+   - If it’s a known issue (e.g., Intel RST drivers, Thunderbolt issues), apply patch.
+
+4. **Enable verbose shutdown logging**  
+   For future events, run (Admin CMD):
+   ```cmd
+   reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Reliability\Shutdown" /v "ShutdownReason" /t REG_SZ /d "Custom shutdown"
+   ```
+   (Not always helpful, but can be used with custom scripts.)
+
+---
+
+### 📝 **Summary Checklist**
+| Step | Check | Tool/Location |
+|------|-------|---------------|
+| ✅ Confirm reboot time | Event ID 41/6008 | Event Viewer |
+| ✅ BSOD cause? | `.dmp` files | WinDbg / BlueScreenView |
+| ✅ Temp/Power? | HWInfo / Event ID 41 | Hardware tools |
+| ✅ Driver issue? | Device Manager, `Get-WindowsDriver` | PowerShell |
+| ✅ Windows Update? | Settings → Update history | Settings |
+| ✅ Clean boot test | msconfig → services/startup | System Configuration |
+
+---
+
+Let me know:  
+- Was it a **one-time event** or recurring?  
+- Did you see a **BSOD**?  
+- Any hardware changes recently (RAM, GPU, SSD)?  
+I’ll refine the plan! 🛠️

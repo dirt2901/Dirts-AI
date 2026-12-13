@@ -1,0 +1,141 @@
+﻿--- thinking ---
+The user wants a structured plan to diagnose why a Windows 11 machine is rebooting (unexpectedly). Let me think through the most effective troubleshooting steps, ordered from quick checks to deeper analysis.
+
+Key areas to investigate:
+1. Event Viewer / System logs - the first place to look for crash/reboot reasons
+2. Windows Update / Windows Update history
+3. Driver issues (GPU, chipset, etc.)
+4. Hardware issues (RAM, power supply, overheating)
+5. Malware / security
+6. Power settings / BIOS settings
+7. Recent changes (software installs, driver updates)
+
+Let me structure this as a clear, actionable plan with steps in logical order. I'll make it practical with specific commands and paths.
+
+--- response ---
+# Plan: Diagnosing Unexpected Windows 11 Reboots
+
+## Phase 1 – Quick Checks (5 min)
+
+1. **Check Windows Update**
+   - `Settings → Windows Update → Update history`
+   - Look for a pending/recent update right before the reboot. Windows sometimes reboots to finish an update or to apply a pending driver patch.
+
+2. **Check for a "Restart" in the Event Log**
+   - `Win+R → eventvwr.msc → Windows Logs → System`
+   - Filter by **Source = Kernel-Power**, **Event ID = 6005 / 41**.
+   - Event 6005 = "Event Log service started" → the log ends right before it (confirming an unclean shutdown).
+   - Event 41 = "The system unexpectedly shut down" → gives you the *bug check code* (a hex crash code) or "no bugcheck" (power loss, hard reset).
+   - Note the **timestamp** so you can correlate with anything else.
+
+3. **Review the last 10 minutes of the log before the event**
+   - Look for:
+     - `storahci` / `nvme` driver errors (disk/SSD failing)
+     - `nvlddmkm` / `amdkmdag` / `igfx` (GPU driver crash → BSOD)
+     - `Kernel-Power 42` (unexpected power loss)
+     - `Service Control Manager` service failures
+     - `WHEA-Logger` events (hardware errors – memory, CPU, voltage)
+     - `DriverFrameworks` or specific driver names
+
+---
+
+## Phase 2 – Targeted Logs (15–30 min)
+
+4. **Windows Memory / Dump analysis**
+   - Check `C:\Windows\MEMORY.DMP` and `C:\Windows\MEMORY.DMP.old`
+   - `C:\Windows\Minidump\` – any `.dmp` files here are mini-dumps from BSODs.
+   - Download **WinDbg** (from Microsoft) and open the dump:
+     - `!analyze -v` → gives you the faulting module, exception code, and likely root cause.
+   - If there's *no* dump file → the reboot was likely **power-related**, a **hard reset**, or a **power button press**, not a BSOD.
+
+5. **Check `C:\Windows\Logs\CBS\cbs.log` & `C:\Windows\InstallLogs\`**
+   - Look for `Setup failed` / `Rollback` / `Reboot` entries around the reboot time (Windows Update / feature install).
+
+6. **Check Task Scheduler**
+   - `taskschd.msc` → search for any scheduled tasks set to **restart** at that hour (third-party "reboot" utilities, backup tools, etc.).
+
+---
+
+## Phase 3 – Driver & Software (30–60 min)
+
+7. **Roll back or reinstall suspicious drivers**
+   - `Settings → System → About → Advanced system settings → Hardware → Device Manager`
+   - Or `devmgmt.msc` → right-click the suspect device → **Properties → Driver → Roll Back Driver**.
+   - Focus on: **GPU, chipset, NVMe/SSD controller, USB controllers, network**.
+   - Use the **GPU manufacturer's driver** (NVIDIA/AMD/Intel) rather than a Windows Update version as a test.
+
+8. **Run `DISM` & `SFC`**
+   ```
+   DISM /Online /Cleanup-Image /CheckHealth
+   DISM /Online /Cleanup-Image /ScanHealth
+   sfc /scannow
+   ```
+   (Admin CMD/PowerShell)
+
+9. **Check for conflicting software**
+   - Anything installed in the last 24–72 h? (antivirus, overclocking tools like MSI Afterburner / iCUE, virtualization software, BIOS flashing utilities).
+   - Temporarily disable non-essential startup items:
+     - `Task Manager → Startup` or `msconfig → Startup`.
+
+10. **Check for overclock / power-limit changes**
+    - If the box is overclocked (XMP/DOCP enabled, CPU voltage bumped, GPU undervolt/overclock), test with **stock defaults** for a few days.
+
+---
+
+## Phase 4 – Hardware (1–2 hours)
+
+11. **Check temperatures & throttling**
+    - Install **HWiNFO64** (free) → log CPU/GPU temps, fan speeds, and voltage rails.
+    - If temps hit the T-junction or voltage rails dip → thermal throttling / power delivery issue can cause a reboot.
+
+12. **Run memory diagnostics**
+    - `Win+R → mdsched.exe` → restart → run **Standard / Extended** test (or use **MemTest86** from a USB for a deeper pass, 2+ passes).
+    - A single bad DIMM or a loose slot can cause random reboots.
+
+13. **Reseat & swap**
+    - Power off → unplug → reseat RAM, GPU, and SATA/NVMe cables.
+    - Try one RAM stick at a time.
+    - Try a different PSU outlet / power cable.
+
+14. **BIOS / UEFI review**
+    - Enter BIOS → check:
+      - **ACPI** / **Sleep settings** → try disabling S0/S1 sleep.
+      - **Power management** → set to "High Performance".
+      - **C-States** → disable (test only).
+      - **XMP/EXPO** → disable (test only).
+      - **Resettting BIOS to default** then updating BIOS to the latest stable version.
+
+15. **Check the power supply**
+    - If Event 42 shows **"no bugcheck"**, the PSU (or the wall outlet / power strip / UPS) is a leading suspect.
+    - Swap the PSU if one is available, or test with a known-good one.
+
+---
+
+## Phase 5 – Last Resorts
+
+16. **Create a clean Windows 11 install** (on a different drive or fresh partition) to rule out a deeply corrupted system image.
+
+17. **Check for firmware bugs**
+    - SSD firmware, NIC firmware, Wi-Fi/Bluetooth controller firmware – manufacturer tools often push firmware updates that fix reboot loops.
+
+18. **Malware scan**
+    - Full scan with **Windows Defender + Malwarebytes**.
+    - Rare, but a rootkit or "power-off" trojan can trigger a reboot.
+
+---
+
+## Quick-Reference: What the Event Log Tells You
+
+| Event ID / Code | Likely Cause |
+|---|---|
+| 6005 + 41 "no bugcheck" | Power loss / hard reset (PSU, wall, ACI) |
+| 6005 + 41 with bugcheck code (e.g. 0x9F, 0x7E, 0xC5) | BSOD → driver / hardware fault |
+| 41 with bugcheck in `nvlddmkm` / `amdkmdag` | GPU driver |
+| 41 with bugcheck in `storahci` / `nvme` | Disk/SSD / storage driver |
+| WHEA-Logger errors | CPU / RAM / voltage hardware fault |
+| CBS.log "Reboot" entry | Windows Update / feature install |
+| 41 right after a driver install | New driver incompatibility |
+
+---
+
+> **Tip:** After each phase, **write down what you changed** and whether the reboots stopped. If the problem returns, you've isolated the variable. And if you get stuck at Phase 1, paste the Event 41 + the minutes before it here and I'll help you read it.

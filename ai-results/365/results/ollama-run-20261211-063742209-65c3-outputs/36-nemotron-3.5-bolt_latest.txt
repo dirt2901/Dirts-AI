@@ -1,0 +1,186 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This could mean:
+1. Unexpected shutdowns/reboots (BSOD, power issues, driver issues, hardware issues)
+2. Scheduled updates/reboots
+3. Random restarts
+
+I should provide a comprehensive troubleshooting plan covering:
+- Immediate checks (event viewer, logs)
+- Common causes (drivers, hardware, updates, power, malware)
+- Step-by-step methodology
+- Tools to use
+- How to interpret findings
+
+Structure:
+1. Prepare/Initial Data Collection
+2. Check Event Viewer (System logs, Critical events)
+3. Check Reliability Monitor
+4. Check for BSOD/dump files
+5. Check power settings and hardware
+6. Check for updates/WUAV
+7. Check drivers
+8. Check disk health
+9. Check for malware
+10. Hardware diagnostics
+11. If nothing found - monitor/log
+
+Make it actionable and specific to Windows 11.
+
+--- response ---
+Here is a structured, step-by-step plan to diagnose an unexpected reboot on Windows 11, ordered from easiest to most advanced.
+
+---
+
+### Phase 1: Immediate Evidence Collection (Do this first)
+
+**1. Check Windows Event Viewer**
+1. Press `Win + R`, type `eventvwr.msc`, press Enter.
+2. Go to **Windows Logs → System**.
+3. Click **Filter Current Log** (or use the search box).
+4. Look for **Critical** events around the time of the reboot. Key Event IDs to look for:
+   - **Event ID 1074**: Unexpected shutdown/reboot. The text will say *"The system has shut down because it has encountered an internal problem."*
+   - **Event ID 1077**: *"The system has been put into a low-power state to save energy."* (not usually a reboot cause, but note it)
+   - **Event ID 41**: *"The system was unexpectedly shut down because it had lost power."*
+   - **Event ID 6008**: *"The system was shut down."*
+   - **Event ID 4100**: Data loss during power transition.
+
+   **If you see Event ID 1074**, click it and look for the **BugCheckCode** (hex value) in the details. This is your BSOD stop code.
+
+**2. Check Reliability Monitor**
+1. Press `Win`, type `reliability`, press Enter.
+2. Look for red dots (critical events) and gray bars (reboots).
+3. Click the red dot to see the specific error (e.g., "Windows stopped working," "Hardware error," "Update failure").
+
+**3. Check for Memory Dumps**
+1. Go to `C:\Windows\Minidump\`.
+2. If files exist with recent timestamps, a BSOD occurred. You can analyze them later with tools like WinDbg or BlueScreenView.
+
+---
+
+### Phase 2: Rule Out Common Software Causes
+
+**4. Check for Pending Updates / WUAV**
+Windows Update often reboots without warning.
+1. Go to **Settings → System → Power & sleep → Advanced power settings**.
+2. Click **Change settings that are not available to the user** (you may need admin rights).
+3. Uncheck **"Turn off the computer when sleep is not selected"** and **"Allow wake button to start computer"** if needed.
+4. More importantly, go to **Settings → System → Power & sleep → Battery** and check power mode.
+5. Go to **Settings → System → Power & sleep → Additional power settings → Choose what the power buttons do → Change settings that are not available to the user → Uncheck "Turn off the computer when sleep is not selected"** (this prevents hybrid sleep issues).
+6. Check **Settings → System → Power & sleep → Battery → Battery health** (if laptop).
+7. Check if the **"Windows Update"** service is set to Automatic and if a reboot is pending: `services.msc` → look for "Windows Update" and "Windows Update for Groups."
+
+**5. Check Power Plan / Sleep Settings**
+1. Go to **Control Panel → Power Options → Change plan settings**.
+2. Ensure "Put the computer to sleep" and "Turn off the display" are set to reasonable values.
+3. Click **Change advanced power settings**.
+4. Expand **Sleep → Allow system to sleep**, **Hibernate**, and **USB settings → USB selective suspend** (disable this).
+5. Expand **PCI Express → Link State Power Management** → set to **Off**.
+
+**6. Check for Driver Issues**
+If Event ID 1074 shows a BugCheckCode, note the hex code (e.g., `0x0000001E`, `0x000000D1`).
+1. Search the code + "Windows 11" to see if it's a known driver issue.
+2. Go to **Device Manager** and look for any devices with yellow exclamation marks.
+3. Update chipset drivers (motherboard BIOS/UEFI) and GPU drivers.
+4. If you suspect a specific driver (network, audio, storage), update or roll back the driver.
+
+---
+
+### Phase 3: Rule Out Hardware Causes
+
+**7. Check Disk Health**
+1. Open **Device Manager** → expand **Disk drives**.
+2. Right-click your main drive → **Properties** → **Policies** tab → ensure "Turn off hard disk when not in use" is unchecked (or check if that's causing issues).
+3. Run `chkdsk` if you suspect file system corruption.
+
+**8. Check for Overheating / Thermal Shutdown**
+1. Download **HWMonitor** or **HWiNFO64**.
+2. Monitor CPU/GPU temperatures during normal use and under load.
+3. Desktops: check if fans are spinning and heatsinks are clean.
+4. Laptops: ensure vents aren't blocked.
+
+**9. Run Memory Diagnostics**
+1. Press `Win`, type `Memory Diagnostics Tool`, press Enter.
+2. Choose **Restart now and check for problems** (or next boot).
+3. Windows will reboot into the memory tester. If it finds errors, your RAM is faulty.
+
+**10. Check Power Supply / Electrical**
+- Desktops: Try a different power outlet or UPS. A failing PSU can cause random reboots.
+- Laptops: Try running on AC power with the battery removed (if removable) to rule out battery issues.
+
+---
+
+### Phase 4: Advanced Diagnostics
+
+**11. Enable Full Memory Dump and Check WHEA**
+If the reboot is happening without a clear BSOD, it might be a hardware error corrected by Windows (WHEA).
+1. Go to **Control Panel → System → Advanced system settings**.
+2. Under **Startup and Recovery**, click **Settings**.
+3. Uncheck **"Automatically restart"**. Now, if a BSOD occurs, you'll see the blue screen instead of an immediate reboot.
+4. Check **"Write this small memory dump"** and **"Write complete memory dump"**.
+5. Look at **Event Viewer → Windows Logs → System** for **WHEA** warnings (Event ID 17, 18, 19, 20, 27). These indicate hardware errors (often CPU cache, RAM, or disk).
+
+**12. Run System File Checker and DISM**
+1. Open **Command Prompt (Admin)** or **PowerShell (Admin)**.
+2. Run: `sfc /scannow`
+3. Run: `DISM /Online /Cleanup-Image /RestoreHealth`
+4. Reboot and test.
+
+**13. Check for Malware**
+Some malware causes reboots.
+1. Run **Windows Defender** full scan.
+2. Or use **Malwarebytes** for a third-party scan.
+
+**14. Disable Fast Startup**
+Fast Startup can cause power issues on some hardware.
+1. Go to **Control Panel → Power Options → Choose what the power buttons do**.
+2. Click **Change settings that are not available to the user**.
+3. Uncheck **"Turn on fast startup"** (under Shutdown settings).
+4. Click **Save changes**.
+
+---
+
+### Phase 5: Isolation and Monitoring
+
+**15. Boot into Safe Mode**
+1. If the reboot happens frequently, boot into **Safe Mode** (hold Shift while clicking Restart → Troubleshoot → Advanced options → Startup Settings → Safe Mode).
+2. If it doesn't reboot in Safe Mode, a third-party driver or software is the cause.
+
+**16. Clean Boot**
+1. Press `Win + R`, type `msconfig`, press Enter.
+2. Go to **Services** tab → check **"Hide all Microsoft services"** → **Disable all**.
+3. Go to **Startup** tab → **Disable all**.
+4. Click **OK** and reboot.
+5. If stable, re-enable services one by one to find the culprit.
+
+**17. Stress Test Components**
+- **CPU/GPU**: Run **Prime95** or **FurMark** to see if reboots happen under load (indicates overheating or voltage issues).
+- **RAM**: Use **MemTest86** (bootable USB) for a thorough test.
+
+---
+
+### Summary Checklist
+
+| Step | Action | What it finds |
+|------|--------|---------------|
+| 1 | Event Viewer (System log, Critical) | BSOD codes, power loss, update triggers |
+| 2 | Reliability Monitor | Pattern of failures |
+| 3 | Disable Fast Startup | Sleep/hybrid boot issues |
+| 4 | Update drivers / BIOS | Driver-related reboots |
+| 5 | Memory Diagnostics Tool | Faulty RAM |
+| 6 | Check temperatures | Overheating/thermal shutdown |
+| 7 | Check Event ID 41/1074 details | Power loss vs. internal error |
+| 8 | Safe Mode / Clean Boot | Third-party software conflict |
+| 9 | WHEA errors | Hardware-level errors |
+
+### If You Find Event ID 1074
+Copy the **BugCheckCode** (e.g., `0x000000139`) and search for it. The most common causes are:
+- **0x000000139** or **0x000000124**: WHEA hardware error (often CPU/RAM).
+- **0x0000001E**: Often driver-related.
+- **0x000000D1**: Driver IRQL error.
+- **0x0000007E**: System thread exception (often GPU or driver).
+
+**If you get stuck**, post the following:
+- The exact Event ID and text from Event Viewer.
+- The BugCheckCode if present.
+- When it happens (idle, gaming, after updates, randomly).
+- Your PC specs (especially CPU, GPU, RAM, PSU).

@@ -1,0 +1,147 @@
+﻿--- thinking ---
+Okay, the user wants a plan to diagnose Windows 11 reboot issues. Hmm, they didn't specify if it's frequent, random, or triggered by specific actions—this matters for prioritization. Probably a regular user since they're not mentioning enterprise tools. Might be frustrated after multiple reboots.  
+
+First, I should emphasize safety: backups before deep dives. They might not realize corrupted logs could be the culprit. Also, should warn against third-party "reboot fix" tools—scams everywhere.  
+
+Core steps must be logical: start with obvious (power settings) before diving into memory tests. User might skip steps if overwhelmed, so ordering is key. Should flag Event Viewer as critical—most beginners ignore it.  
+
+...Wait, should I assume they know how to open Event Viewer? Maybe add quick path: Win+X > Event Viewer. But don't want to over-explain unless asked. Balance is tough.  
+
+Biggest risk: user misinterprets a blue screen as "reboot" when it's actually a crash. Must clarify difference early. Also, if it's hardware (like failing SSD), software checks won't help—but how to suggest that without sounding alarmist? Maybe add "if all else fails, test hardware" as last resort.  
+
+Prioritize actionable steps: "check power plan" is faster than RMA-ing RAM. User likely wants quickest fix first.
+
+--- response ---
+Here's a **structured, step-by-step troubleshooting plan** to diagnose the cause of unexpected Windows 11 reboots. This prioritizes common, easy-to-check issues first, minimizes risky actions early, and escalates logically. **Always back up important data before deep diagnostics.**
+
+**Key Principles:**
+1.  **Start Simple:** Check obvious, high-probability causes first.
+2.  **Be Systematic:** Follow a logical sequence; don't randomly try fixes.
+3.  **Document Everything:** Note *when* reboots happen, any error messages, what you were doing, etc. This is crucial.
+4.  **Verify Fixes:** After a step, observe if reboots stop before proceeding.
+5.  **Prioritize Safety:** Avoid destructive tests (like memtest) until software causes are ruled out.
+
+---
+
+### 🛠️ Phase 1: Preparation & Information Gathering (Do this BEFORE reboot happens again, if possible)
+
+1.  **Confirm the Reboot Type & Pattern:**
+    *   Is it a **complete power-off/restart** (machine shuts down fully, then boots)? Or a **fast/hybrid boot** (screen goes black briefly, appears to restart quickly)? *This matters for diagnosis.*
+    *   **When does it happen?** (e.g., idle for 10 mins, during heavy gaming/video editing, after specific app launch, overnight, random, after Windows Update, after plugging in USB device, under load?).
+    *   **Any preceding symptoms?** (e.g., Blue Screen of Death (BSOD) with error code/text, freezing for 1-2 seconds first, strange noises from PC, overheating fan, driver notifications, specific app crashes before reboot)?
+    *   **Does it happen in Safe Mode?** (If you can get to Safe Mode, this is a critical clue).
+    *   **Note exact times/dates** from Event Viewer later (see Phase 2).
+
+2.  **Enable/Configure Power Management Settings (Quick Check):**
+    *   Go to `Settings > System > Power & battery` (or `Control Panel > Power Options`).
+    *   **Ensure "Sleep" and "Hibernate" are set appropriately** (not set to shutdown immediately on battery/lid close if causing issues).
+    *   **Check Power Plan:** Select "Balanced" or "Power saving" temporarily to rule out aggressive "High Performance" settings causing instability (especially with certain GPUs/CPUs). *Note: This won't fix core bugs but can isolate power config issues.*
+    *   **Disable "Allow hybrid sleep" and "Allow wake timers"** *temporarily* under Advanced Power Settings if you suspect sleep/wake cycles are triggering it. (Re-enable later if needed).
+
+3.  **Back Up Critical Data:**
+    *   If reboots are frequent, **back up important files to an external drive or cloud storage immediately.** Unexpected reboots during backups can corrupt them.
+
+4.  **Check for Recent Changes:**
+    *   Did the reboots start **after** installing new software, drivers, Windows Updates, hardware, or changing settings? This is often the culprit. Note the exact date/time of the change.
+
+### 🔍 Phase 2: Initial Investigation (After a reboot occurs, or proactively)
+
+1.  **Check Event Viewer for Reboot-Related Errors (MOST CRITICAL STEP):**
+    *   Press `Win + R`, type `eventvwr.msc`, press Enter.
+    *   Navigate to **Windows Logs > System**.
+    *   Look for entries with **Source: Kernel-Power, BugCheck, Watchdog, Critical-Kernel-Error, or specific driver names (e.g., nvlddmkm.sys for NVIDIA, atikmpag.sys for AMD)** around the **exact time of the reboot**.
+    *   **Right-click an entry > Properties.** Note:
+        *   **Event ID:** `41` (Kernel-Power) often indicates a clean shutdown/reboot (but context matters), `140` (Critical Kernel Error), `1001` (Bugcheck) are stronger indicators of a crash.
+        *   **Description/Details:** Look for error codes (e.g., `0x00000050`, `0x000007B`), driver names, or specific messages like "The driver detected a failure in the hardware-managed system timer" or "A kernel-mode component has illegally performed an operation."
+        *   **Time stamp:** Match precisely to your reboot log.
+    *   **Also check `Application` logs** for app-specific crashes *just before* the reboot.
+    *   **Export relevant logs** (right-click event > "Save All Events As...") if you need to show them to support or for deeper analysis. *This is often the single most useful piece of data.*
+
+2.  **Check Reliability Monitor (Quick Overview):**
+    *   Press `Win + R`, type `reliability`, press Enter.
+    *   See a timeline of system faults, crashes, and warnings. Click on a reboot event for more details (often links back to Event Viewer). Good for spotting patterns quickly.
+
+3.  **Check Windows Update History & Quality Updates:**
+    *   Go to `Settings > Windows Update > Update history`.
+    *   Did a specific **Quality Update (non-security)** install around the time reboots started? If yes, it's a strong suspect. Check Microsoft's servicing portal or forums for known issues with that KB number.
+    *   Ensure Windows is fully updated *after* initial diagnosis (but note if updates themselves trigger it).
+
+4.  **Verify System Stability Baseline:**
+    *   Has the system been stable previously? If so, when did issues begin? Correlate with Phase 1 notes (new software/drivers/hardware/updates).
+
+### ⚙️ Phase 3: Targeted Troubleshooting (Based on Phase 2 findings & pattern)
+
+*   **If Event Viewer shows specific driver errors (e.g., `nvlddmkm.sys`, `dxgkrnl.sys`, `atikmpag.sys`, `nvstor.sys`):**
+    *   **Update graphics/chipset/storage drivers** from the manufacturer's website (NOT Windows Update initially). Use DDU (Display Driver Uninstaller) in Safe Mode for graphics drivers if needed.
+    *   Check hardware forums for your specific GPU/CPU/motherboard model and the error code/driver name.
+    *   Test with default/basic drivers temporarily.
+
+*   **If Event Viewer shows frequent BugChecks (BSODs) with a specific error code (e.g., `0x000050`, `0x3B`, `0x7B`):**
+    *   **Analyze the memory.dump file** (if enabled) using `winDbg` (requires technical skill) or online analysis tools (like Microsoft's public symbol server or third-party analyzers). The error code and `!analyze -v` output pinpoint the likely faulty driver, module, or hardware.
+    *   **Common culprits:** Faulty RAM, outdated/incompatible drivers (especially storage, network, display), problematic apps with kernel drivers (antivirus, VPN, game overlay, disk utilities).
+    *   **Focus on the last few BugChecks** – the pattern might be consistent.
+
+*   **If reboots happen under specific load (gaming, rendering, stress test) or at specific times (overheating):**
+    *   **Monitor temperatures:** Use HWMonitor, Core Temp, or motherboard software. Check CPU/GPU temps *during* the activity before reboot. >90°C sustained is often problematic.
+    *   **Check for overheating:** Clean dust from fans/heatsinks, ensure good case airflow, reapply thermal paste if CPU has been opened.
+    *   **Run stress tests:** Use OCCT, Prime95 (for CPU), FurMark (for GPU), or MemTest86 (for RAM) *specifically* to reproduce the reboot under controlled conditions. **Note temperatures and watch for artifacts/crashes.**
+
+*   **If reboots happen randomly idle or shortly after boot, and Event Viewer shows no clear kernel errors:**
+    *   **Suspect RAM, Motherboard, or Power Supply (PSU):**
+        *   **Run MemTest86 (extended test, multiple passes):** Download, create bootable USB, run overnight. *This is the best free RAM test.* (If errors found, try reseating RAM, testing sticks individually, lowering XMP profile).
+        *   **Check PSU:** Less obvious, but a failing PSU can cause random reboots under load or even idle. Consider testing with a known-good PSU if other causes are ruled out. Listen for odd noises (high-pitched whine = bad capacitors).
+        *   **Check for motherboard issues:** Less common but possible (especially with older motherboards or after BIOS updates). Harder to diagnose without hardware swaps.
+
+*   **If reboots started after new software/driver/update:**
+    *   **Uninstall the most recent non-critical updates/software first.** Use `Settings > Windows Update > Update history > Uninstall updates` for recent Quality Updates.
+    *   Roll back or uninstall the specific driver or application suspected.
+    *   Use System Restore (if enabled) to a point *before* the issue began (`Search > "Create a restore point" > System Restore`).
+
+*   **If reboots occur in Safe Mode:**
+    *   This strongly indicates a **driver, third-party software, or startup item conflict**. Focus on Phase 3 steps above, especially driver updates and checking startup apps (`Task Manager > Startup` tab, disable non-essential items).
+
+*   **If reboots do NOT occur in Safe Mode:**
+    *   Confirms software/driver conflict. Continue isolating via startup item disabling, driver updates, or clean boot (`msconfig > Services/Startup > Hide Microsoft services, Disable all`).
+
+### 🧪 Phase 4: Advanced Hardware Diagnostics (Only if Phase 2/3 strongly suggest hardware issue & software causes ruled out)
+
+1.  **RAM Test (if not done):** Run MemTest86+ as described above. **This is essential if memory corruption is suspected.**
+2.  **Stress Test Specific Components:**
+    *   **CPU:** Run Prime95 (Small FFTs test) for 30-60 mins while monitoring temps and for reboots.
+    *   **GPU:** Run FurMark or a game benchmark for 20-30 mins under load.
+    *   **System:** Use OCCT's "System Stress" test (combines CPU/GPU/RAM).
+3.  **Check Power Supply:** If possible, test with a known-good, adequate-wattage PSU. (Often the hardest to diagnose without swap).
+4.  **Motherboard/Other Hardware:** If all else fails and you suspect deeper hardware, consider:
+    *   Reseating all RAM sticks, GPU, and ensuring case fans are spinning.
+    *   Testing with one RAM stick at a time (if multiple sticks).
+    *   Trying a different GPU/storage drive if possible.
+    *   **Last resort: Professional diagnostics** at a repair shop if hardware failure is strongly suspected and you're not comfortable RMA'ing parts yourself.
+
+### 📌 Critical Reminders & Best Practices
+
+*   **Document Everything:** Keep a simple log: `YYYY-MM-DD HH:MM - Reboot occurred. Doing [activity]. Prior error? [Yes/No, describe]. Temp? [if known]. After update? [KBxxx]`. This is invaluable.
+*   **Update Windows & Drivers FIRST (after initial diagnosis):** Ensure you're on the latest stable Windows 11 version and have manufacturer drivers (especially chipset, storage, graphics) *before* deep hardware testing. But note if *updates themselves* cause the issue.
+*   **Use Manufacturer Tools:** For RAM (if under warranty), use the RAM manufacturer's diagnostic tool *in addition* to MemTest86 if possible.
+*   **Avoid "Reboot Fix" Scams:** Don't download shady "system optimizer" or "registry cleaner" tools promising to fix reboots. They rarely work, can cause harm, and may contain malware. Windows 11 has built-in tools (sfc /scannow, DISM) for system file issues, but reboot problems are rarely fixed by these alone.
+*   **Disable Fast Startup (if unsure):** Go to `Control Panel > Power Options > Choose what the power buttons do > Change settings that are currently unavailable > Uncheck "Turn on fast startup (recommended)"`. This can sometimes mask kernel issues but doesn't cause reboots itself. Useful for cleaner boots.
+*   **Check `sfc /scannow` & `dism /online /cleanup-image /restorehealth`:** Run these in Command Prompt (Admin) to rule out critical system file corruption. *But expect this to rarely be the sole cause of random reboots.*
+*   **Know When to Stop & Seek Help:** If you've ruled out software/drivers/updates, run MemTest86 (passes), stress-tested components without issue, and reboots persist, **it's likely hardware**. At this point, if under warranty, RMA the suspected component. If not, consider professional help or replacing the part yourself (starting with RAM, as it's common and easy to test/replace).
+
+### ✅ Summary Flowchart for Quick Reference
+
+1.  **Reboot happens?** -> Note time, activity, symptoms, error screens.
+2.  **Event Viewer (System Logs) at reboot time?** ->
+    *   **Clear driver/module error?** -> Focus on that driver/hardware (update, DDU, test, RMA).
+    *   **BSOD with specific code?** -> Look up code + `!analyze` (winDbg) or online; prioritize RAM/drivers.
+    *   **No kernel errors, just Kernel-Power 41?** -> Proceed to load/power/app checks.
+3.  **When does reboot happen?** ->
+    *   **Under specific load/app?** -> Monitor temps, test with/without load, check app/driver.
+    *   **In Safe Mode?** -> Driver/software conflict; disable startup items, update drivers, clean boot.
+    *   **Not in Safe Mode?** -> Confirms software issue; focus on drivers/startup/recent installs.
+    *   **Random idle?** -> Strongly suspect RAM, PSU, or motherboard; prioritize MemTest86.
+4.  **Recent changes?** -> Uninstall/rollback updates/software installed around first reboot.
+5.  **Run MemTest86 (if RAM suspected or not tested)?** -> If errors found, fix RAM; if passes, move on.
+6.  **Stress test CPU/GPU/system under load?** -> Reproduce reboot? If yes, identify component; if no, less likely heat/load issue.
+7.  **All software/drivers updated, MemTest passed, stress tests clean, reboots persist?** -> Strongly consider hardware (PSU, motherboard) -> Test with known-good parts or seek professional help.
+
+**Start with Phase 1 & 2 meticulously.** Most reboot issues are resolved by checking Event Viewer logs, updating drivers, rolling back recent updates, or fixing power settings. Don't jump straight to hardware tests without solid evidence from logs and behavior. Good luck! 💻🔧

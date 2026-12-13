@@ -1,0 +1,140 @@
+﻿--- thinking ---
+Okay, the user is asking for a plan to find the cause of a reboot on Windows 11. Hmm, this is a pretty common but tricky issue—reboots can happen for so many reasons, from harmless updates to serious hardware failures. I need to give them a structured approach that covers all bases without overwhelming them. 
+
+First, I should consider who might be asking this. Could be a regular home user who's frustrated by unexpected restarts, or maybe a small business owner dealing with critical downtime. Either way, they probably want clear, step-by-step instructions without too much jargon. But since they're asking for a "plan," they likely want something thorough—maybe they've already tried basic fixes and need deeper troubleshooting. 
+
+I should start with the simplest checks before diving into technical stuff. Like, "Did you accidentally hit the restart button?"—but that's too obvious. Better to begin with system logs and event viewer, since that's where Windows leaves breadcrumbs. Oh, and remind them to check for recent updates or installations—people often forget those. 
+
+*Pauses* Wait, should I assume they know how to access Event Viewer? Maybe I should include exact steps: "Press Win+R, type eventvwr.msc..." Yeah, better spell it out. Also, they might not know about "System" logs versus "Application" logs—I should clarify which ones to look at. 
+
+Hardware issues are tricky. If it's overheating or a failing power supply, the symptoms might not show in logs. I should mention checking temperatures with tools like HWMonitor, and maybe stress-testing the RAM with Windows Memory Diagnostic. But I don't want to scare them—better to list hardware checks later in the plan, after software causes. 
+
+*Thinks* Oh! Critical point: they might not realize Windows sometimes reboots silently for updates. I should tell them to check Windows Update history and configure update settings. And maybe "Fast Startup" causing issues? That's a sneaky one. 
+
+For the plan structure: 
+- Start with basic checks (no physical triggers, update history) 
+- Then dive into Event Viewer logs—focus on Critical, Error, and Warning events around the reboot time 
+- Check for BSODs (even if they didn't see one—sometimes it's too fast) 
+- Look at driver issues, especially recent ones 
+- Then hardware: temperatures, power supply, RAM 
+- Finally, advanced stuff like clean boot or system file checks 
+
+*Worries* Is this too much? Maybe. But the user asked for a "plan," so they probably want completeness. I'll organize it as a numbered list with clear priorities. And emphasize safety: "If you're uncomfortable with hardware, consult a professional." Don't want them poking around inside a PC and zapping themselves. 
+
+*Double-checks* Did I miss anything? Ah—malware! Should include a quick antivirus scan. And maybe boot into Safe Mode to see if the issue persists. But only after software checks. 
+
+*Final thought* I should end with "when to seek professional help"—like if it's a hardware issue they can't diagnose. Don't want them wasting hours on a dead power supply. Keep it practical.
+
+
+--- response ---
+Here's a **step-by-step troubleshooting plan** to diagnose unexpected reboots on Windows 11. Follow these steps **in order**, starting with the simplest checks and progressing to advanced diagnostics. Always prioritize safety: unplug the PC before opening the case, and back up critical data first.
+
+---
+
+### 🔍 **Phase 1: Basic Checks (5 minutes)**
+1. **Rule out accidental triggers**  
+   - Did you press the physical power/reset button?  
+   - Is the power cable loose? Check for flickering lights or intermittent power.  
+   - Is the keyboard stuck? (e.g., `Ctrl+Alt+Del` or `Win+L` might trigger a reboot in rare cases).  
+
+2. **Check for recent updates or installations**  
+   - Go to **Settings > Windows Update > Update history**.  
+   - Look for updates installed just before the reboot.  
+   - Temporarily pause updates: **Settings > Windows Update > Advanced options > Pause updates for 7 days**.  
+
+3. **Verify shutdown events**  
+   - Open **Command Prompt as Admin** (`Win + X > Terminal (Admin)`) and run:  
+     ```bash
+     shutdown /a
+     ```  
+     *(This cancels pending shutdowns. If it succeeds, a scheduled task/update was the cause)*.  
+   - Check scheduled tasks: **Task Scheduler > Task Scheduler Library** (look for tasks triggering reboots).  
+
+---
+
+### 📋 **Phase 2: System Logs & Event Viewer (10–15 minutes)**  
+*This is the **most critical step**—Windows logs reboot causes here.*  
+1. Open **Event Viewer**:  
+   - Press `Win + R`, type `eventvwr.msc`, and hit Enter.  
+2. Navigate to:  
+   - **Windows Logs > System**  
+3. **Filter for critical events around the reboot time**:  
+   - Right-click **System** > **Filter Current Log...**  
+   - Under **Event levels**: Check **Critical**, **Error**, **Warning**.  
+   - Under **Event sources**: Select **Kernel-Power**, **BugCheck**, **User32**, **Service Control Manager**.  
+   - Click **OK**.  
+4. **Key events to look for**:  
+   - **Event ID 41**: "The system has rebooted without cleanly shutting down first." (Indicates power loss, crash, or forced reboot).  
+   - **Event ID 6008**: "The previous system shutdown was unexpected." (Confirms an abnormal shutdown).  
+   - **Event ID 1001**: "Windows has recorded a bug check." (Points to a BSOD crash).  
+   - **Event ID 1074**: "The system is shutting down." (Shows *why*—e.g., "User initiated restart" or "Windows Update").  
+5. **Note the timestamp, source, and description** of each relevant event.  
+
+> 💡 **Pro Tip**: If you see a **BugCheck** event, note the **STOP code** (e.g., `0x0000007B`). Search online for this code + "Windows 11" for specific fixes.
+
+---
+
+### ⚠️ **Phase 3: Check for BSODs (5 minutes)**  
+Even if you didn’t see a blue screen, Windows may have crashed silently:  
+1. Go to **Settings > System > About > System information**.  
+2. Click **System Report** > **System Information** > **Software Environment** > **Problem Reports**.  
+3. Look for recent **Windows Error Reporting** entries.  
+4. Alternatively, check `C:\Windows\Minidump` for `.dmp` files. Use **BlueScreenView** (free tool) to analyze them.  
+
+---
+
+### 🛠️ **Phase 4: Driver & Software Issues (10–20 minutes)**  
+1. **Check for driver conflicts**:  
+   - Open **Device Manager** (`Win + X > Device Manager`).  
+   - Look for yellow exclamation marks (!) or red Xs.  
+   - Right-click devices > **Properties > Driver > Driver details**.  
+   - Focus on **display adapters**, **storage controllers**, and **network adapters**.  
+2. **Roll back recent drivers**:  
+   - If a driver was updated recently, right-click the device > **Properties > Driver > Roll Back Driver**.  
+3. **Test for malware**:  
+   - Run a full scan with **Windows Security** (`Win + S > Virus & threat protection > Quick scan`).  
+   - Use **Malwarebytes Free** for a second opinion.  
+4. **Check for software conflicts**:  
+   - Perform a **clean boot**:  
+     - Press `Win + R`, type `msconfig`, go to **Services** tab > check **Hide Microsoft services** > **Disable all**.  
+     - Go to **Startup** tab > **Open Task Manager** > disable all startup items.  
+     - Restart. If reboots stop, re-enable services/startup items in batches to find the culprit.  
+
+---
+
+### 🔌 **Phase 5: Hardware Diagnostics (15–30 minutes)**  
+*If software checks fail, hardware is likely the cause. **Power off and unplug the PC before opening the case.***  
+
+| Issue          | How to Check                                                                 |
+|----------------|------------------------------------------------------------------------------|
+| **Overheating** | - Use **HWMonitor** or **Open Hardware Monitor** to check CPU/GPU temps during idle and load. <br> - Clean dust from fans/heatsinks. <br> - Ensure airflow isn’t blocked. |
+| **Power Supply** | - Listen for buzzing/clicking sounds. <br> - Test with a known-good PSU (if possible). <br> - Check for bulging capacitors on the motherboard. |
+| **RAM**         | - Run **Windows Memory Diagnostic**: Type `mdsched.exe` in `Win + R` > **Restart now and check for problems**. <br> - Alternatively, use **MemTest86** (bootable USB). |
+| **Storage**     | - Open **Command Prompt (Admin)** and run: `chkdsk /f /r` (requires reboot). <br> - Check SSD/HDD health with **CrystalDiskInfo**. |
+| **Motherboard** | - Look for physical damage (burnt components, swollen capacitors). <br> - Reset CMOS: Remove the motherboard battery for 5 minutes. |
+
+---
+
+### 🧪 **Phase 6: Advanced Fixes (If all else fails)**  
+1. **System File Check**:  
+   - Run in Admin Command Prompt:  
+     ```bash
+     sfc /scannow
+     dism /online /cleanup-image /restorehealth
+     ```  
+2. **Reset Windows**:  
+   - Go to **Settings > System > Recovery > Reset this PC** (keep files).  
+   - *This reinstalls Windows without touching personal files but removes apps*.  
+3. **Reinstall Windows**:  
+   - Create a bootable USB via **Media Creation Tool** and do a **clean install**.  
+
+---
+
+### 📌 **When to Seek Professional Help**  
+- If hardware tests (RAM, PSU, storage) show failures but you’re uncomfortable replacing parts.  
+- If the PC reboots **during POST** (before Windows loads)—this is likely a hardware fault.  
+- If you see **burnt smells**, **visible damage**, or **no power at all**.  
+
+> ✅ **Key Takeaway**: Always start with logs (Event Viewer) and updates—**80% of reboot issues are software-related** (drivers, updates, malware). Hardware issues usually have physical symptoms (overheating, noise, visual damage).
+
+**Save all findings** (screenshots of Event Viewer, crash dumps, hardware readings) to share with a technician if needed. Good luck! 🛠️

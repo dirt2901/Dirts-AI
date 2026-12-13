@@ -1,0 +1,175 @@
+﻿--- thinking ---
+Okay, the user wants a plan to figure out why their Windows 11 PC keeps rebooting. Let me start by thinking about common causes of unexpected reboots. First, hardware issues come to mind—like bad RAM, overheating, faulty power supply, or hard drive problems. Then there's software-related issues, such as driver conflicts, malware, or system file corruption. Also, maybe recent updates or changes they made could have caused it.
+
+I should structure the plan step by step, starting with the basics. Maybe first look at recent events or changes in the system. Check the Event Viewer for critical errors before the reboot. Then, look into hardware—temperature checks using tools like CrystalDiskInfo or HWMonitor, check for RAM issues with MemTest86, test the storage devices. Maybe a driver issue could be causing it, so updating drivers or rolling back recent ones might help. Malware scan is important too. Don't forget to check for Windows updates and possibly system file integrity with SFC or DISM commands. If all else fails, maybe suggesting a Clean Boot to isolate software conflicts or even restoring from a restore point. Also, physical checks for loose hardware or cables.
+
+Wait, should I also mention checking if it's related to specific actions? Like if the reboot happens when opening certain apps or during specific tasks. That could help narrow down software vs hardware issues. Also, maybe power settings or unexpected restarts from user input if someone is triggering it inadvertently. Oh, and possibly BIOS/UEFI settings like overclocking causing instability?
+
+I need to make sure the steps are in a logical order. Start with easy checks first, like Event Viewer and basic diagnostics, then move to hardware tests, malware scans, driver updates, and so on. Maybe include steps to create a restore point before making major changes. Also, instructions on how to access the Event Viewer and navigate it properly. The user might not be tech-savvy, so keep explanations clear and not too jargon-heavy. Maybe suggest using system restore as a last resort. Also, if they have a Windows installation media, perhaps creating a bootable USB to test hardware stability outside the OS.
+
+Hmm, should I also mention running hardware diagnostics from the manufacturer's website if it's a laptop? For example, Dell or HP might have their own tools. And maybe checking if the issue occurs in Safe Mode, which would indicate software problems. Also, checking for overheating by feeling the case or using a thermal camera if available—overheating might not always show on software monitors. Oh, and the reliability monitor in the Task Manager might give a summary of recent events and crashes. That could be a useful first step.
+
+I need to organize all these thoughts into a coherent plan. Let me outline each step with clear headings and explanations. Make sure to cover both hardware and software aspects, and provide actionable steps for each. Maybe start with checking the Event Viewer for critical errors to get a clue. Then move to system checks like hardware diagnostics, malware, drivers, and system files. If none of these work, then more advanced steps like BIOS settings or replacing hardware parts. Alright, let me structure this step by step.
+
+--- response ---
+Here's a structured plan to diagnose the cause of unexpected reboots in Windows 11:
+
+---
+
+### **1. Immediate Checks & Event Review**
+#### **Step 1: Check Event Viewer**
+- **Purpose:** Identify critical errors or warnings before the crash.
+- **How to do it:**
+  1. Press `Win + R`, type `eventvwr.msc`, and press Enter.
+  2. Navigate to **Windows Logs > System**.
+  3. Look for **Error** (red icons) or **Critical** entries near the time of the reboot. Check:
+     - `Kernel-Power` events (Event ID 41): Indicates unexpected shutdowns (possible power or hardware issues).
+     - `BugCheck` events (Event ID 1001): Indicates a Blue Screen of Death (BSOD).
+     - Applications or drivers showing crashes.
+
+#### **Step 2: Windows Reliability Monitor**
+- **Purpose:** Get a simplified view of system stability and recent failures.
+- **How to do it:**
+  1. Open **Task Manager** (`Ctrl + Shift + Esc`).
+  2. Click **Performance** > **Resource Monitor** > **Reliability** tab.
+  3. Check the stability index and recent events for app/OS crashes.
+
+#### **Step 3: Check Recent Changes**
+- **Purpose:** Look for recently installed apps, drivers, or Windows updates that might cause instability.
+- **How to do it:**
+  - Use **Apps & features** (Settings > Apps) to review recent installations.
+  - Check **Device Manager** (`Win + X > Device Manager`) for driver updates.
+  - Review **Windows Update History** (Settings > Windows Update > Update History).
+
+---
+
+### **2. Hardware-Related Diagnostics**
+#### **Step 4: Check System Temperature**
+- **Purpose:** Overheating is a common cause of unexpected shutdowns.
+- **How to do it:**
+  - Download **HWMonitor**, **CrystalDiskInfo**, or **Core Temp** to check CPU, GPU, and hard drive temperatures.
+  - **Normal ranges:** 
+    - CPU: 30–60°C (idle), max 80°C (load).
+    - HDD/SSD: 30–50°C (idle), max 70°C.
+  - Ensure fans are clean and airflow is unobstructed.
+
+#### **Step 5: Test Hardware Components**
+- **a. Check RAM (via MemTest86)**
+  - **Purpose:** Faulty RAM is a common crash cause.
+  - **How to do it:**
+    1. Download **MemTest86** and create a bootable USB drive.
+    2. Boot from the USB and run the test for several passes (overnight).
+    3. Check for memory errors.
+
+- **b. Check Storage (HDD/SSD Health)**
+  - Use **CrystalDiskInfo** or `chkdsk`:
+    1. Open Command Prompt (Admin) and run `chkdsk /f /r`.
+    2. Reboot and let it scan (may take hours).
+    3. Look for bad sectors or drive issues.
+
+- **c. Power Supply & Cables**
+  - **Purpose:** Failing PSU or loose connections can cause sudden reboots.
+  - **How to do it:**
+    - Check that power cables to the motherboard, GPU, and drives are secure.
+    - Replace the PSU if the system is overclocked or underpowered.
+    - Test with spare power cables or a different outlet.
+
+#### **Step 6: Reset BIOS/UEFI Settings**
+- **Purpose:** Overclocking or misconfigured settings can cause instability.
+- **How to do it:**
+  1. Enter BIOS/UEFI (press Delete/F2/F12 during boot).
+  2. Reset to default settings.
+  3. Disable overclocking if enabled.
+  4. Ensure SATA mode is set to AHCI (not IDE).
+
+---
+
+### **3. Software-Related Checks**
+#### **Step 7: Run System File Checker (SFC & DISM)**
+- **Purpose:** Repair corrupted system files.
+- **How to do it:**
+  1. Open Command Prompt (Admin).
+  2. Run `sfc /scannow` to scan and repair files.
+  3. If issues persist, run `DISM /Online /Cleanup-Image /RestoreHealth` followed by `sfc /scannow`.
+
+#### **Step 8: Scan for Malware**
+- **Purpose:** Malware can cause unexpected reboots.
+- **How to do it:**
+  1. Use **Windows Defender** (Settings > Update & Security > Windows Security > Virus & threat protection).
+  2. Run **Full Scan** and **Offline Scan** (for rootkits).
+  3. Use third-party tools like Malwarebytes if issues persist.
+
+#### **Step 9: Driver Issues**
+- **Purpose:** Outdated or corrupted drivers can cause crashes.
+- **How to do it:**
+  1. Open **Device Manager** (Win + X > Device Manager).
+  2. Update drivers for:
+     - Graphics card (right-click > Update driver).
+     - Chipset, network adapter, and storage controllers.
+  3. Roll back recent driver updates (right-click driver > Properties > Driver tab > Roll Back Driver).
+
+#### **Step 10: Check Windows Updates**
+- **Purpose:** Updates might introduce compatibility issues.
+- **How to do it:**
+  1. Go to Settings > Windows Update.
+  2. Check for pending updates or problematic updates in the update history.
+  3. Temporarily disable updates to test stability (not recommended long-term).
+
+#### **Step 11: Test in Safe Mode**
+- **Purpose:** Determine if the issue is software-related.
+- **How to do it:**
+  1. Press `Win + R`, type `msconfig`, and go to **Boot** > **Safe boot**.
+  2. Reboot and test if the issue persists. If not, the problem is likely a driver or startup app.
+
+---
+
+### **4. Advanced Diagnostics**
+#### **Step 12: Clean Boot**
+- **Purpose:** Isolate software conflicts.
+- **How to do it:**
+  1. Open **Registry Editor** (`regedit`), navigate to:
+     `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Run`.
+  2. Disable unnecessary startup apps.
+  3. Use **System Configuration** (`msconfig`) > **Services** tab > Check "Hide all Microsoft services" and disable all.
+  4. Reboot and see if the issue resolves.
+
+#### **Step 13: Create a Restore Point**
+- **Purpose:** Revert to a stable system state.
+- **How to do it:**
+  1. Search for **Create a restore point** > **System Protection** > **Create**.
+
+#### **Step 14: Hardware Test (Live USB)**
+- **Purpose:** Rule out hardware issues.
+- **How to do it:**
+  1. Create a Linux Live USB (e.g., Ubuntu) using Rufus.
+  2. Boot from the USB and run stress tests (e.g., Prime95 for CPU/RAM).
+  3. If no reboots occur in Linux, the issue is likely Windows-related.
+
+#### **Step 15: Check for Overheating or Power Supply Issues**
+- **Purpose:** Use stress tests to observe system limits.
+- **How to do it:**
+  - Run **FurMark** (GPU stress test) or **AIDA64** to check for thermal throttling.
+  - Use **OCCT** or **Prime95** for CPU stress.
+  - Monitor temperatures during tests.
+
+---
+
+### **5. Final Steps if Unresolved**
+#### **Step 16: Reinstall Windows**
+- **Purpose:** A clean install eliminates all software conflicts.
+- **How to do it:**
+  1. Create a Windows 11 installation USB.
+  2. Boot from it and select **Repair your computer** (without formatting).
+  3. If repairs fail, perform a **Clean Install** (backup data first).
+
+#### **Step 17: Seek Professional Help**
+- If hardware is suspected (e.g., bad motherboard, GPU), consult a technician or check warranty options.
+
+---
+
+### **Summary Flowchart**
+```
+Start → Check Event Viewer/logs → Hardware (temp, RAM, PSU) → Software (drivers, malware) → Advanced (live USB, clean boot) → Reinstall OS
+```
+
+Use this plan to methodically narrow down the issue. If the problem persists, provide logs (e.g., Event Viewer screenshots) to a technician.

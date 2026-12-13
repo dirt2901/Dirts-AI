@@ -1,0 +1,113 @@
+﻿--- thinking ---
+Find the cause of a random/unexpected reboot on Windows 11.
+Troubleshoot and identify the root cause (hardware, software, drivers, or power issues).
+A structured, step-by-step plan.
+
+    *   *Software:* Driver conflicts, Windows Updates, malware, overheating (software/thermal management).
+    *   *Hardware:* Failing PSU, overheating (CPU/GPU), RAM issues, SSD/HDD failure, loose cables.
+    *   *Power:* Power surges, loose power cord, battery issues (laptop).
+
+    A logical troubleshooting flow moves from *Information Gathering* $\rightarrow$ *Software/Driver Checks* $\rightarrow$ *Hardware Monitoring* $\rightarrow$ *Deep Diagnostics*.
+
+    *   **Phase 1: Evidence Collection (Logs & History)**
+        *   Tool: Event Viewer. Look for "Critical" (Kernel-Power 41).
+        *   Tool: Reliability Monitor (easier to read for beginners).
+        *   Tool: Blue Screen of Death (BSOD) dump files (WhoCrashed, BlueScreenView).
+
+    *   **Phase 2: Software & Driver Environment**
+        *   Updates: Windows Update, Driver updates (GPU, Chipset).
+        *   Recent changes: Did it start after an install?
+        *   System integrity: SFC and DISM.
+        *   Malware scan: Windows Defender/Malwarebytes.
+
+    *   **Phase 3: Hardware & Thermal Monitoring**
+        *   Temperatures: HWInfo64 or MSI Afterburner.
+        *   Stress Testing: Prime95 (CPU), FurMark (GPU).
+        *   Physical check: Dust, fans, seating of components.
+
+    *   **Phase 4: Component Isolation (Advanced)**
+        *   RAM test: MemTest86 or Windows Memory Diagnostic.
+        *   PSU check: Swapping the PSU (if possible).
+        *   Safe Mode: Does it still happen? (Determines if it's a 3rd party driver/app).
+
+    *   Organize with clear headings and bullet points.
+    *   Add "Pro-tips" for specific scenarios.
+    *   Include a "Hierarchy of Likelihood" (Most common to least common).
+
+--- response ---
+Finding the cause of a random reboot can be frustrating because the system often shuts down before it can tell you what went wrong. To solve this, you need to move from **software analysis** (logs) to **environmental checks** (heat/power) to **hardware stress testing.**
+
+Here is a structured 4-phase plan to identify the cause.
+
+---
+
+### Phase 1: Evidence Collection (The "Paper Trail")
+Before changing anything, look at what Windows recorded just before the crash.
+
+1.  **Check the Reliability Monitor:**
+    *   Type "Reliability" in the Start menu and select **View reliability history**.
+    *   Look for red "X" icons on the days the reboots occurred. Click them to see the "Problem" description (e.g., "Windows was not properly shut down" or a specific driver error).
+2.  **Analyze Event Viewer:**
+    *   Press `Win + X` and select **Event Viewer**.
+    *   Go to **Windows Logs > System**.
+    *   Filter for **Critical** and **Error** levels.
+    *   Look for **Event ID 41 (Kernel-Power)**. This confirms a reboot, but look at the errors *immediately preceding* that timestamp to find the culprit.
+3.  **Analyze Dump Files:**
+    *   If your PC shows a Blue Screen (BSOD) before rebooting, Windows saves a "Minidump."
+    *   Download **WhoCrashed** or **BlueScreenView**. These tools will automatically read the dump files and tell you exactly which driver (e.g., `nvlddmkm.sys` for Nvidia) caused the crash.
+
+---
+
+### Phase 2: Software & Driver Integrity
+If the logs are vague, the issue is likely a driver conflict or a corrupted system file.
+
+1.  **Run System File Checker (SFC):**
+    *   Open Terminal/Command Prompt as **Administrator**.
+    *   Run: `sfc /scannow`
+    *   Followed by: `DISM /Online /Cleanup-Image /RestoreHealth`
+2.  **Update/Rollback Drivers:**
+    *   Focus on the **GPU**, **Chipset**, and **Network** drivers.
+    *   *Tip:* If the reboots started after a recent update, use "Device Manager" to "Roll Back Driver."
+3.  **Check for Malware:**
+    *   Run a full scan with **Windows Defender** and a secondary scan with **Malwarebytes ADWCleaner** (to find "PUPs" that might be triggering system instability).
+4.  **Test in "Safe Mode":**
+    *   Boot into Safe Mode. If the PC **does not** reboot in Safe Mode, the issue is 100% a software driver or a third-party background application.
+
+---
+
+### Phase 3: Thermal & Power Monitoring
+If the logs show no specific error and the PC simply "cuts to black," it is likely a hardware safety shut-off.
+
+1.  **Monitor Temperatures:**
+    *   Download **HWInfo64** or **MSI Afterburner**.
+    *   Keep the PC running while doing standard tasks. If the CPU or GPU hits **95°C–100°C**, the PC will reboot to prevent melting.
+2.  **Check Power Supply (PSU) Stability:**
+    *   If the reboot happens specifically during gaming or heavy rendering, your PSU might be failing or underpowered.
+    *   Look for "Power Supply" issues in the logs or notice if the reboot happens only under heavy load.
+3.  **Physical Inspection:**
+    *   Open the case. Ensure all cables (especially the 24-pin and 8-pin GPU cables) are seated firmly.
+    *   Check for excessive dust buildup in the heatsinks/fans.
+
+---
+
+### Phase 4: Component Stress Testing
+If the problem persists, you must isolate the hardware components one by one.
+
+1.  **Test the RAM:**
+    *   Run the **Windows Memory Diagnostic** tool (type it in Start).
+    *   For a more thorough test, use **MemTest86** (requires a USB boot drive) and let it run for at least 4 passes.
+2.  **Stress Test the CPU/GPU:**
+    *   Run **Prime95** (CPU) or **FurMark** (GPU). 
+    *   *The Goal:* If the PC reboots immediately upon starting these tests, you have a confirmed hardware failure (either the PSU cannot handle the draw, or the component is overheating/dying).
+3.  **Check SSD/HDD Health:**
+    *   Download **CrystalDiskInfo** to check the S.M.A.R.T. status of your drives. A failing drive can sometimes cause a system hang that triggers a reboot.
+
+---
+
+### Summary Checklist (The "Quick Fix" Order)
+If you want to start right now, do this in order:
+1. [ ] **Reliability Monitor** (Identify the error).
+2. [ ] **SFC /scannow** (Fix system files).
+3. [ ] **Update GPU Drivers** (Most common cause).
+4. [ ] **Check Temps** (Rule out overheating).
+5. [ ] **MemTest86** (Rule out faulty RAM).

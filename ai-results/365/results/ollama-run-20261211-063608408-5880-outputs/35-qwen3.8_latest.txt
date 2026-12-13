@@ -1,0 +1,128 @@
+﻿--- thinking ---
+The user wants a plan to diagnose the cause of an unexpected reboot on Windows 11. Let me think through a systematic approach to troubleshooting this.
+
+Key areas to investigate:
+1. Check Windows Event Logs (System, Application) for crash/bugcheck information
+2. Check for BSOD (Blue Screen) dumps - memory dumps, minidumps
+3. Check for power events (power button pressed, power loss, thermal)
+4. Check for hardware issues (RAM, disk, overheating)
+5. Check for driver issues
+6. Check for Windows Update issues
+7. Check for malware
+8. Check for power supply issues
+9. Check for thermal throttling/shutdown
+10. Check for kernel power events (Event ID 41)
+
+Let me organize this into a clear, actionable plan with steps in logical order.
+
+--- response ---
+# Plan: Diagnose an Unexpected Reboot on Windows 11
+
+## Phase 1 – Gather Evidence (do this *before* rebooting again)
+
+1. **Open Event Viewer** (`eventvwr.msc`)
+   - **System log → last few hours of the incident**
+     - Look for **Event ID 41** (Kernel-Power: *"The system has rebooted without cleanly shutting down"*) – confirms an unclean reboot.
+     - Look for **Event ID 1074** (User-Initiated) – tells you *who/what* issued the shutdown (e.g., a service, a user session, `shutdown.exe`).
+     - Look for **Event ID 6008 / 6006 / 1001** – abnormal shutdown, clean shutdown, unexpected shutdown.
+     - Note the **BugcheckCode** field in Event 41 if present (e.g., `0x000000D1` → driver fault).
+   - **Application log** – check for `Application Error` or `.NET Runtime` crashes right before the reboot.
+
+2. **Check for dump files**
+   - `C:\Windows\Minidump\` → any `.dmp` files from the timestamp?
+   - `C:\Windows\MEMORY.DMP` → full dump?
+   - `C:\Windows\System32\config\` – check `hiveloop` or `regback` for corruption signs.
+   - If dumps exist, you'll analyse them in Phase 4.
+
+3. **Quick command-line check**
+   ```
+   wevtutil qe System /q:"*[System[(EventID=41 or EventID=1074 or EventID=6008)]]" /c:10 /rd:true /f:text
+   wmic logfile get /format:list
+   ```
+   Also run `dism /online /get-startupinfo` and `sfc /scannow` while you're in a terminal.
+
+---
+
+## Phase 2 – Isolate the Trigger Category
+
+Pick the branch that matches your findings:
+
+| Clue | Likely cause | Go to |
+|---|---|---|
+| Event 41, **no** Bugcheck, no dump | Hard power loss / PSU / thermal | § 3 A |
+| Event 41, **with** Bugcheck code | Driver / kernel crash | § 3 B |
+| Event 1074 present | Someone/something called `shutdown` | § 3 C |
+| No events at all, instant reboot | BIOS/firmware or PSU | § 3 A |
+| Reboot only after heavy GPU/CPU load | Thermal or power delivery | § 3 A |
+
+### A – Power / Thermal / Hardware
+- **BIOS/UEFI log** (if your motherboard exposes one via `ipmitool` or vendor utility – e.g. ASUS, MSI, Dell iDRAC). Look for thermal-trip or power-fault entries.
+- **Hardware Monitor**: `hwinfo64` or `OCCT` – review last-session CPU/GPU temps, voltages.
+- **PSU sanity**: swap in a known-good PSU, or check for 12 V rail sag under load.
+- **RAM**: `mdsched.exe` (Windows Memory Diagnostic) → restart → run full test.
+- **Disk**: `chkdsk C: /f /r` (scheduled on next boot) and check SMART with CrystalDiskInfo.
+- **Thermal**: check for dust, dried thermal paste, blocked intake.
+
+### B – Driver / Kernel Crash
+- Open the `.dmp` / `MEMORY.DMP` in **WinDbg** (free from MS Store or WDK):
+  ```
+  !analyze -v
+  ```
+  Note the **faulting driver** (e.g., `nvlddmkm.sys`, `rtwlanu.sys`).
+- Cross-reference the driver with the **bugcheck code** in Microsoft's list.
+- Update or roll back that driver. Check **Device Manager → Driver events** and **System log for `driverPowerStateFailure` / `driverWarning`**.
+- Temporarily disable third-party kernel drivers (antivirus, VPN, RivaTuner, etc.) one by one.
+
+### C – User / Software / Update Initiated
+- Event 1074 tells you the **initiating process & user**.
+- Check **Task Scheduler** for any `shutdown /r /f` tasks.
+- Check **Windows Update history** (`Settings → Windows Update → Update history`) – was a feature update or driver install right before the reboot?
+- Look in **Group Policy** (`gpedit.msc`) under *Computer Config → Admin Templates → Windows Components → Windows Update* for "No auto reboot with logged on users" settings.
+- Check for **third-party "update" agents** (Intel ME, Dell Command Update, OEM utilities) that schedule reboots.
+
+### D – Malware / WMI Persistence
+- `wmic /namespace:\\root\subscription process list`
+- Review `C:\ProgramData\Microsoft\Windows\WMI` and WMI event subscribers.
+- Run a full **Microsoft Defender Offline scan** or Malwarebytes.
+
+---
+
+## Phase 3 – Reproduce / Observe (if the issue is intermittent)
+
+- Install **Windows Performance Recorder (WPR)** or **xperf** to capture a 60-second kernel trace around the next reboot.
+- Enable **Page File = system managed** and ensure **Write down debug info = Small memory dump** so you *always* get a minidump.
+  `Sysdm.cpl → Advanced → Startup and Recovery`
+- Keep a **hand-written log** of what you were doing (apps, load, network) in the 5 min before each event.
+
+---
+
+## Phase 4 – Analyse Dumps (if Phase 1 produced any)
+
+1. Install **WinDbg Preview** (Microsoft Store).
+2. Open the `.dmp`, run `!analyze -v`.
+3. Read the **MODULE_NAME**, **IMAGE_NAME**, **BUGCHECK_CODE**, and **STACK_TEXT**.
+4. If it's a third-party driver → update/rollback/uninstall.
+5. If it's a Microsoft kernel component → check for the latest cumulative update; search the bugcheck code + Windows build on Microsoft's known-issue page.
+6. For RAM-related codes (`0x9F`, `0x117`): re-run memory diagnostics, test each stick individually.
+
+---
+
+## Phase 5 – Rule Out the OS Itself
+
+- `sfc /scannow`
+- `DISM /Online /Cleanup-Image /RestoreHealth`
+- Boot from a **Win11 USB installer → Troubleshoot → Command Prompt → `chkdsk /f /r`**
+- Create a **new local admin account**; reproduce. If it stops → profile/corruption.
+- Last resort: **in-place repair install** (keeps files & apps) or a clean install.
+
+---
+
+## Phase 6 – Document & Close
+
+- Write down: timestamp, Event IDs, bugcheck code, faulting module, hardware changes, software changes.
+- If it's a **recurring** problem, open a ticket with the hardware vendor (motherboard/PSU) or the driver vendor with the dump file attached.
+- If it was a **one-off** (e.g., a bad Windows Update), confirm the fix is applied and monitor for 1–2 weeks via Event Viewer before closing.
+
+---
+
+> **Rule of thumb:** 80 % of "mystery reboots" on Win 11 are (1) a GPU/NIC driver fault, (2) a power/thermal trip, or (3) a Windows Update / OEM utility forcing a restart. The Event Log entry almost always points you to which one it is before you touch any hardware.

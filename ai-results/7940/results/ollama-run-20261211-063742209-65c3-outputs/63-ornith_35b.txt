@@ -1,0 +1,211 @@
+﻿--- thinking ---
+Here's a thinking process:
+
+1.  **Understand User Goal:** The user wants a plan to find the cause of a reboot on Windows 11. This is a troubleshooting request. I need to provide a structured, step-by-step plan that covers the most common causes and diagnostic methods.
+
+2.  **Identify Key Windows 11 Reboot Causes:**
+   - Windows Update
+   - System crashes (BSOD/Kernel-Power 41)
+   - Power settings/hardware issues
+   - Driver failures
+   - Malware/viruses
+   - Overheating
+   - Scheduled tasks/scripts
+   - User-initiated but forgotten
+   - Event Viewer logs (most critical)
+
+3.  **Determine Diagnostic Approach:**
+   - Start with logs (Event Viewer, Reliability Monitor)
+   - Check Windows Update history
+   - Check power settings & sleep/hybrid startup
+   - Check hardware (BSOD, overheating, power supply)
+   - Check drivers & recent changes
+   - Check scheduled tasks & startup programs
+   - Use command-line tools (powercfg, sfc, chkdsk, etc.)
+   - Advanced: BlueScreenView, WinDbg, kernel dump analysis
+
+4.  **Structure the Plan:**
+   I'll organize it logically from simplest/most common to advanced:
+   - Phase 1: Quick Log Inspection (Event Viewer, Reliability Monitor)
+   - Phase 2: Check Windows Update & Scheduled Events
+   - Phase 3: Power & Hardware Diagnostics
+   - Phase 4: Driver & Software Review
+   - Phase 5: Advanced Analysis (if needed)
+   - Include specific commands/steps for each phase
+   - Keep it actionable and concise
+
+5.  **Draft - Phase by Phase (Mental Refinement):**
+
+   *Phase 1: Check System Logs*
+   - Open Event Viewer → Windows Logs → System
+   - Filter for Event ID 41 (Kernel-Power) = unscheduled reboot
+   - Look for preceding errors/warnings (disk, driver, power)
+   - Open Reliability Monitor (perfmon /rel) → visual timeline of crashes/reboots
+   - Note timestamps and correlate with user activity
+
+   *Phase 2: Windows Update & Scheduled Tasks*
+   - Settings → Windows Update → Update History → check for recent updates
+   - Check "Automatic restart" setting (often enabled after updates)
+   - Task Scheduler → Library → look for tasks that trigger reboots
+   - Command: `shutdown /?` or check registry for forced reboots (optional)
+
+   *Phase 3: Power & Hardware*
+   - Check sleep/hibernate settings
+   - Run `powercfg /energy` → generates report, check for failures
+   - Check thermal: HWMonitor or manufacturer tools
+   - Test PSU: `powercfg /batteryreport` (laptops) or check desktop PSU load
+   - Check BSOD: Reliability Monitor shows "Critical error"
+
+   *Phase 4: Drivers & Recent Changes*
+   - Device Manager → look for yellow exclamation marks
+   - Check driver versions for recently updated hardware
+   - Roll back or update drivers
+   - Check recent software installs/uninstalls
+   - Run `sfc /scannow` and `DISM /Online /Cleanup-Image /RestoreHealth`
+
+   *Phase 5: Advanced (if unresolved)*
+   - Enable kernel memory dump → analyze with WinDbg/BlueScreenView
+   - Check registry: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System` (shutdown behavior)
+   - Check scheduled shutdown: `shutdown -i` or query via `at`/Task Scheduler
+   - Check Group Policy (if Pro/Enterprise)
+
+6.  **Add Practical Tips & Warnings:**
+   - Note timezone issues (Event Viewer uses local time by default)
+   - Explain Event ID 41 vs 1074 (planned) vs 6008 (unexpected)
+   - Recommend creating a baseline before testing
+   - Warn about BSOD dump files location
+
+7.  **Structure Output:**
+   I'll format it clearly with phases, steps, commands, and expected outcomes. Keep it concise but comprehensive. Use markdown effectively.
+
+   Outline:
+   - Introduction (brief)
+   - Phase 1: Logs & Timeline
+   - Phase 2: Update & Scheduled Events
+   - Phase 3: Power & Hardware
+   - Phase 4: Drivers & Software
+   - Phase 5: Advanced Analysis
+   - Quick Reference: Key Event IDs
+   - Tips
+
+8.  **Self-Correction/Verification during drafting:**
+   - *Event IDs:* 41 (Kernel-Power, unexpected), 1074 (planned by user/service), 6008 (unexpected shutdown), 109 (WMI), 107 (Power-Troubleshooter). Correct.
+   - *Reliability Monitor:* `perfmon /rel` is correct.
+   - *Powercfg:* `powercfg /energy` generates HTML report in `C:\Windows\System32\energy-report.html`. Correct.
+   - *Dump files:* `C:\Windows\Minidump\` or `C:\Windows\MEMORY.DMP`. Correct.
+   - *Automatic restart after BSOD:* Settings → System → About → Advanced system settings → Startup and Recovery. Correct.
+   - *Registry for forced reboot:* `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` or scheduled tasks are more relevant. I'll stick to Task Scheduler.
+   - *Timezone:* Event Viewer shows local time, but can be changed to UTC. Worth mentioning.
+   - *Structure:* Logical flow from easy → hard. Actionable. No fluff.
+
+   All checks out. I'll write it out now. 
+   I'll make sure commands are exact, steps are sequential, and I include what each step reveals. I'll keep it concise as instructed.✅
+
+--- response ---
+Here’s a structured, step-by-step plan to identify why a Windows 11 PC is rebooting. It moves from quickest/most common diagnostics to deeper analysis.
+
+---
+
+### 🔍 Phase 1: Check System Logs (Do this first)
+1. **Event Viewer**
+   - Press `Win + R` → `eventvwr.msc` → Enter
+   - Go to **Windows Logs → System**
+   - Right-click → **Filter Current Log**
+   - Check **All Event IDs** and enter: `41, 1074, 6008, 107`
+   - Look at the **most recent reboot event** and read the **description** and **preceding errors** (within 1–5 minutes before)
+   - ⏱ Tip: Right-click column header → add **Time Created**. Note that Event Viewer shows local time by default.
+
+2. **Reliability Monitor**
+   - Press `Win + R` → `perfmon /rel` → Enter
+   - Shows a visual timeline of crashes, updates, and reboots. Click any red X or yellow triangle to see details.
+
+**Key Event IDs:**
+| ID | Meaning |
+|----|---------|
+| `41` (Kernel-Power) | Unexpected/power-loss reboot (no clean shutdown logged) |
+| `1074` | Planned reboot (user, script, or service initiated) |
+| `6008` | Previous shutdown was unexpected |
+| `107` | Power troubleshooter ran (often after sleep/wake issues) |
+
+---
+
+### 🔄 Phase 2: Windows Update & Scheduled Events
+1. **Update History**
+   - `Settings → Windows Update → Update history`
+   - Note dates/times matching reboots
+   - Check: `Settings → Windows Update → Advanced options → Active hours` and **Automatic restart** (often enabled after updates)
+
+2. **Scheduled Tasks**
+   - Open **Task Scheduler** → `Task Scheduler Library`
+   - Sort by **Last Run Result** and **Last Run Time**
+   - Look for tasks with `0x1` (success) near reboot times, or tasks with `0xFFFFFFFF`/`0x1` that trigger shutdowns
+   - Common culprits: `Microsoft\Windows\UpdateOrchestrator\Schedule Scan`, `Maintenance`, or third-party updaters
+
+---
+
+### ⚡ Phase 3: Power & Hardware
+1. **Power Diagnostics**
+   - Run as Admin: 
+     ```cmd
+     powercfg /energy
+     ```
+   - Opens `C:\Windows\System32\energy-report.html`. Scroll to **Summary of Failures** and **Power Plan** sections.
+
+2. **Thermal Check**
+   - Use HWMonitor, HWiNFO, or OEM software (Dell SupportAssist, HP Support Assistant, etc.)
+   - CPU/GPU > `90°C` under load often triggers thermal shutdown.
+
+3. **Power Supply / Battery**
+   - **Desktop**: Unstable PSU or loose 24-pin/8-pin connectors cause `Event 41` without BSOD.
+   - **Laptop**: Run `powercfg /batteryreport` → check `DESIGN CAPACITY` vs `FULL CHARGE`. Degraded batteries can cut power abruptly.
+
+4. **BSOD Enabled?**
+   - `Settings → System → About → Advanced system settings → Startup and Recovery → Settings`
+   - If **Automatically restart** is checked, BSODs won’t be visible. Uncheck it to catch crash codes.
+
+---
+
+### 🛠 Phase 4: Drivers & Software
+1. **Recent Changes**
+   - `Settings → Apps → Installed apps` → sort by install date
+   - Check recent driver updates: `Device Manager → View → Show hidden devices → look for ⚠`
+
+2. **System File Check**
+   ```cmd
+   sfc /scannow
+   DISM /Online /Cleanup-Image /RestoreHealth
+   ```
+
+3. **Clean Boot**
+   - `msconfig` → **Services** → Check **Hide all Microsoft services** → **Disable all**
+   - **Startup** → Disable all → Restart
+   - If reboots stop, re-enable in batches to isolate the culprit.
+
+---
+
+### 🔬 Phase 5: Advanced (If unresolved)
+1. **Kernel Dump Analysis**
+   - Enable: `sysdm.cpl → Advanced → Startup and Recovery → Write debugging info: Small memory dump`
+   - Dumps land in `C:\Windows\Minidump\`
+   - Analyze with **WinDbg Preview** (Microsoft Store) or **BlueScreenView** (NirSoft)
+
+2. **Group Policy / Registry (Pro/Enterprise)**
+   - `gpedit.msc → Computer Config → Admin Templates → System → Shutdown`
+   - Registry: `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System` (look for `ShutdownWithoutLogon`, `PowerButtonAction`, etc.)
+
+3. **Check for `shutdown` commands in startup**
+   - Open Task Scheduler → `Task Scheduler Library → Microsoft → Windows → Shell`
+   - Look for tasks running `shutdown.exe` or `shutdown /r`
+
+---
+
+### ✅ Quick Workflow Summary
+1. Note exact reboot time → correlate with `Event 41/1074/6008`
+2. Check Reliability Monitor timeline
+3. Cross-reference with Windows Update history
+4. Run `powercfg /energy` + check temps
+5. Disable auto-restart → reproduce to catch BSOD
+6. Clean boot to isolate software
+7. Analyze dump if kernel crash suspected
+
+If you share the **Event ID**, **timestamp**, and **any accompanying error messages**, I can narrow it down further.

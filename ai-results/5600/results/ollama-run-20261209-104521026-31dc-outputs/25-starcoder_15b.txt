@@ -1,0 +1,755 @@
+﻿--- response ---
+52<|im_end|>
+"""
+        self.assert_dialog(dialog, expected_reply)
+
+    def test_with_float(self):
+        """
+        Test that a dialog with a float can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17.0 + 25.0? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+"""
+        self.assert_dialog(dialog, '52')
+
+    def test_with_string(self):
+        """
+        Test that a dialog with a string cannot be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is '17 + 25'? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+"""
+        self.assert_dialog(dialog, '52')
+
+    def test_with_multiple_spaces(self):
+        """
+        Test that a dialog with multiple spaces does not break.
+        """
+        dialog = """
+<|im_start|>user
+What is 17    +   25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+"""
+        self.assert_dialog(dialog, '52')
+
+    def test_with_multiple_sentences(self):
+        """
+        Test that a dialog with multiple sentences can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_sentences_and_spaces(self):
+        """
+        Test that a dialog with multiple sentences and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_replies(self):
+        """
+        Test that a dialog with multiple replies can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_replies_and_spaces(self):
+        """
+        Test that a dialog with multiple replies and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+<|im_start|>user
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_questions(self):
+        """
+        Test that a dialog with multiple questions can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+
+<|im_start|>user
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_multiple_questions_and_spaces(self):
+        """
+        Test that a dialog with multiple questions and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+
+<|im_start|>user
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_multiple_users(self):
+        """
+        Test that a dialog with multiple users can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_users_and_spaces(self):
+        """
+        Test that a dialog with multiple users and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_multiple_assistants(self):
+        """
+        Test that a dialog with multiple assistants can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52<|im_end|>
+
+<|im_start|>assistant_2
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_assistants_and_spaces(self):
+        """
+        Test that a dialog with multiple assistants and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52
+
+
+
+<|im_start|>assistant_2
+111
+
+
+
+<|im_start|>assistant_3
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_multiple_users_and_assistants(self):
+        """
+        Test that a dialog with multiple users and assistants can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_2
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_multiple_users_and_assistants_and_spaces(self):
+        """
+        Test that a dialog with multiple users and assistants and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_2
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_3
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_multiple_questions_and_users_and_assistants(self):
+        """
+        Test that a dialog with multiple questions, users, and assistants can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_2
+111<|im_end|>
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_3
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_multiple_questions_and_users_and_assistants_and_spaces(self):
+        """
+        Test that a dialog with multiple questions, users, and assistants can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_2
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_3
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_im_and_question(self):
+        """
+        Test that a dialog with a question and an im can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_im_and_question_and_spaces(self):
+        """
+        Test that a dialog with a question and an im and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+
+<|im_start|>user
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_im_and_question_and_users(self):
+        """
+        Test that a dialog with a question, an im, and multiple users can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_im_and_question_and_users_and_spaces(self):
+        """
+        Test that a dialog with a question, an im, multiple users, and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_im_and_question_and_assistants(self):
+        """
+        Test that a dialog with a question, an im, and multiple assistants can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52<|im_end|>
+
+<|im_start|>assistant_2
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_im_and_question_and_assistants_and_spaces(self):
+        """
+        Test that a dialog with a question, an im, multiple assistants, and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52
+
+
+
+<|im_start|>assistant_2
+111
+
+
+
+<|im_start|>assistant_3
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_im_and_question_and_users_and_assistants(self):
+        """
+        Test that a dialog with a question, an im, multiple users, and multiple assistants can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_2
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111')
+
+    def test_with_im_and_question_and_users_and_assistants_and_spaces(self):
+        """
+        Test that a dialog with a question, an im, multiple users, multiple assistants, and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_1
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_2
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant_3
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_im_and_question_and_users_and_multiple_questions(self):
+        """
+        Test that a dialog with a question, an im, multiple users, and multiple questions can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42')
+
+    def test_with_im_and_question_and_users_and_multiple_questions_and_spaces(self):
+        """
+        Test that a dialog with a question, an im, multiple users, multiple questions, and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42
+
+
+
+<|im_start|>user_4
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42\n111')
+
+    def test_with_im_and_question_and_users_and_multiple_questions_and_multiple_replies(self):
+        """
+        Test that a dialog with a question, an im, multiple users, multiple questions, and multiple replies can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52<|im_end|>
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+
+<|im_start|>user_4
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111<|im_end|>
+
+<|im_start|>user_5
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42\n111\n42')
+
+    def test_with_im_and_question_and_users_and_multiple_questions_and_multiple_replies_and_spaces(self):
+        """
+        Test that a dialog with a question, an im, multiple users, multiple questions, multiple replies, and spaces can be processed.
+        """
+        dialog = """
+<|im_start|>user_1
+What is 17 + 25? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+52
+
+
+
+<|im_start|>user_2
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user_3
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42
+
+
+
+<|im_start|>user_4
+What is 42 + 69? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+111
+
+
+
+<|im_start|>user_5
+What is 21 + 21? Reply with only the integer.
+<|im_end|>
+
+<|im_start|>assistant
+42<|im_end|>
+"""
+        self.assert_dialog(dialog, '52\n111\n42\n111\n42\n42')
+

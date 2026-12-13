@@ -1,0 +1,188 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested plan for troubleshooting Windows 11 reboots:
+
+1.  **Understand the Goal:** The user wants a structured plan to diagnose and find the root cause of a boot/reboot loop or unexpected reboot on Windows 11.
+
+2.  **Analyze the Problem:**
+    *   **Symptom:** The system restarts unexpectedly (Blue Screen of Death, black screen, spinning wheel).
+    *   **Context:** Windows 11 (a relatively new OS, meaning specific issues related to driver updates, power management, or hardware compatibility might be prevalent).
+    *   **Outcome Needed:** A step-by-step troubleshooting guide ranging from easy/quick fixes to advanced diagnostics.
+
+3.  **Initial Assessment & Triage:**
+    *   Is the system recovering? (Safe Mode, Recovery Environment).
+    *   Is data accessible? (Backup is paramount).
+    *   What was happening right before it rebooted? (New update? Game crash? Hardware stress?)
+
+4.  **Drafting the Plan - Phases:**
+    *   *Phase 1: Immediate Mitigation & Observation.* Stop the bleeding, gather info.
+    *   *Phase 2: Software/Driver Diagnostics.* The most common culprits (drivers, updates).
+    *   *Phase 3: Hardware Diagnostics.* Physical components (RAM, Power, Thermal).
+    *   *Phase 4: System Stability & Configuration.* Windows services, power plans.
+    *   *Phase 5: Nuclear Option/Reset.* Last resort.
+
+5.  **Fleshing out the Details (Iterative Refinement):**
+
+    *   *Phase 1:* Need to capture logs. Blue Screen -> Dump file. `Event Viewer` -> System log is key. Boot repair? If it won't boot, need PE or Recovery.
+    *   *Phase 2:* Updates often break things. `Windows Update`. Drivers (Display, Chipset). DPC issues are common in modern Windows. *Self-Correction:* Mention "System File Checker" (SFC/DISM).
+    *   *Phase 3:* Hardware is risky but possible. Overheating? Bad RAM? Power supply unit (PSU)? Use tools like `MemTest86` and `HWMonitor`.
+    *   *Phase 4:* Corrupt registry? Startup apps? Fast Startup causing issues? Check Event Viewer specifically for "0x000000" or specific codes.
+    *   *Phase 5:* Clean install is valid advice if all else fails.
+
+6.  **Structuring the Response:**
+    *   Use clear headings.
+    *   Use bold text for commands and key tools.
+    *   Add warnings (e.g., data backup).
+    *   Keep the tone professional but accessible.
+    *   Include a "Data Backup" section early on because if the user crashes, they might lose data.
+
+7.  **Adding Specific Windows 11 Nuances:**
+    *   Mention "Cortana/Microsoft Edge" updates (sometimes bloat).
+    *   Mention "Fast Startup."
+    *   Mention "Windows Update Troubleshooter."
+    *   Mention the specific "Recovery Environment" access (Shift + Restart).
+
+8.  **Refining the Steps (Reviewing against common causes):**
+    *   *Cause:* Driver corruption. *Fix:* DPC view / Device Manager rollback.
+    *   *Cause:* Overheating. *Fix:* Check temps.
+    *   *Cause:* Power management. *Fix:* Battery thresholds.
+    *   *Cause:* Windows Update bug. *Fix:* Rollback or KB patch.
+
+9.  **Final Polish:**
+    *   Create a logical flow. Start with the least invasive step (Safe Mode) and move to deep dive.
+    *   Add a summary/checklist at the end for easy reference.
+
+10. **Output Generation:** (This matches the detailed response provided previously.)
+    *   *Self-Correction during drafting:* Make sure to distinguish between a "Reboot" (intentional or shutdown) and a "Loop" (unexpected restart). The user said "reboot," which could mean both. I should address unexpected restarts primarily as that implies instability.
+
+11. **Final Review:** Does this cover the "Why"? Yes, through logs and diagnostics. Is it actionable? Yes.
+
+**(Self-Correction Note):** Wait, if the computer is crashing *immediately* at login, standard troubleshooting might be hard. I should emphasize creating a Recovery Partition/PE first. I will add that to Phase 0 or 1. Let's put "Immediate Data Preservation" first.
+
+Let's organize it into: **Preparation -> Software -> Hardware -> Advanced.**
+
+Okay, ready to write the response. (Proceeds to generate the structured plan).
+
+--- response ---
+Here is a comprehensive, step-by-step plan to identify the cause of unexpected reboots on Windows 11.
+
+This guide moves from the easiest/least invasive checks to more complex hardware diagnostics.
+
+---
+
+### **Phase 0: Immediate Safety & Data Preservation**
+Before you begin troubleshooting, protect your data in case the system becomes completely unstable.
+
+1.  **Backup Important Data:** Copy critical files (Documents, Photos, Projects) to an external drive or cloud storage.
+2.  **Do Not Install New Software:** Do not install patches or drivers until the cause is found, as this can exacerbate the instability.
+3.  **Gather Logs:** If possible, look for a Blue Screen of Death (BSOD). The text at the bottom usually contains the Stop Code (e.g., `CRITICAL_PROCESS_DIED`, `PAGE_FAULT_IN_NONPAGED_AREA`). This is the biggest clue.
+
+---
+
+### **Phase 1: Observation & Information Gathering**
+*Goal: Identify if the reboot is caused by software, hardware, or power.*
+
+1.  **Analyze the "Why":**
+    *   **Black Screen:** Did it shut off instantly? (Power issue).
+    *   **Blue Screen:** Was there an error code?
+    *   **Spinning Wheel:** Is it hanging on a Windows Update?
+    *   **During Usage:** Does it happen while gaming, installing files, or idle? (Thermal/Driver).
+2.  **Check System Logs (Event Viewer):**
+    *   Press `Win + X` > **Event Viewer**.
+    *   Go to **Windows Logs** > **System**.
+    *   Look for errors or critical events near the time of the reboot.
+    *   *Look specifically for Error 41, 50, or 60.*
+3.  **Check Event Viewer for "Kernel-Power":**
+    *   These are often the source of the reboot. Check if a specific hardware driver caused a power reset event.
+
+---
+
+### **Phase 2: Software & Driver Diagnostics**
+*Goal: Rule out corrupted files, drivers, or Windows updates.*
+
+1.  **Check for Recent Updates:**
+    *   Go to **Settings** > **Windows Update**.
+    *   Check if you recently installed a driver or update before the crash. If so, try to uninstall the recent update.
+2.  **Run System File Checker (SFC):**
+    *   Open Command Prompt as Administrator.
+    *   Type: `sfc /scannow`
+    *   Wait for completion. If it finds and fixes errors, restart.
+3.  **Check for Damaged Windows Images:**
+    *   In Command Prompt (Admin), type: `DISM /Online /Cleanup-Image /RestoreHealth`
+    *   This repairs issues with the Windows operating system components.
+4.  **Driver Rollback:**
+    *   If you recently updated a device (especially graphics or chipset), go to **Device Manager**.
+    *   Right-click the device > **Update Driver** > **Roll Back Driver**.
+    *   *Focus on: Network, Graphics/Display, and Chipset.*
+5.  **Disable "Fast Startup":**
+    *   **Control Panel** > **Power Options** > **Choose what the power buttons do** > **Change settings that are currently unavailable**.
+    *   Uncheck **"Turn on fast startup"**. Save changes and restart. This often prevents hybrid sleep issues causing reboots.
+
+---
+
+### **Phase 3: Advanced Windows Troubleshooting**
+*Goal: Isolate specific Windows components.*
+
+1.  **Clean Boot:**
+    *   Press `Win + R`, type `msconfig`, hit Enter.
+    *   Go to the **Services** tab > Check **"Hide all Microsoft services"**.
+    *   Click **Disable all**.
+    *   Go to **Startup** > Open Task Manager > **Disable** all startup items.
+    *   Restart. If it runs normally, you identified a conflict (usually a 3rd party app or driver).
+2.  **Check for Malware/Rootkits:**
+    *   Some viruses cause reboots to hide their activity. Run a full scan with Windows Defender (or Malwarebytes if available).
+3.  **Windows Recovery Environment:**
+    *   If the system will not boot at all, hold `Shift` while clicking Restart in the menu.
+    *   Go to **Troubleshoot** > **Advanced Options**.
+    *   Run **Startup Repair**.
+    *   If that fails, run **Command Prompt** and check the Windows Logs.
+
+---
+
+### **Phase 4: Hardware & Physical Diagnostics**
+*Goal: Determine if it is a physical hardware failure.*
+
+1.  **Thermal Issues (Overheating):**
+    *   Download free tools like **HWMonitor** or **MSI Afterburner**.
+    *   Monitor CPU and GPU temperatures while running. If they hit 90°C-100°C, the PC may force a shutdown to protect itself.
+    *   Clean dust from fans and check that cooling pads are not obstructed.
+2.  **RAM (Memory) Check:**
+    *   Download **MemTest86**. Create a bootable USB.
+    *   Run MemTest86 for at least 4 passes.
+    *   *If it fails:* You likely have bad RAM sticks; replace them.
+3.  **Disk Health:**
+    *   Open Command Prompt (Admin) and type: `chkdsk C: /f /r`
+    *   If you see "Bad sector" errors, your drive is failing and may cause data corruption/reboots.
+4.  **Power Supply Unit (PSU):**
+    *   Is it possible the PSU is weak? If the CPU spikes to max usage (Gaming), unstable power can trigger a sudden cut-off. Try running the PC on AC power only, not battery if it has a laptop charger.
+
+---
+
+### **Phase 5: The "Nuclear" Option (Reset)**
+*Goal: Fix the system configuration.*
+
+1.  **Windows Reset:**
+    *   Go to **Settings** > **System** > **Recovery**.
+    *   Click **Reset PC** > **Keep my files** > **Remove everything** (or keep your files).
+    *   This reinstalls Windows but keeps your apps and data.
+2.  **Clean Install:**
+    *   If a reset fails, perform a "Factory Reset" using the media.
+
+---
+
+### **Summary Checklist for Documentation**
+*Keep this list open while troubleshooting to track progress:*
+
+*   [ ] BSOD Code recorded? (e.g., IRQL_NOT_LESS_OR_EQUAL)
+*   [ ] Windows Update Rollback performed?
+*   [ ] SFC / DISM runs completed?
+*   [ ] Device Manager drivers updated/rolled back?
+*   [ ] Thermal limits exceeded?
+*   [ ] Event Viewer System Logs reviewed?
+*   [ ] Fast Startup disabled?
+
+### **Common BSOD Codes & Their Causes**
+If you encounter the Blue Screen, know that these codes point directly to causes:
+*   **WHEA_UNCORRECTABLE_ERROR:** CPU hardware instability. (Fix: Overclocking? Heat?)
+*   **CRITICAL_PROCESS_DIED:** A driver hung up the system kernel. (Fix: Driver rollback).
+*   **PAGE_FAULT_IN_NONPAGED_AREA:** Memory address error. (Fix: RAM check).
+*   **INACCESSIBLE_BOOT_DEVICE:** SSD/HDD connection issue. (Fix: Check cables/SATA port).

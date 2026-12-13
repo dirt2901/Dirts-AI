@@ -1,0 +1,159 @@
+﻿--- thinking ---
+The user wants a plan to diagnose why Windows 11 is rebooting. This is a troubleshooting/IT support question, not a coding task. I should provide a clear, organized diagnostic plan.
+
+--- response ---
+# Windows 11 Reboot Cause Diagnosis Plan
+
+## Step 1: Check Event Viewer (Most Informative)
+
+```powershell
+# Open Event Viewer
+eventvwr.msc
+
+# Or via PowerShell
+Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2} -MaxEvents 50 | Select-Object TimeCreated, ProviderName, Id, Message
+```
+
+**Key logs to check:**
+- **System log** → Look for critical errors (Event IDs: 41, 1074, 6008, 1093)
+- **Application log** → Check for app crashes triggering restarts
+
+**Important Event IDs:**
+| ID | Meaning |
+|---|---|
+| 41 | Kernel power failure (unexpected shutdown) |
+| 1074 | Scheduled restart by a program |
+| 6008 | Unexpected shutdown occurred |
+| 1093 | Windows Update reboot |
+| 51 | Battery power loss (laptop) |
+| 97 | Thermal throttling/shutdown |
+
+## Step 2: Check for Scheduled Tasks & Startup Items
+
+```powershell
+# List scheduled tasks that might trigger restarts
+Get-ScheduledTask | Where-Object {$_.State -eq 'Ready' -or $_.State -eq 'Running'} | Format-List TaskName, State, NextRunTime
+
+# Check startup apps
+Get-CimInstance Win32_StartupCommand | Format-List Name, Command, Location
+```
+
+## Step 3: Check for Windows Updates
+
+```powershell
+# Check pending/recent updates
+Get-WindowsUpdateLog -Path $env:TEMP
+```
+
+Look for updates that mention "restart required" or "automatic reboot."
+
+## Step 4: Check for Overheating / Hardware Issues
+
+```powershell
+# Check system event for thermal events
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=97} -MaxEvents 10
+```
+
+**Physical checks:**
+- Run `msinfo32` → System Summary → check for hardware errors
+- Download **HWMonitor** or **CPU-Z** to check temperatures
+- Check `cmd /c powercfg /energy` for energy report
+
+## Step 5: Check Blue Screen / BSOD
+
+```powershell
+# Check for minidump files (BSOD evidence)
+dir C:\Windows\Minidump /b
+```
+
+If minidump files exist, use **WinDbg** to analyze them.
+
+## Step 6: Check Disk Health
+
+```powershell
+# Check disk errors
+chkdsk C: /f /r
+
+# Check SMART status if available
+wmic diskdrive get status
+```
+
+## Step 7: Check for Malware
+
+```powershell
+# Run Windows Defender scan
+Start-Process "MpCmdRun.exe" -ArgumentList "-Scan -ScanType 2 -ScanFull"
+
+# Or use a third-party scanner like Malwarebytes
+```
+
+## Step 8: Check for Driver Issues
+
+```powershell
+# List recently changed drivers
+Get-WmiObject -Class Win32_StartupCommand | Format-List Name, State
+
+# Check for driver issues
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=7} -MaxEvents 20
+```
+
+---
+
+## Quick Diagnostic Script
+
+Save this as `FindRebootCause.ps1` and run in PowerShell:
+
+```powershell
+Write-Host "=== Windows 11 Reboot Cause Diagnostics ===" -ForegroundColor Cyan
+
+# 1. Recent system events
+Write-Host "`n--- Recent System Events (last 30 days) ---" -ForegroundColor Yellow
+Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2} -MaxEvents 20 | 
+    Select-Object TimeCreated, Id, ProviderName, Message | 
+    Format-List
+
+# 2. Check for scheduled restart tasks
+Write-Host "`n--- Scheduled Tasks (Running/Ready) ---" -ForegroundColor Yellow
+Get-ScheduledTask | Where-Object {$_.State -in @('Ready','Running')} | 
+    Select-Object TaskName, State | 
+    Format-List
+
+# 3. Check for BSOD dumps
+Write-Host "`n--- BSOD Minidump Files ---" -ForegroundColor Yellow
+$minidumpCount = (Get-ChildItem -Path C:\Windows\Minidump -ErrorAction SilentlyContinue).Count
+Write-Host "Minidump files found: $minidumpCount"
+
+# 4. Check for thermal events
+Write-Host "`n--- Thermal Events ---" -ForegroundColor Yellow
+$thermalEvents = Get-WinEvent -FilterHashtable @{LogName='System'; Id=97} -MaxEvents 5
+Write-Host "Thermal shutdown events: $($thermalEvents.Count)"
+
+# 5. Check for Windows Update reboots
+Write-Host "`n--- Recent Windows Update Events ---" -ForegroundColor Yellow
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=1093} -MaxEvents 5 | 
+    Select-Object TimeCreated, Message | 
+    Format-List
+
+# 6. Check disk health
+Write-Host "`n--- Disk Drive Status ---" -ForegroundColor Yellow
+$disks = Get-WmiObject Win32_DiskDrive | Select-Object Model, Status | Format-List
+
+Write-Host "`n=== End of Diagnostics ===" -ForegroundColor Cyan
+```
+
+---
+
+## Common Causes Summary
+
+| Cause | Probability | How to Confirm |
+|---|---|---|
+| Windows Update | High | Check Event ID 1093 |
+| Scheduled task/restart | Medium | Check Task Scheduler |
+| Overheating | Medium | Check Event ID 97, HWMonitor |
+| BSOD/Driver crash | Medium | Check Minidump files, Event ID 41 |
+| Disk failure | Low | Check SMART, Event ID 11/12 |
+| Malware | Low | Run full scan |
+| Power supply (desktop) | Medium | Check power cables, Event ID 51 |
+| BIOS update | Low | Check BIOS version date |
+
+Start with **Step 1 (Event Viewer)** — it gives the most immediate information about *when* and *why* the reboot happened.

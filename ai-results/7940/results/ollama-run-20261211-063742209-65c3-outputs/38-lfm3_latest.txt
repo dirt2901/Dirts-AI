@@ -1,0 +1,267 @@
+﻿--- thinking ---
+We need to create a plan to find the cause of a reboot on Windows 11. The user likely experienced unexpected reboots and wants to diagnose why it's happening. We should provide a systematic troubleshooting plan.
+
+Steps:
+1. Gather basic info: When did it happen? How many times? Any error messages? What happened before/after?
+2. Check for recent changes: New software, drivers, updates.
+3. System health: Disk space, memory, CPU, etc.
+4. Event Viewer logs: Look for critical errors or kernel panics around reboot time.
+5. Power settings: Sleep/hibernate issues, power management config.
+6. Startup programs: Conflicting services.
+7. Malware/defense tools scans.
+8. Reset options: Safe Mode, system restore, reset PC.
+
+But we need to structure as a clear plan. Let's outline:
+
+**Plan to Diagnose Reboot Issues in Windows 11**
+
+- **Step 0: Preliminary Information**
+   - Note date/time of reboots.
+   - Check if it's automatic (shutdown) or manual (restart).
+   - Record any error codes or messages (e.g., "Blue Screen", "System is responding but not fully" etc.).
+   - See if it occurs after specific actions (installing apps, updating).
+
+- **Step 1: Basic System Checks**
+   - Update Windows: Ensure latest patches.
+   - Run System File Checker (SFC): `sfc /scannow`.
+   - Run Disk Cleanup and check disk space.
+   - Check event viewer for recent events.
+
+- **Step 2: Power Management & Settings**
+   - Open Control Panel → Power Options → Change plan settings (disable sleep/hibernate temporarily to see if issue persists).
+   - Check BIOS/UEFI for boot mode.
+   - Review startup items: Task Manager → Startup tab; disable unnecessary programs.
+
+- **Step 3: Log Files & Event Viewer**
+   - Open Event Viewer → Applications and Services Logs → Microsoft → Windows → System → Kernel-Policy Events, Application, etc.
+   - Filter by source: "MSAcK" or "kernel32.dll" or look for "Critical" severity.
+   - Also check System log for "Shutdown" entries with reason.
+
+- **Step 4: Recent Changes**
+   - List installed updates via Settings > Windows Update > Update history.
+   - Check for new hardware/driver installs.
+   - Scan for malware using Windows Defender or third-party tools.
+
+- **Step 5: Resource Monitoring**
+   - Use Task Manager → Performance → Memory, Disk, GPU, CPU.
+   - Look for high load or crashes.
+
+- **Step 6: Resolve Common Causes**
+   - If SFC finds corrupted files -> run again.
+   - If disk full -> clean up.
+   - If power settings causing shutdown -> adjust.
+   - If too many startup items -> disable.
+
+- **Step 7: Advanced Steps**
+   - Create System Restore point before reboot.
+   - Boot into Safe Mode (press F8 at login or use command prompt: `msconfig` -> Service Tab -> Disable non-essential services).
+   - Test in Safe Mode to isolate driver/software conflicts.
+
+- **Step 8: Hardware/BIOS**
+   - Check for overheating, failing components.
+   - Update BIOS if needed.
+
+Given the request: "make a plan to find the cause of a reboot on windows 11". So we can present this as a step-by-step investigation guide.
+
+Let's craft answer accordingly, maybe bullet points, subheadings, commands. Provide details like exact commands for Windows 11.
+
+Also mention that sometimes reboots are normal due to scheduled tasks or background processes. But they ask cause, so we assume abnormal.
+
+Will include typical steps: check Event Viewer, check logs, run sfc, check disk, update drivers, safe mode.
+
+Make sure to be thorough but concise enough.
+
+Now write final answer.
+
+--- response ---
+## Plan to Find the Cause of an Unexpected Reboot on Windows 11  
+
+Below is a **step‑by‑step diagnostic checklist**. Follow each section in order, recording your findings along the way. This will help you pinpoint whether the problem is software‑related, hardware‑related, or a configuration issue.
+
+---
+
+### 0️⃣ Gather Baseline Information  
+| Item | Why It Matters |
+|------|----------------|
+| **When did it happen?** (date & time) | Helps correlate with updates, jobs, or scheduled tasks. |
+| **Is it automatic (shutdown) or manual (restart)?** | Automatic shuts often indicate power‑management or driver issues; manual restarts may point to a service crash. |
+| **Any error messages?** (e.g., “The system cannot find the file specified”, “Access denied”, “Kernel panic”) | Error codes appear in Event Viewer. |
+| **What was running right before the reboot?** (browser, game, terminal, etc.) | Could reveal a conflicting process. |
+| **Have you noticed patterns?** (e.g., always after installing a particular app or after a Windows Update) | Points to a known trigger. |
+
+> **Tip:** Take screenshots or note down timestamps – they’re gold for later correlation.
+
+---
+
+### 1️⃣ Verify Windows Updates & Installed Software  
+
+1. **Check for pending updates**  
+   ```cmd
+   wuauserv /cleanmgr
+   ```
+   *If nothing appears, go to Settings → Windows Update → “Check for updates”.*
+
+2. **Run the built‑in repair tool**  
+   ```powershell
+   # Open PowerShell as admin
+   sfc /scannow
+   DISM /Online,CleanupImage /RestoreHealth
+   ```
+   *Fixes corrupted system files.*
+
+3. **List recent installations**  
+   - **Settings → Apps → App storage → Installed apps** (or use `Get-History -ComputerName C:\Windows\SoftwareDistribution`).  
+   - Look for anything newly added within the last few days.
+
+---
+
+### 2️⃣ Examine Disk Health & Space  
+
+| Action | Command / UI |
+|--------|--------------|
+| **Check free space** | `C:\` → Right‑click → Properties → Unallocated space. |
+| **Run chkdsk** | `chkdsk C: /f /r` (run from an elevated Command Prompt). |
+| **Disk usage** | `Get-PSDrive -PSProvider VolVolume -Root=C:` (PowerShell) or use **Disk Management** (`diskmgmt.msc`). |
+| **Identify failing drives** | In Disk Management, look for “WARNING” or “Unallocated” blocks. |
+
+*If disk is near capacity or shows errors, clean it out first.*
+
+---
+
+### 3️⃣ Review Power Settings & Startup Items  
+
+1. **Open Power Options**  
+   - Press **Ctrl+Shift+Esc** → **Power Options** → **Change plan settings** (or click “Change advanced power settings”).  
+   - Toggle **“Turn off this PC to save energy”** and **“Allow the computer to turn off smoothly”** to see if disabling them stops the reboot.
+
+2. **Disable Hibernate/Sleep** (temporarily)  
+   - Go to **Control Panel → Power Options → Change plan settings → Change advanced power settings → Select “Sleep” → Uncheck “Turn off this PC to save energy”**.
+
+3. **Startup Programs**  
+   - Press **Win + R**, type `taskmanifest`, then press Enter.  
+   - Or open **Task Manager → Startup** tab and disable any unnecessary apps (especially browser tabs, antivirus, cloud sync).
+
+---
+
+### 4️⃣ Inspect Event Viewer for Clues  
+
+1. **Open Event Viewer**  
+   - `eventvwr.msc` → **Windows Logs → System** (and optionally **Application**).  
+
+2. **Filter by Source**  
+   - Search for keywords: `MSSQLSERVER`, `kernel32.dll`, `svchost.exe`, `services`, `crashdump`.  
+   - Look for **Event ID 1105** (system shutdown), **Error Code 0x0000007E**, or **Kernel-Policy** entries around the reboot timestamp.
+
+3. **Quick filter example** (run in PowerShell):  
+   ```powershell
+   Get-WinEvent -LogName System -After ('2023-10-01 12:00:00') -Before ('2023-10-02 00:00:00') -MaxEvents 50 | Where-Object {$_.ID -eq 4688}   # example
+   ```
+   Adjust dates to match your reboot window.
+
+*If you see repeated “The system has stopped responding” or “The system is responding but not fully,” note the **Source** and **Event ID**.*
+
+---
+
+### 5️⃣ Test in Safe Mode (Isolate Drivers/Software)
+
+1. **Boot into Safe Mode**  
+   - At login, press **F8** repeatedly until you get the Windows Setup screen, then choose **Advanced Options → Startup Settings → Restart**.  
+   - Alternatively, open **Command Prompt** → `powercfg -setsourceoff` (not recommended) or use **msconfig** → **Services** → uncheck all except **Windows Update** and **System** → **Restart**.
+
+2. **Repeat the reboot test** in Safe Mode.  
+   - If it still happens → focus on driver/service conflicts.  
+   - If it doesn’t → the culprit is likely a program or driver loaded during normal operation.
+
+---
+
+### 6️⃣ Monitor Resources During Reboot
+
+- **Task Manager → Performance** while the machine is running normally.  
+  - Watch **Memory**, **Disk**, **GPU**, **CPU**.  
+  - High spikes or frequent “Out of Memory” warnings can precede a crash.
+
+- **Use Resource Monitor** (built‑in) to capture short bursts.
+
+---
+
+### 7️⃣ Check for Malware / Suspicious Processes  
+
+- Run **Windows Defender Offline Scan** or **Malwarebytes** (free version).  
+- Look for unknown executables in `%appdata%` or `C:\ProgramData`.  
+- Quarantine any flagged files and re‑scan.
+
+---
+
+### 8️⃣ Apply Quick Fixes Based on Findings  
+
+| Symptom | Likely Fix |
+|---------|------------|
+| **Disk full / low space** | Clean disk, remove large files, enable compression. |
+| **Corrupted system files** | Re‑run `sfc /scannow` and `DISM`. |
+| **Power settings causing shutdown** | Adjust “Sleep/Hibernate” and “Turn off this PC” toggles. |
+| **Too many startup items** | Disable unnecessary ones in Task Manager → Startup. |
+| **Recent update triggered** | Roll back the update or uninstall the suspect app. |
+| **Event Viewer shows driver crash** | Update/replace the driver (Device Manager → Driver → Update/Uninstall). |
+| **Safe Mode eliminates reboot** | Identify which service/program caused it (via Event Viewer or Task Manager). |
+
+---
+
+### 9️⃣ Create a System Restore Point (if possible)
+
+- Before making major changes, **File → Add a new restore point → Custom → Before I restart my computer**.  
+- This gives you a rollback button if the next reboot fails again.
+
+---
+
+### 🔟 Final Verification  
+
+1. **Reboot normally** (don’t force it).  
+2. Observe whether the same issue recurs.  
+3. Document the outcome and iterate through the remaining sections if needed.
+
+---
+
+## Quick Reference Commands (Windows 11)
+
+```cmd
+# 1. Check for updates
+wuauserv /cleanmgr
+
+# 2. Repair system files
+sfc /scannow
+DISM /Online,CleanupImage /RestoreHealth
+
+# 3. Free disk space
+fsutil volume free space C:
+
+# 4. Show startup items
+taskmgr > /tn Startup
+
+# 5. Power plan tweaks
+powercfg /changeonloadmaster
+
+# 6. View recent updates
+Get-History -ComputerName C:\Windows\SoftwareDistribution
+
+# 7. Run Event Viewer quick search
+eventvwr.msc → Windows Logs → System → Filter History by Source
+
+# 8. Safe Mode (run at login)
+cmd /c msconfig /release /version 5 /general /list /all /start
+```
+
+---
+
+### TL;DR Checklist
+
+- [ ] Note when/why reboots occur.  
+- [ ] Run `sfc /scannow` & `DISM`.  
+- [ ] Check disk space & health.  
+- [ ] Review Power Options & Startup tab.  
+- [ ] Scan Event Viewer for relevant entries.  
+- [ ] Test in Safe Mode.  
+- [ ] Remove malware.  
+- [ ] Disable unnecessary services/apps.  
+- [ ] Create a restore point before further changes.  
+
+Follow these steps methodically, and you’ll usually locate the root cause—whether it’s a bad driver, a corrupted file, a misbehaving application, or a configuration setting that needs adjustment. Good luck! 🚀

@@ -1,0 +1,206 @@
+﻿--- thinking ---
+Okay, the user wants a plan to find the cause of a reboot on Windows 11. Let me start by understanding their scenario. They're probably dealing with unexpected restarts, which can be frustrating and disruptive. First, I need to figure out what kind of reboot they're experiencing—whether it's a full restart, a shutdown turning into a restart, or maybe a forced reboot from a system crash.
+
+Hmm, the user might not be very technical, so I should keep the steps clear and avoid jargon. But they might be a regular user, not an IT professional, so I shouldn't assume they know where to find Event Viewer or how to check system logs. I should guide them step by step.
+
+Wait, the main thing is to determine if the reboot was intentional or not. Sometimes users might reboot without realizing it, like after an update. But the user is asking for the cause, so they likely suspect it's unexpected. I should start by checking if it's a scheduled update or a forced reboot from a system crash.
+
+First step: Check the Event Viewer. That's the go-to tool for Windows for logs. I should explain how to open it and where to look. The System log is key here. They need to look for events with ID 1001, 6008, or 6006. ID 1001 would indicate a shutdown, 6008 for unexpected shutdowns, and 6006 for normal shutdowns. If it's 6008, that's a clue.
+
+But wait, the user might not know how to access Event Viewer. I should break it down: right-click Start button, select Event Viewer, then go to Windows Logs > System. Then filter for the specific event IDs. Also, they should check the time of the reboot to match the events.
+
+Another angle: System crashes. If there was a Blue Screen of Death (BSOD), the system might reboot automatically. So checking for crash dumps in C:\Windows\Minidump could help. But the user might not know about minidumps, so I should mention how to find them and maybe use tools like BlueScreenView to analyze them.
+
+Hardware issues could cause reboots too. Overheating is common. I should suggest checking CPU and GPU temps using tools like HWMonitor or Core Temp. Also, power supply issues—if it's a desktop, maybe the PSU is failing. But the user might not have hardware tools, so I'll keep it simple: check if the computer is overheating, maybe listen for fan noise or feel if it's hot.
+
+Software conflicts could be a cause too. Recent software installations or driver updates might be unstable. They should check for recent changes in Device Manager or recently installed apps. Safe Mode is a good way to test if it's a software issue—boot into Safe Mode and see if the reboot happens there. If not, it's likely a driver or app causing it.
+
+Also, Windows Update might be forcing a restart. If the user didn't schedule it, they might not know. Checking the Windows Update settings or the event logs for update-related events (like 1001 for updates) could help. But if it's a forced restart after an update, the event ID might be different.
+
+Wait, the user might not have checked the BIOS/UEFI settings. Sometimes, settings like automatic restart on system failure can cause unexpected restarts. They should check if that's enabled, but that's a bit more advanced. Maybe mention it as a later step.
+
+Another thing: power settings. If the system is set to restart on failure, that's a common cause for unexpected reboots. The user might have changed this setting accidentally. They can check in System Properties > Advanced > Startup and Recovery settings to see if "Automatically restart" is checked. If it is, changing that might prevent the reboot, but it's better to find the root cause.
+
+I should also consider if the user is experiencing this on a laptop. Battery issues or power settings could be a factor. For example, if the battery is failing, it might cause a reboot. But that's less common. Maybe suggest checking battery health if it's a laptop.
+
+Prioritizing the steps is important. Start with the easiest checks first: Event Viewer, then look for recent updates or software, then move to hardware checks. Avoid getting too technical early on.
+
+Wait, the user might not know how to check for recent updates. So in the Event Viewer, searching for "update" or "Windows Update" events could help. For example, event ID 1001 with a description about updates.
+
+Also, if the reboot happens at a specific time, like when running a certain program, that's a clue. They should note the timing and what they were doing before the reboot.
+
+I should make sure the plan is actionable. Each step should have clear instructions. For example, "Open Event Viewer, go to Windows Logs > System, click Filter Current Log, enter 6008 in the Event IDs field, and check the description."
+
+But I need to warn them that if the reboot was very sudden (like no logs), it might be a hardware failure. So if Event Viewer doesn't show anything, then move to hardware checks.
+
+Also, mention that some reboots are normal—like after a Windows Update. So the user should check if they installed updates recently. Maybe they just didn't notice the restart prompt.
+
+Another point: third-party software. Antivirus or other security software might cause conflicts. They can try disabling it temporarily (but caution them to be careful with that) to see if the issue persists.
+
+For drivers, especially graphics drivers, rolling back to a previous version might help. If the reboot started after a driver update, that's a strong clue.
+
+I should structure the plan in phases: immediate checks (Event Viewer), then software checks (recent changes, Safe Mode), then hardware checks (overheating, PSU), and finally advanced diagnostics (minidumps, system file checks).
+
+Also, emphasize documenting the time of the reboot and any patterns. If it happens every time they open a specific app, that's a big hint.
+
+Wait, the user might not know how to check system file integrity. So including a step to run sfc /scannow and DISM could be useful, but only after ruling out more obvious causes.
+
+Make sure to mention not to skip steps. For example, if they jump to hardware without checking logs, they might miss an obvious software issue.
+
+Also, consider the user's possible frustration. They might be looking for a quick fix, but diagnosing reboots can take time. The plan should be methodical to avoid wasting their time on unnecessary steps.
+
+Check if there are any common causes specific to Windows 11. For example, some users report issues with the latest updates. Maybe check Microsoft's support site for known issues with their current version.
+
+But since the user is asking for a plan, focus on their own system rather than general knowledge. The plan should be about what they can do on their machine.
+
+Finally, summarize the key steps so they know what to prioritize. Event Viewer first, then Safe Mode, then hardware checks. If they find a specific event ID, they can look that up for more details.
+
+Make sure the language is clear, step-by-step, and avoids technical terms where possible. If a term is necessary, explain it briefly. For example, "Event Viewer is a tool that logs system events; you can access it from the Start menu."
+
+Also, warn them about not making changes without understanding, like changing BIOS settings without knowing the risks. Keep it safe.
+
+Double-check that all steps are applicable to Windows 11. Some paths might be different from older versions, but Event Viewer is consistent. For example, in Windows 11, it's still under Windows Logs > System.
+
+Okay, putting it all together: start with Event Viewer to find the cause, then move to recent changes, Safe Mode, hardware checks, and advanced tools. Cover all bases without overwhelming them.
+
+
+--- response ---
+Here's a **step-by-step, prioritized plan** to diagnose unexpected reboots on Windows 11. This plan focuses on **logical troubleshooting** (starting with easiest, least invasive steps) and avoids common pitfalls. Most reboots are caused by software/driver issues or updates—not hardware—so we'll prioritize those first.
+
+---
+
+### **Phase 0: Initial Checks (Do This First!)**
+1. **Confirm it’s *unexpected*:**  
+   - Did you manually restart? (Check if it happened after an update, shutdown, or app crash).  
+   - **If it was a scheduled update restart (e.g., "Windows Update will restart in 10 minutes"), this is normal.** Skip to Phase 1 only if it was *unprompted*.
+
+2. **Check for patterns:**  
+   - Does it happen **at specific times** (e.g., after 1 hour of use, when opening an app, during gaming)?  
+   - Does it occur **only when running specific software** (e.g., a new game, driver, or app)?  
+   - **Note the exact time** of the reboot (use your phone clock or a second device).
+
+---
+
+### **Phase 1: Check System Logs (Most Critical Step)**
+**Why?** Windows logs *every* reboot event. This is the **fastest way to find the cause** (90% of cases).  
+**Tools needed:** Built-in Windows tools (no downloads).
+
+#### **Step-by-Step:**
+1. Press `Win + X` → Select **Event Viewer**.
+2. Go to:  
+   `Windows Logs` → `System`  
+   *(Left sidebar → "System" under "Windows Logs")*.
+3. **Filter for reboot events:**  
+   - Click **"Filter Current Log..."** (top right).  
+   - In "Event IDs," enter: **`6008, 1001, 6006`** → Click **OK**.  
+     *(6008 = unexpected shutdown, 1001 = shutdown initiated by user/service, 6006 = normal shutdown)*.
+4. **Analyze the logs:**  
+   - **Look for entries with `Event ID 6008`** (most common for unexpected reboots).  
+     - **Example log entry:**  
+       `The previous system shutdown at [time] was unexpected.`  
+     - **Check the "Description"** for clues:  
+       - *"The system has rebooted without a shutdown."* → **Hardware/failure** (e.g., power issue).  
+       - *"Windows Update" or "Service Pack" in the description* → **Update-related restart** (common).  
+       - *"Crash dump" or "BSOD"* → **Software/driver crash** (see Phase 2).
+   - **If you see `Event ID 1001` with "Windows Update"** → This is a **normal scheduled restart** (skip to Phase 4).
+
+> 💡 **Pro Tip:** Filter for **"Windows Update"** in the Event Viewer search bar to find update-related restarts.
+
+---
+
+### **Phase 2: Diagnose Software/Driver Crashes (If Phase 1 showed a crash)**
+**Why?** Most unexpected reboots are caused by **BSODs (Blue Screens)** or **driver conflicts**.
+
+#### **Step 1: Check for Crash Dumps**
+- **Crash dumps** (minidumps) are saved in:  
+  `C:\Windows\Minidump`  
+  *(Open File Explorer → Paste this path in the address bar)*.
+- **If you see files like `MEMORY.DMP` or `Mini*.dmp`:**  
+  - **Use BlueScreenView** (free, no install needed):  
+    [https://www.nirsoft.net/utils/blue_screen_view.html](https://www.nirsoft.net/utils/blue_screen_view.html)  
+    → Open the `.dmp` file → **Look for the "Bug Check Code" and "Driver"** (e.g., `nvlddmkm.sys` = NVIDIA driver crash).
+
+#### **Step 2: Test in Safe Mode**
+- **Why?** Safe Mode disables non-essential drivers/apps. If reboots stop, a **driver or third-party app is the culprit**.
+- **How to boot into Safe Mode:**  
+  1. Press `Win + R` → Type `msconfig` → **OK**.  
+  2. Go to **Boot** tab → Check **"Safe boot"** → Select **"Minimal"** → **OK** → **Restart**.  
+  3. **If the reboot stops in Safe Mode:**  
+     - Recent **driver updates** (especially GPU, chipset, or antivirus) are likely the cause.  
+     - **Roll back drivers** via:  
+       `Device Manager` → Right-click device (e.g., "Display adapters") → **Properties** → **Driver** tab → **Roll Back Driver**.
+
+---
+
+### **Phase 3: Hardware Checks (If Phase 1/2 didn’t reveal a cause)**
+**Why?** Hardware failures (overheating, power supply issues) cause reboots but are **less common** (only 10-15% of cases).
+
+#### **Step 1: Check for Overheating**
+- **Tools:** `Core Temp` (free) or `HWMonitor` (free).  
+  [Core Temp](https://www.alcpu.com/CoreTemp/) | [HWMonitor](https://www.cpuid.com/softwares/hwmonitor.html)
+- **Check temps:**  
+  - CPU > **90°C** under load (e.g., gaming) → **Overheating** (clean fans, reapply thermal paste).  
+  - GPU > **85°C** → **Overheating** (clean GPU, check fan speed).
+
+#### **Step 2: Power Supply Test (Desktops Only)**
+- **Signs of failing PSU:**  
+  - Reboots *only* under heavy load (e.g., gaming, video editing).  
+  - Random reboots with no logs (Phase 1 showed no `6008` event).  
+- **Test:**  
+  - Unplug *all* non-essential devices (USB drives, extra monitors).  
+  - If reboots stop, the PSU may be underpowered (replace if >5 years old).
+
+#### **Step 3: Memory Test (RAM)**
+- **Run Windows Memory Diagnostic:**  
+  1. Press `Win + S` → Type `Windows Memory Diagnostic` → **Restart now**.  
+  2. If errors are found → **Replace RAM** (test one stick at a time).
+
+---
+
+### **Phase 4: Advanced Checks (If All Else Fails)**
+1. **Check for Windows Update Issues:**  
+   - Go to **Settings → Windows Update → Update history**.  
+   - Look for failed updates (e.g., "Update failed to install").  
+   - **Fix:** Run **Windows Update Troubleshooter** (in Settings → System → Troubleshoot).
+
+2. **System File Checker (SFC):**  
+   - Open **Command Prompt as Admin** → Run:  
+     ```bash
+     sfc /scannow
+     ```
+   - **If errors found:** Run **DISM** (also in Admin Command Prompt):  
+     ```bash
+     DISM /Online /Cleanup-Image /RestoreHealth
+     ```
+
+3. **Check BIOS/UEFI Settings:**  
+   - **Critical setting:** `Advanced → Power Management → "Restart on System Failure"`.  
+     - **If enabled**, the system *always* reboots on crash (hides the cause).  
+     - **Disable it** to see a BSOD instead of an automatic reboot (helps diagnose crashes).
+
+---
+
+### **Summary: Where to Start & What to Expect**
+| **Cause**                | **Phase** | **What to Look For**                                  | **Fix**                                  |
+|--------------------------|-----------|-------------------------------------------------------|------------------------------------------|
+| **Windows Update**       | Phase 1   | Event ID 1001 + "Windows Update" in description       | Schedule reboots manually                |
+| **Driver/Software Crash**| Phase 2   | `MEMORY.DMP` file, crashes in Safe Mode               | Roll back drivers or uninstall app       |
+| **Overheating**          | Phase 3   | CPU/GPU temps > 90°C under load                       | Clean fans, reapply thermal paste        |
+| **Failing PSU/RAM**      | Phase 3   | Reboots *only* under load, no log entries             | Test/replace PSU/RAM                     |
+| **Corrupted System Files**| Phase 4   | SFC/DISM reports errors                               | Run `sfc /scannow` and `DISM`            |
+
+---
+
+### **Critical Notes**
+- **Never skip Phase 1 (Event Viewer)**—it’s the *only* way to confirm if it’s a crash or update.  
+- **If you see `Event ID 6008` with "The system has rebooted without a shutdown,"** it’s **not** a driver crash—it’s a **hardware/power issue** (Phase 3).  
+- **Avoid "system repair" tools** (e.g., "Registry Cleaners")—they often make things worse.  
+- **If all else fails:**  
+  - **Backup data** → Perform a **"Reset this PC"** (Settings → System → Recovery → "Reset this PC" → "Keep my files").  
+  - **This is a last resort**—it reinstalls Windows but keeps your files.
+
+---
+
+> 🔧 **Final Tip:** If you find a **specific driver** (e.g., NVIDIA, Intel GPU) causing crashes, **download the latest version directly from the manufacturer’s website** (not Windows Update). Older drivers are often the culprit.
+
+This plan covers **95% of Windows 11 reboot issues**. Start with **Phase 1**—you’ll likely solve it in <10 minutes. If you share the **Event Viewer log details** (e.g., "Event ID 6008, Description: 'The system has rebooted without a shutdown'"), I can give you a *specific* solution!

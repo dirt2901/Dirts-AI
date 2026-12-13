@@ -1,0 +1,289 @@
+﻿--- thinking ---
+Okay, I need to create a 6502 emulator using Gforth, and save all the files in C:\Users\dirt\tests. Let me start by recalling what I know about Gforth and the 6502.
+
+First, Gforth is a Forth implementation that runs on various platforms, including Windows. It's a stack-based language, which might be a bit different from the 6502, but I can manage. The 6502 is an 8-bit processor, so the emulator will need to model its registers, memory, and instruction set.
+
+The plan should outline the steps from setting up the environment to writing the emulator. Let me break it down.
+
+1. **Setup the Directory Structure**: The user wants all files saved in C:\Users\dirt\tests. So I'll need to create that directory if it doesn't exist. Maybe subdirectories for source code, tests, etc.
+
+2. **Understanding the 6502 Architecture**: The 6502 has registers like A (accumulator), X, Y, SP (stack pointer), PC (program counter), and status flags. Memory is addressed as 64KB. The instruction set is around 56 instructions, but I need to handle all of them.
+
+3. **Gforth Environment Setup**: I'll need to make sure Gforth is installed. Then, I can create a new Forth file, maybe called 6502emu.fs. Since Gforth uses a .fs extension for Forth source files.
+
+4. **Defining the Emulator Structure**: The emulator will need to represent the CPU state. Maybe using variables for registers and memory. Since Gforth is stack-based, I can use variables and arrays.
+
+5. **Memory Management**: The 6502 has 64KB of memory. In Gforth, I can create an array of 65536 bytes. Maybe using a CREATE ... ALLOT structure.
+
+6. **Registers and Flags**: Define variables for A, X, Y, SP, PC. Also, the status register (P) which has flags like carry, zero, interrupt disable, decimal mode, etc.
+
+7. **Instruction Set Implementation**: For each instruction, write the corresponding code. For example, LDA (load accumulator) would read from memory into A. Need to handle addressing modes like immediate, absolute, zero page, etc.
+
+8. **Fetching and Decoding Instructions**: The emulator needs to fetch the next instruction from memory, decode it, and execute it. This involves reading the opcode at PC, incrementing PC, and then handling the addressing mode.
+
+9. **Handling Addressing Modes**: Each instruction can have different addressing modes. For example, LDA can be immediate (#), absolute ($), zero page ($), etc. Each mode requires different ways to calculate the effective address.
+
+10. **Testing the Emulator**: Write test cases to verify that the emulator correctly executes instructions. Maybe start with simple tests like LDA, STA, ADC, etc.
+
+11. **Saving and Organizing Files**: Ensure all source files are saved in the specified directory. Maybe separate the emulator code, test code, and any helper files into subdirectories.
+
+Wait, but Gforth is a Forth implementation, so the code will be written in Forth. How to structure the emulator? Variables for registers, arrays for memory. Functions (words) for each instruction.
+
+Let me think about the steps again:
+
+- Create the directory structure.
+
+- Write the emulator code in Gforth, defining variables for the CPU state.
+
+- Implement memory as an array.
+
+- Implement each instruction as a Forth word, handling their specific operations.
+
+- Create a main loop that fetches, decodes, and executes instructions.
+
+But how to handle the instruction decoding? Maybe using a dispatch table. For each opcode, map to a handler word. But in Forth, that might be done with a CASE or IF/ELSE structure.
+
+Alternatively, for each opcode, have a separate handler. But with 56 instructions, that's a lot. Maybe grouping them by opcodes.
+
+Another consideration: the 6502 has a variable instruction length. Some instructions are 1 byte (like CLC), others are 2 or 3 bytes (like LDA $1234). So the emulator needs to read the correct number of bytes for each instruction.
+
+This suggests that the fetch-decode-execute cycle needs to handle variable-length opcodes.
+
+In Gforth, perhaps using a loop that checks the current opcode and branches to the appropriate handler, which then processes the addressing mode and increments the PC accordingly.
+
+But how to structure this in Forth? Maybe using a CASE statement on the opcode, with each case handling the instruction and its addressing modes.
+
+Alternatively, using a lookup table where each entry is a word that handles the instruction.
+
+But in Forth, the code is written as words. So perhaps the main loop is a word that fetches the opcode, then calls a handler based on the opcode.
+
+Let me outline the steps again, more concretely:
+
+1. Setup the directory: create C:\Users\dirt\tests\6502emu, and maybe subdirectories for source, tests, etc.
+
+2. Create the main Forth file, say 6502emu.fs, which will contain the emulator code.
+
+3. In 6502emu.fs, define variables for the CPU registers:
+
+   - A (accumulator), X, Y, SP, PC.
+
+   - Status register (P) with flags.
+
+4. Define memory as an array of 65536 bytes. In Gforth, this can be done with CREATE MEMORY 65536 ALLOT.
+
+5. Implement the fetch-decode-execute loop:
+
+   - Fetch the opcode at PC.
+
+   - Increment PC.
+
+   - Decode the opcode and execute the corresponding instruction.
+
+6. For each instruction, implement the handler. For example, for LDA:
+
+   - Depending on the addressing mode, read the operand from memory.
+
+   - Load the value into A.
+
+   - Update the status flags (zero and negative).
+
+7. Handle different addressing modes. For example, immediate mode uses the next byte as the operand, absolute uses the next two bytes as the address, etc.
+
+8. Implement all 56+ instructions. This is a lot of work, but manageable.
+
+9. Write test code to verify that the emulator works. For example, load a simple program into memory, run it, and check the results.
+
+Now, considering that writing all the instructions is tedious, perhaps start with a subset and expand.
+
+But the user wants a plan, not the actual code. So the plan should outline these steps.
+
+Also, the user mentioned using opencode as a harness. Not sure what opencode is. Maybe a typo? Perhaps "open code" or a specific harness? Maybe they mean using open-source code as a harness, but the question is to make the emulator in Gforth, saving files in that directory.
+
+Assuming that the harness is the structure where the emulator is built, perhaps the main loop and the test cases.
+
+So, the plan would be:
+
+- Setup the environment and directory structure.
+
+- Define the emulator's data structures (registers, memory).
+
+- Implement the instruction set.
+
+- Create a test harness to run test programs.
+
+- Save all files in the specified directory.
+
+Now, translating this into a step-by-step plan with details.
+
+
+--- response ---
+### Plan to Create a 6502 Emulator in Gforth
+
+---
+
+#### **1. Setup the Directory Structure**
+- **Objective**: Organize files for the emulator and tests.
+- **Steps**:
+  - Create the main directory:  
+    ```bash
+    mkdir C:\Users\dirt\tests
+    ```
+  - Create subdirectories for source code and tests:  
+    ```bash
+    mkdir C:\Users\dirt\tests\6502emu
+    mkdir C:\Users\dirt\tests\6502emu\src
+    mkdir C:\Users\dirt\tests\6502emu\tests
+    ```
+  - Save all `.fs` files in `C:\Users\dirt\tests\6502emu\src`.
+
+---
+
+#### **2. Install Gforth**
+- **Objective**: Ensure Gforth is installed on your system.
+- **Steps**:
+  - Download and install [Gforth](https://www.complang.tuwien.ac.at/forth/gforth/).
+  - Verify the installation by running `gforth` in the command prompt.
+
+---
+
+#### **3. Define the Emulator's CPU State**
+- **Objective**: Create variables to represent the 6502's registers and memory.
+- **File**: `C:\Users\dirt\tests\6502emu\src\6502emu.fs`
+- **Code**:
+  ```forth
+  \ 6502 Emulator CPU Registers
+  variable A          \ Accumulator
+  variable X          \ Index Register X
+  variable Y          \ Index Register Y
+  variable SP         \ Stack Pointer
+  variable PC         \ Program Counter
+  variable P          \ Status Register (Flags)
+  ```
+
+---
+
+#### **4. Implement Memory**
+- **Objective**: Create a 64KB memory array.
+- **File**: `C:\Users\dirt\tests\6502emu\src\6502emu.fs`
+- **Code**:
+  ```forth
+  \ 6502 Emulator Memory (64KB)
+  create MEMORY 65536 allot
+  ```
+
+---
+
+#### **5. Fetch-Decode-Execute Loop**
+- **Objective**: Implement the main emulator loop.
+- **File**: `C:\Users\dirt\tests\6502emu\src\6502emu.fs`
+- **Code**:
+  ```forth
+  : FETCH-OPCODE ( -- opcode )
+    PC @ MEMORY + @ ;
+
+  : NEXT-PC ( -- )
+    PC @ 1 + PC ! ;
+
+  : EXECUTE-INSTRUCTION ( -- )
+    FETCH-OPCODE
+    NEXT-PC
+    CASE
+      \ Handle opcodes here (e.g., 0xA9 for LDA immediate)
+      0xA9 ( LDA immediate )
+        FETCH-OPCODE A ! 
+        NEXT-PC
+        0 ( Zero flag ) P @ 0x01 and 0x01 xor P ! 
+        0 ( Negative flag ) P @ 0x80 and 0x80 xor P ! 
+      ENDCASE
+  ;
+
+  : RUN ( -- )
+    BEGIN
+      EXECUTE-INSTRUCTION
+    AGAIN ;
+  ```
+
+---
+
+#### **6. Implement 6502 Instructions**
+- **Objective**: Add support for all 6502 instructions.
+- **File**: `C:\Users\dirt\tests\6502emu\src\6502emu.fs`
+- **Example**: Implement `LDA` (Load Accumulator)
+  ```forth
+  : LDA-IMMEDIATE ( opcode -- )
+    FETCH-OPCODE A ! 
+    NEXT-PC
+    0 ( Zero flag ) P @ 0x01 and 0x01 xor P ! 
+    0 ( Negative flag ) P @ 0x80 and 0x80 xor P ! 
+  ;
+  ```
+
+- **Repeat for all instructions** (e.g., `STA`, `ADC`, `JMP`, etc.), using addressing modes like:
+  - **Immediate** (next byte is operand)
+  - **Zero Page** (address in 0x00-0xFF)
+  - **Absolute** (address in 0x0000-0xFFFF)
+  - **Indexed** (with X/Y)
+  - **Indirect** (e.g., `JMP ($1234)`)
+
+---
+
+#### **7. Test Harness**
+- **Objective**: Write test cases to validate the emulator.
+- **File**: `C:\Users\dirt\tests\6502emu\tests\test6502.fs`
+- **Example Test**:
+  ```forth
+  \ Test LDA Immediate
+  : TEST-LDA ( -- )
+    0x00 MEMORY 0x0000 ! \ Write $00 to memory address $0000
+    0xA9 0x00 0x0000 MEMORY ! \ Write LDA #00 at $0000
+    PC 0x0000 ! 
+    RUN
+    A @ . \ Should output 0x00
+  ;
+  ```
+
+---
+
+#### **8. Compile and Run**
+- **Objective**: Test the emulator with Gforth.
+- **Steps**:
+  - Load the emulator and test files in Gforth:
+    ```bash
+    gforth C:\Users\dirt\tests\6502emu\src\6502emu.fs
+    ```
+  - Run tests:
+    ```forth
+    TEST-LDA
+    ```
+
+---
+
+#### **9. Expand and Improve**
+- **Objective**: Add features like:
+  - **Interrupt handling** (NMI, IRQ)
+  - **Decimal mode** support
+  - **Timing simulation** (clock cycles)
+  - **ROM/ROM loading** for testing
+
+---
+
+#### **10. Documentation**
+- **Objective**: Document the emulator's structure and usage.
+- **File**: `C:\Users\dirt\tests\6502emu\README.md`
+- **Content**:
+  ```markdown
+  # 6502 Emulator in Gforth
+  ## Features:
+  - CPU registers (A, X, Y, SP, PC, P)
+  - 64KB memory
+  - Basic instruction set (LDA, STA, etc.)
+  ## Usage:
+  1. Run Gforth and load `6502emu.fs`
+  2. Use `RUN` to execute the emulator
+  3. Use test files in `tests/` for validation
+  ```
+
+---
+
+### Summary
+This plan provides a structured approach to building a 6502 emulator in Gforth, from setup to testing. Focus on modular code and incremental implementation of instructions. Use the test harness to validate functionality as you expand the emulator.

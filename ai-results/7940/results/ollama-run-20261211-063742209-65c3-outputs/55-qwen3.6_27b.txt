@@ -1,0 +1,204 @@
+﻿--- thinking ---
+Here's a thinking process:
+
+1.  **Understand User Goal:** The user wants a plan to find the cause of a reboot on Windows 11.
+2.  **Identify Key Areas to Investigate:** Windows reboots can be caused by various factors: hardware failures, driver issues, OS corruption, malware, power issues, thermal throttling/shutdowns, Windows Update, or user/config issues.
+3.  **Determine Systematic Approach:** A good troubleshooting plan should be structured, logical, and progressive (from quick/easy checks to advanced diagnostics). It should cover:
+   - Immediate/preliminary checks
+   - Log analysis (Event Viewer, Reliability Monitor)
+   - Hardware diagnostics
+   - Software/driver checks
+   - Advanced/forensic methods
+   - Prevention/mitigation
+4.  **Draft the Plan (Mental Refinement):**
+   *Phase 1: Gather Initial Information*
+   - When did it happen? (Recent, frequent, random, under load?)
+   - Any error messages/blue screen?
+   - What was the system doing?
+   - Check power/thermal conditions
+   *Phase 2: Built-in Windows Diagnostics*
+   - Reliability Monitor (easy GUI)
+   - Event Viewer (System & Application logs, filter for Critical/Error/Warning around reboot time)
+   - Look for specific Event IDs (41, 1074, 6006, 6008, 1001)
+   *Phase 3: Deep Dive into Logs*
+   - Understand Event ID 41 (Kernel-Power) - usually means unexpected shutdown
+   - Check for BSOD memory dumps
+   - Review Windows Update, Driver, or Service logs
+   *Phase 4: Hardware & Power Checks*
+   - Test RAM (Windows Memory Diagnostic, MemTest86)
+   - Check storage (CHKDSK, S.M.A.R.T.)
+   - Monitor temps (HWMonitor, Core Temp)
+   - Test PSU/power supply (if possible, or check for power-related events)
+   - Update/roll back drivers, especially GPU, chipset, storage
+   *Phase 5: Advanced/Forensic*
+   - Analyze dump files (BlueScreenView, WinDbg)
+   - Check for malware
+   - Test with Clean Boot / Safe Mode
+   - BIOS/UEFI settings & updates
+   *Phase 6: Documentation & Prevention*
+   - Log findings
+   - Set up proactive monitoring
+   - Apply fixes & verify stability
+5.  **Structure the Output:** Make it clear, actionable, and professional. Use phases/steps, include specific commands/tools, explain *why* each step matters, and provide troubleshooting logic (if X, then Y). Add safety warnings where appropriate (e.g., dump file analysis, BIOS updates).
+6.  **Self-Correction/Refinement during drafting:**
+   - *Event IDs:* Make sure I list the most relevant ones for reboots: 41 (Kernel-Power), 1074 (planned), 6006/6008 (shutdown/startup), 1001 (BugCheck). Explain them briefly.
+   - *Tools:* Recommend built-in tools first, then third-party if needed. Emphasize safety.
+   - *Structure:* Use clear phases. Add a decision tree/logic flow implicitly.
+   - *Windows 11 specifics:* Mention Fast Startup, Windows Update, Core Isolation/Memory Integrity, newer telemetry features.
+   - *Actionable:* Provide exact steps (e.g., how to open Event Viewer, filter logs, run commands).
+   - *Warning:* Note that some steps require admin rights, and BIOS/driver changes carry risk.
+7.  **Final Output Generation:** (Mental walkthrough matches the refined structure. I'll now produce the response.) 
+   Structure:
+   - Overview/Approach
+   - Phase 1: Quick Info & Context
+   - Phase 2: Windows Native Diagnostics
+   - Phase 3: Log Deep Dive (Event IDs)
+   - Phase 4: Hardware & Power Validation
+   - Phase 5: Software, Drivers & OS Integrity
+   - Phase 6: Advanced Analysis (Dump Files)
+   - Phase 7: Stabilization & Monitoring
+   - Pro Tips & Windows 11 Specifics
+   - Decision Flow/Next Steps
+   Ensure tone is technical but accessible, step-by-step, and safe. Include commands, tools, and interpretation guidance.✅
+
+--- response ---
+Here’s a structured, step-by-step troubleshooting plan to identify the root cause of an unexpected reboot on Windows 11. It progresses from quick checks to deep diagnostics, minimizing risk while maximizing data collection.
+
+---
+### 🔍 **Phase 1: Gather Context & Immediate Checks**
+*Goal: Narrow the scope before diving into logs.*
+1. **Note the pattern:**
+   - Frequency (once, daily, under load, idle, after updates?)
+   - Timing (after boot, during gaming/video, overnight, after sleep?)
+   - Any visible error, BSOD, flicker, or beep before reboot?
+2. **Check power & environment:**
+   - Is the system plugged into a stable outlet/UPS? (Laptop: test on battery vs charger)
+   - Any recent power surges, tripped breakers, or peripheral unplug events?
+3. **Disable Fast Startup temporarily:**
+   - `Settings > System > Power & battery > Additional power settings > Choose what power buttons do > Change unavailable settings > Uncheck "Turn on fast startup"`
+   - *Why:* Fast Startup can mask shutdown/reboot causes and prevent clean dump generation.
+
+---
+### 📊 **Phase 2: Use Windows Built-in Diagnostics**
+*Goal: Get a quick, user-friendly overview of system stability.*
+1. **Reliability Monitor:**
+   - Press `Win + R`, type `perfmon /rel`, press Enter.
+   - Look at the date of the reboot. Note severity (Critical/Error), source, and description.
+2. **System Information & Last Boot Time:**
+   - Press `Win + R`, type `msinfo32`, check `System Boot Time` to confirm exact restart time.
+
+---
+### 📜 **Phase 3: Event Viewer Deep Dive**
+*Goal: Pinpoint the exact moment and trigger of the reboot.*
+1. Open **Event Viewer** (`eventvwr.msc`)
+2. Navigate to: `Windows Logs > System`
+3. Filter by **Critical** & **Error** around the reboot timestamp.
+4. **Key Event IDs to investigate:**
+   | ID | Source | Meaning | Action |
+   |----|--------|---------|--------|
+   | `41` | `Kernel-Power` | Unexpected shutdown (power loss, crash, or thermal) | Check for prior errors, dump files, or hardware logs |
+   | `1074` | `User32` or `ServiceControl` | Planned restart (update, user, or service) | Review `Process Name` to see what triggered it |
+   | `6008` | `EventLog` | Improper shutdown | Usually follows ID 41; indicates OS didn't shut down cleanly |
+   | `1001` | `BugCheck` | BSOD recorded | Look for `BugCheckCode` and dump path |
+   | `153` | `nvlddmkm`/`amdkmdag`/`Intel` | GPU driver crash/reset | Often causes black screen → reboot |
+   | `4687`/`4624` | `Security` | Process shutdown/logon (less relevant but useful context) |
+5. **Export logs** for offline analysis: Right-click `System > Save All Events As...`
+
+---
+### 🛠️ **Phase 4: Hardware & Power Validation**
+*Goal: Rule out physical or power-related failures.*
+1. **Thermal Check:**
+   - Use `HWMonitor`, `Core Temp`, or manufacturer tool (Armoury Crate, Dragon Center, etc.)
+   - Reboots under load with CPU/GPU >90°C often indicate thermal throttling or PSU strain.
+2. **Memory Test:**
+   - Built-in: `Windows Memory Diagnostic` (`mdsched.exe`) → Restart & check results next boot.
+   - Better: `MemTest86` (bootable USB) → Run ≥2 full passes.
+3. **Storage Health:**
+   - Open `File Explorer > This PC > Drive Properties > Tools > Check`
+   - Or run in Admin CMD: `chkdsk /f /r C:` (schedule for next reboot)
+   - Check S.M.A.R.T. with `CrystalDiskInfo`
+4. **Power Supply & Peripherals:**
+   - Unplug non-essential USB devices, docks, external drives.
+   - If desktop: test with known-good PSU if possible. Look for coil whine, clicking, or burning smells.
+5. **BIOS/UEFI:**
+   - Update to latest stable version.
+   - Reset to defaults, then re-enable only necessary features (XMP/EXPO, C-states, power management).
+   - Disable `Fast Boot` in BIOS temporarily.
+
+---
+### 💻 **Phase 5: Software, Drivers & OS Integrity**
+*Goal: Identify software conflicts or corruption.*
+1. **Driver Rollback/Update:**
+   - Focus on: GPU, chipset, storage (NVMe/SATA), network, power management.
+   - Avoid "driver updater" tools. Use OEM or manufacturer sites.
+2. **Windows Update History:**
+   - `Settings > Windows Update > Update history > Uninstall updates`
+   - Note if reboots started after a specific cumulative/feature update.
+3. **System File & Image Repair:**
+   - Run Admin CMD/PowerShell:
+     ```cmd
+     sfc /scannow
+     DISM /Online /Cleanup-Image /RestoreHealth
+     ```
+4. **Clean Boot Test:**
+   - `Win + R > msconfig > General > Selective startup > Uncheck "Load startup items"`
+   - `Services tab > Hide all Microsoft services > Disable all > OK > Restart`
+   - If stable, re-enable services/applications in batches to isolate the culprit.
+5. **Malware/Security Scan:**
+   - Full scan with Windows Defender + `Malwarebytes Free` (boot-time threats can cause forced reboots)
+
+---
+### 🕵️ **Phase 6: Crash Dump Analysis (If BSOD/Kernel Crash)**
+*Goal: Decode what actually crashed the kernel.*
+1. **Verify Dump Settings:**
+   - `System Properties > Advanced > Startup & Recovery > Settings`
+   - Ensure `Write debugging information` = `Small memory dump (256 KB)` or `Automatic`
+   - Path: `%SystemRoot%\Minidump\` or `MEMORY.DMP` in `C:\Windows`
+2. **Analyze with BlueScreenView (NirSoft):**
+   - Free, GUI-based. Highlights driver/module that caused the crash.
+3. **Advanced: WinDbg Preview (Microsoft Store):**
+   - Open `.dmp` file, run `!analyze -v`
+   - Look for `MODULE_NAME`, `IMAGE_NAME`, `STACK_TEXT`
+   - Common culprits: `ntoskrnl.exe` (kernel), `dxgkrnl.sys` (GPU/display), `storport.sys` (storage), `wdf01000.sys` (driver framework)
+
+---
+### 🛡️ **Phase 7: Stabilize & Monitor**
+*Goal: Prevent recurrence and verify fix.*
+1. Apply identified fix (update driver, disable feature, replace hardware, patch OS, etc.)
+2. Re-enable Fast Startup only after confirming stability.
+3. Set up proactive monitoring:
+   - Task Scheduler: Run `sfc /scannow` weekly
+   - Enable `Windows Reliability` alerts
+   - Use `HWiNFO64` for temp/voltage logging during stress tests
+4. Stress test if load-related: `OCCT`, `Prime95`, or `FurMark` (monitor temps & stability)
+
+---
+### 🧭 Quick Decision Flow
+| Symptom/Clue | Likely Cause | Next Step |
+|--------------|--------------|-----------|
+| Event 41 + no prior errors | Power loss, PSU failure, thermal shutdown, or hardware fault | Check temps, test RAM/storage, inspect PSU/cables |
+| Event 1074 with `svchost.exe` or `WindowsUpdate` | Forced update reboot | Review update history, pause updates temporarily |
+| GPU driver crash (Event 153/41001) | Outdated/buggy GPU driver, overclock, or failing GPU | Rollback/update driver, disable overclock, test stability |
+| Minidump present + `MEMORY_MANAGEMENT` or `PAGE_FAULT` | RAM or storage issue | Run MemTest86, check disk health, reseat RAM |
+| Reboots only in normal mode, not Safe Mode | Third-party driver/service/software conflict | Clean boot + isolate culprit |
+
+---
+### 💡 Windows 11 Specific Notes
+- **Core Isolation / Memory Integrity** can cause compatibility reboots with older drivers. Temporarily disable in `Windows Security > Device security`.
+- **Dynamic Tick & Power Management** in newer builds can cause sleep/wake reboots. Test with `powercfg /h off` and disable `C-states` in BIOS if instability persists.
+- **Telemetry/Update Agents** (`TrustedInstaller`, `svchost.exe -k netsvcs`) often trigger Event 1074 reboots. Check `Event Viewer > Applications and Services Logs > Microsoft > Windows > WindowsUpdateClient`.
+
+---
+### 📝 Documentation Template
+Keep a log like this:
+```
+Date/Time: 
+Trigger Context: (Idle/Gaming/Update/Sleep)
+Event ID(s): 
+Dump File: (Y/N + path)
+Thermals: CPU ___°C | GPU ___°C
+Action Taken: 
+Result: 
+```
+
+Follow this plan sequentially. In 80%+ of cases, the cause is resolved by Phase 3–5. If you share specific Event IDs, dump files, or system specs (laptop/desktop, GPU, RAM, PSU), I can help you interpret the next steps precisely.

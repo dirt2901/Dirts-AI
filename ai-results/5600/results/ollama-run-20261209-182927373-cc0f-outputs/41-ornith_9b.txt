@@ -1,0 +1,120 @@
+﻿--- thinking ---
+The user wants me to create a plan for building a 6502 emulator in Gforth, using OpenCode as the harness, with all files saved in C:\Users\dirt\tests.
+
+Let me think about what this involves:
+
+1. **Gforth** - A Forth implementation
+2. **OpenCode** - A code generation harness (likely a tool that generates code from descriptions)
+3. **6502 Emulator** - Need to implement the 6502 CPU instruction set in Gforth
+
+The plan should outline:
+- Project structure
+- Required components (CPU state, instruction decoding, etc.)
+- How OpenCode would be used
+- File organization
+- Development steps
+
+Since this is a planning request, I should provide a clear, structured plan with actionable steps.
+
+Let me think about the 6502 instruction set - it has about 49 instructions across 8 addressing modes. The emulator needs:
+- CPU registers (A, X, Y, SP, PC, status flags)
+- Memory model
+- Instruction decoder
+- Timing (cycles per instruction)
+
+For Gforth, I'd use its word stack and variable system to represent CPU state.
+
+For OpenCode, I need to understand what it does - it's a code generation harness that helps structure code development. I'll assume it's used to generate the instruction set definitions.
+
+Let me create a comprehensive plan.
+
+--- response ---
+# 6502 Emulator in Gforth - Development Plan
+
+## Project Overview
+Build a 6502 CPU emulator in Gforth using OpenCode as a code generation harness, storing all files in `C:\Users\dirt\tests`.
+
+## Directory Structure
+```
+C:\Users\dirt\tests\
+├── 6502_emulator.gfi        # Main harness file
+├── cpu_state.gfi            # CPU register definitions
+├── memory.gfi               # Memory model + ROM/RAM
+├── opcodes.gfi              # Instruction opcodes table
+├── instructions.gfi         # Instruction decoder + execution
+├── timing.gfi               # Cycle timing data
+├── testbench.gfi            # Test harness using OpenCode
+└── README.md                # Documentation
+```
+
+## Phase 1: CPU State Model (cpu_state.gfi)
+- Define 6502 registers: `A`, `X`, `Y`, `SP`, `PC`
+- Define status flags: N, V, B, D, I, Z, C
+- Create `CPU` word that initializes state to known-good reset values
+- Use Gforth variables for register storage, or define them as stackable words
+
+## Phase 2: Memory Model (memory.gfi)
+- Implement 64KB addressable memory (0000-FFFF)
+- `ROM` section: 0000-01FF (instruction fetch area)
+- `RAM` section: 0200-FFFF (user memory)
+- `LOAD` word to load binary ROM files into the emulator
+- `STORE` word for RAM write-back
+- Memory as a Gforth array or word stack
+
+## Phase 3: Opcodes Table (opcodes.gfi)
+- Build a 256-entry lookup table mapping `(opcode, x) → instruction`
+- Each entry stores instruction number and addressing mode
+- Use OpenCode to generate this table from a description file
+- Include: ADC, AND, ANP, ANB, ASL, ASR, BCC, BCS, BEQ, BMI, BPL, BVC, BVS, CLC, CLD, CLI, CLV, CMP, CPX, CPY, DEC, DEX, DEY, EOR, INC, INX, INY, JMP, JSR, LDA, LDX, LDY, LDA, LSR, NOP, ORA, PHA, PHP, PLA, PLP, ROL, ROR, RTI, RTS, SEC, SED, SEI, STA, STX, STY, TAX, TAY, TSX, TXA, TYA, WAI, BRA
+
+## Phase 4: Instruction Decoder & Execution (instructions.gfi)
+- `FETCH` word: read byte from memory at PC, increment PC by 1
+- `DECODE` word: use opcodes table to determine instruction + addressing mode
+- `EXECUTE` word: dispatch to instruction-specific execution words
+- Each instruction gets its own execution word (e.g., `EXEC_ADC`, `EXEC_AND`, etc.)
+- Handle all 8 addressing modes: Immediate, Zero Page, Zero Page X, Zero Page Y, Absolute, Absolute X, Absolute Y, Indirect X, Indirect Y, Indirect (ZP), Accumulator
+
+## Phase 5: Cycle Timing (timing.gfi)
+- Store cycles-per-instruction in a parallel array with opcodes table
+- `STEP` word: execute one instruction, advance cycle counter
+- `RUN` word: execute until halt (BRK, RTI, RTS, WAI)
+- Timing data: NOP=2, LDA=3-4, STA=4-5, etc.
+
+## Phase 6: OpenCode Harness (6502_emulator.gfi)
+- OpenCode configuration: define `harness` word
+- `generate` word that takes instruction description and produces Gforth code
+- `verify` word to cross-check generated code against reference
+- `benchmark` word to time execution of generated instructions
+- Wrap the full emulator in `EMULATE` word for one-shot runs
+
+## Phase 7: Testbench (testbench.gfi)
+- Use OpenCode to generate test cases
+- `TEST_HALT`: verify CPU state after HALT
+- `TEST_NMI`: test NMI interrupt
+- `TEST_RESET`: verify initial state
+- `TEST_LOOP`: exercise all instructions
+- `REPORT`: print pass/fail summary
+
+## Development Order
+1. Start with `cpu_state.gfi` and `memory.gfi` (foundation)
+2. Build `opcodes.gfi` with the lookup table
+3. Implement basic instructions in `instructions.gfi` first (LDA, STA, NOP, BRK)
+4. Add remaining instructions incrementally
+5. Add timing in `timing.gfi`
+6. Wrap with OpenCode harness in `6502_emulator.gfi`
+7. Write tests in `testbench.gfi`
+
+## Key Gforth Patterns to Use
+- `: ;` for word definitions
+- `VARIABLE` for register storage
+- `CREATE` for data structures
+- `DO ... LOOP` or `BEGIN ... WHILE` for iteration
+- `EMIT` for byte writes to memory
+- `C: ... C@` for C-level memory access (faster for ROM)
+
+## Success Criteria
+- Emulator runs basic 6502 test programs
+- All 49 instructions implemented
+- Cycle-accurate timing
+- OpenCode harness generates/verifies all instruction code
+- Tests pass with full coverage

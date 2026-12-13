@@ -1,0 +1,250 @@
+﻿--- thinking ---
+We need to respond with a plan to find cause of a reboot on Windows 11. Should be detailed steps: checking event viewer, reliability monitor, system logs, hardware diagnostics, driver issues, Windows updates, power settings, overheating, malware, etc. Provide step-by-step plan, tools, commands, suggestions for troubleshooting.
+
+We need to follow policy: no disallowed content. It's fine.
+
+We can also mention possible causes: Windows Update, driver crash, hardware failure (RAM, overheating), power loss, BSOD, etc. Provide systematic approach: gather info, reproduce, check logs, analyze memory dumps, run hardware diagnostics, check for recent changes, etc.
+
+We'll give a structured plan with phases: initial data collection, log analysis, hardware check, software/driver checks, system file integrity, malware scan, update check, etc.
+
+Also include commands like eventvwr.msc, powercfg /lastwake, wevtutil, etc. Suggest using Reliability Monitor, Windows Debugging Tools, etc.
+
+We'll provide a checklist.
+
+Ok.
+
+--- response ---
+Below is a **step‑by‑step troubleshooting plan** you can follow to pinpoint why a Windows 11 PC is rebooting on its own.  
+The plan is organized into logical phases, each with concrete actions, tools, and commands you can run right away.
+
+---
+
+## 1️⃣ Gather Baseline Information  
+
+| What to Find Out | Why It Matters | How to Get It |
+|------------------|----------------|---------------|
+| **Exact time of the reboot** | Helps correlate with logs & events. | Check the **clock** on the PC (or ask the user for the exact time). |
+| **Recent changes** (updates, new software, hardware, BIOS, driver installs) | New components are common triggers. | Ask the user or review **Windows Update history** (`Settings → Windows Update → View update history`). |
+| **User activity** (what was running, any heavy apps/games) | Certain apps can cause watchdog resets. | Ask the user for a short timeline (e.g., “I was gaming / streaming / downloading”). |
+| **Power source** (plugged in vs. battery, UPS) | Power loss or low‑voltage events cause forced reboots. | Verify the power cable, outlet, and any UPS. |
+| **Event Viewer error codes** | Windows logs the *reason* for a reboot (e.g., bug check, power‑loss, watchdog). | Open **Event Viewer** → *Windows Logs → System* → filter **Event ID 1074, 6006, 41, 2000‑2003**. |
+
+**Quick commands** (run in PowerShell or Command Prompt as Administrator):
+
+```powershell
+# List recent Windows updates
+Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object HotFixID, Description, InstalledOn
+
+# Show last 10 shutdown events (including unexpected)
+Get-WinEvent -FilterHashtable @{LogName='System'; ID=41,6006,6008,1074} -MaxEvents 10 |
+  Select-Object TimeCreated, Id, Message | Format-List
+```
+
+---
+
+## 2️⃣ Check Windows Logs for the Reboot Reason  
+
+1. **Event ID 41 – “Kernel-Power”**  
+   *Indicates a *sudden* loss of power* (e.g., PSU failure, battery drain, forced reset).  
+   Look for a **previous** Event ID 6006 ( inesperated shutdown) that immediately precedes it.
+
+2. **Event ID 6006 – “The Event log service was stopped”**  
+   Means Windows shut down cleanly (no crash) but the system lost power or the OS forced a restart.
+
+3. **Event ID 1074 – “User initiated shutdown”**  
+   Shows a *planned* reboot (e.g., after an update, a scheduled task, or a user action).  
+
+4. **Bug Check (BSOD) events – ID 24, 153, 1001, 1002**  
+   If a **Stop code** occurred, the system may have automatically rebooted. Look for a **MiniDump** file (`%SystemRoot%\Minidump`) and later analyze it (see Phase 4).
+
+**How to filter quickly:**
+
+```powershell
+# All reboot‑related events from the last 48 h
+Get-WinEvent -FilterXPath "*[System/EventID=41 or System/EventID=6006 or System/EventID=1074]" `
+    -MaxEvents 1000 |
+    Select-Object TimeCreated, Id, Message |
+    Format-Table -AutoSize
+```
+
+---
+
+## 3️⃣ Reliability Monitor & Power‑Settings Review  
+
+### 3.1 Reliability Monitor  
+- **What:** Windows 11’s built‑in timeline that groups failures, crashes, and updates.  
+- **How:** `Control Panel → Security and Maintenance → Reliability Monitor`.  
+- **What to look for:** A red “Critical” or “Warning” entry on the exact date/time of the reboot. Click the entry for details (e.g., driver failure, Windows update, hardware error).
+
+### 3.2 Power Settings  
+
+| Setting | Why Check | Quick Test |
+|---------|-----------|------------|
+| **Sleep / Hibernate** | Mis‑configured power plans can cause a “wake‑up” that immediately triggers a reboot. | Open **Power Options** → *Choose what the power buttons do* → ensure “Sleep” is set to **Never** (or test by disabling sleep). |
+| **UPS / Battery** | Low battery or UPS communication errors can force a shut‑down. | Verify AC is plugged in, and run `powercfg /batteryreport` (even on a desktop, it reports the AC line status). |
+| **Fast Startup** | A known bug in some hardware combos can cause a reboot after a “cold” start. | Disable via **Control Panel → Power Options → Choose what the power buttons do → Change settings that are currently unavailable → Uncheck “Turn on fast startup”.** Reboot and observe. |
+| **Watchdog / Power‑Management** | Some motherboards have a hardware watchdog that resets the system if Windows fails to service it. | In BIOS/UEFI, look for **“ErP Ready”, “Deep S3”, “PCIe ASPM”** options; try disabling them temporarily. |
+
+**Command to view current power plan details:**
+
+```powershell
+powercfg /query
+```
+
+---
+
+## 4️⃣ Hardware Diagnostics  
+
+| Component | Typical Failure Mode | Diagnostic Tool |
+|-----------|----------------------|-----------------|
+| **RAM** | Corrupt data → BSOD → reboot | **Windows Memory Diagnostic** (`mdsched.exe`) or **MemTest86** (bootable). |
+| **CPU / Temperature** | Over‑heat → throttling → forced reset | **HWMonitor**, **Core Temp**, or BIOS hardware monitor. |
+| **GPU** | Driver crash, overheating, power limit | **GPU-Z**, **HWInfo**, **NVIDIA/AMD utilities**. |
+| **Disk (SSD/HDD)** | Bad sectors → file system error → reboot | **chkdsk** (`chkdsk C: /f /r`), **CrystalDiskInfo**, **SMART** data. |
+| **Power Supply (PSU)** | Voltage drop, insufficient wattage | Use a multimeter or a **PSU tester**; look for 12 V, 5 V, 3.3 V rails staying within ±5 %. |
+| **Motherboard / BIOS** | BIOS bug, faulty capacitors, CMOS reset | Update BIOS to latest version; reset CMOS (remove battery for 30 s). |
+
+### 4.1 Run Memory Test (quick)
+
+1. Press **Win + R**, type `mdsched.exe`, choose **Restart now and check for problems**.  
+2. The PC will reboot into a memory‑test environment; let it run at least **2 passes** (≈10‑15 min).  
+3. After Windows boots, open **Event Viewer → Windows Logs → System** and look for **“MemoryDiagnostics-Results”** entry.
+
+### 4.2 Disk Health
+
+```powershell
+# Quick health check (SMART) for all drives
+Get-PhysicalDisk | Select-Object FriendlyName, HealthStatus, OperationalStatus
+
+# Run a surface scan (will take a while)
+chkdsk C: /f /r
+```
+
+### 4.3 Temperature / Fan Check
+
+- Use **HWInfo** → Sensors tab → watch **CPU Package** and **GPU** temps while reproducing the issue (e.g., run a game or a stress test).  
+- If temps exceed **95 °C** (CPU) or **85 °C** (GPU) before reboot, clean dust, re‑apply thermal paste, verify fan operation.
+
+---
+
+## 5️⃣ Software & Driver Investigation  
+
+### 5️⃣1 Driver Verifier (optional, advanced)
+
+If you suspect a third‑party driver is crashing:
+
+```powershell
+# Enable Driver Verifier for all third‑party drivers (run as admin)
+verifier /standard /all
+# Reproduce the reboot, then after reboot run:
+verifier /reset
+```
+
+> **Warning:** Driver Verifier stresses drivers and can cause additional boot loops. Use only on a non‑critical system or after creating a System Restore point.
+
+### 5️⃣2 Roll Back / Update Drivers  
+
+- **GPU driver:** Download the latest stable version from NVIDIA/AMD/Intel, perform a *clean install* (use the “Display Driver Uninstaller” utility if needed).  
+- **Chipset / Network / Audio:** Grab the newest WHQL driver from the motherboard vendor’s site.  
+- **BIOS:** Check the vendor’s support page; a BIOS update can fix power‑management bugs.
+
+### 5️⃣3 Check for Corrupt System Files  
+
+```powershell
+sfc /scannow
+DISM /Online /Cleanup-Image /RestoreHealth
+```
+
+If SFC finds and fixes issues, reboot and test again.
+
+### 5️⃣4 Malware Scan  
+
+Some malware injects code that triggers a reboot to evade detection.
+
+- Run **Windows Defender Offline** or a reputable bootable scanner (e.g., **Kaspersky Rescue Disk**).  
+- Follow up with a full scan in Windows Defender or another AV product.
+
+---
+
+## 6️⃣ Reproduce the Issue in a Controlled Environment  
+
+If possible, isolate the conditions that lead to the reboot:
+
+| Scenario | How to Test |
+|----------|-------------|
+| **Idle / Sleep** | Let the PC sit idle for >30 min, ensure no scheduled tasks, then observe. |
+| **CPU/GPU stress** | Run **Prime95** (CPU) and **FurMark** (GPU) simultaneously for 10‑15 min; watch for reboot. |
+| **Battery removal (desktop)** | Disconnect the PSU for a few seconds, then reconnect – does it reboot automatically? |
+| **Peripheral removal** | Boot with only essential hardware (motherboard, CPU, one RAM stick, basic video). Add peripherals one‑by‑one. |
+| **Event‑triggered** | Look for scheduled tasks (`Task Scheduler → Task Scheduler Library`) that run at the reboot time (e.g., Windows Update, backup, third‑party cleanup tools). |
+
+Document which scenario (if any) reliably triggers the reboot. That narrows the culprit dramatically.
+
+---
+
+## 7️⃣ Collect Crash Dump Files (if a BSOD occurred)  
+
+1. **Enable full memory dumps** (if not already):
+   - `System Properties → Advanced → Startup and Recovery → Write debugging info → Complete memory dump`.
+2. After the reboot, the dump file will be in `C:\Windows\Minidump`.  
+3. Use **WinDbg** (or the free **Windows Debugging Tools**) to open the `.dmp` and run `!analyze -v`.  
+4. Look for the **`MODULE_NAME`** and **`FAULTING_IP`** – this tells you which driver or component caused the stop code.
+
+---
+
+## 8️⃣ Summarize Findings & Apply Fixes  
+
+| Phase | Typical Outcome | Action |
+|-------|----------------|--------|
+| **Event Viewer** | Power‑loss (ID 41) with no preceding error → hardware issue. | Test PSU, check BIOS power‑settings, reseat power cables. |
+| **Reliability Monitor** | Driver or update listed as “Critical”. | Roll back or uninstall the offending update/driver; install a stable version. |
+| **Memory Test** | Errors detected → bad RAM. | Replace the faulty DIMM (or run MemTest86 on each stick individually). |
+| **Temperature** | CPU/GPU > 95 °C → thermal throttling. | Clean dust, improve airflow, re‑apply thermal paste, verify fan curves. |
+| **Disk Errors** | `chkdsk` reports bad sectors. | Backup data, replace the drive. |
+| **Driver Verifier / Crash Dump** | Specific driver named (e.g., `nvlddmkm.sys`). | Update or reinstall that driver; consider a different version or a vendor‑provided beta. |
+| **Malware** | Malicious file discovered. | Quarantine/remove, then run a second clean‑boot scan. |
+| **BIOS** | Known bug fixed in newer version. | Flash the latest BIOS (follow vendor instructions carefully). |
+
+---
+
+## 9️⃣ Final Validation  
+
+1. **Create a Restore Point** (or System Image) before making major changes.  
+2. **Apply the identified fix** (e.g., replace RAM, update BIOS, clean cooling).  
+3. **Reproduce the original workload** for at least **30 minutes** (or an entire day if the issue was intermittent).  
+4. **Monitor**: keep Event Viewer open, or set up a scheduled task to log system uptime (`powershell -Command "Get-EventLog -LogName System -Source Power-Troubleshooter -Newest 1"`).  
+5. If the reboot **does not recur**, the issue is resolved. If it **still occurs**, revisit earlier phases—especially hardware (PSU, motherboard) and BIOS.
+
+---
+
+## 📌 Quick Reference Checklist  
+
+| ✅ | Item |
+|----|------|
+| 1 | Note exact time & user activity of the reboot. |
+| 2 | Pull relevant Event Viewer entries (41, 6006, 1074, BSOD IDs). |
+| 3 | Open **Reliability Monitor** for the date/time. |
+| 4 | Verify power plan & disable Fast Startup temporarily. |
+| 5 | Run **Windows Memory Diagnostic** (or MemTest86). |
+| 6 | Check disk health (`chkdsk`, SMART data). |
+| 7 | Monitor CPU/GPU temps under load. |
+| 8 | Review and update GPU, chipset, and BIOS drivers. |
+| 9 | Run `sfc /scannow` & `DISM /Online /Cleanup-Image /RestoreHealth`. |
+|10| Perform a full malware scan. |
+|11| If BSOD, capture and analyze the minidump (`WinDbg`). |
+|12| Test by reproducing the workload in a controlled manner. |
+|13| Document the fix and confirm the system stays up for at least 24 h. |
+
+---
+
+### TL;DR
+
+1. **Collect the time & context** → check Event Viewer for IDs 41/6006/1074.  
+2. **Look at Reliability Monitor** for the exact failure entry.  
+3. **Run hardware diagnostics** (memory, temperature, disk, PSU).  
+4. **Examine drivers & Windows updates** – roll back or reinstall as needed.  
+5. **Confirm system files** (`sfc`, `DISM`).  
+6. **Scan for malware**.  
+7. **Reproduce** the condition in a controlled way; replace faulty hardware or update BIOS if required.  
+
+Follow the phases in order, and you’ll usually pinpoint the root cause within a few hours. Good luck, and feel free to ask for clarification on any specific step!

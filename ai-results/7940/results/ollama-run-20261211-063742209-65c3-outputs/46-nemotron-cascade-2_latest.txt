@@ -1,0 +1,269 @@
+﻿--- thinking ---
+The user asks: "make a plan to find the cause of a reboot on windows 11". They want a plan, presumably steps, methodology to debug random reboots. Should be thorough, organized, include built-in Windows tools, event logs, reliability monitor, dump analysis, hardware checks, driver issues, software, BIOS, etc. Provide a step-by-step plan, with tools like Event Viewer, Reliability Monitor, Windows Debugger (WinDbg), memory dump analysis, BCDedit, sfc /scannow, DISM, drivers verifier, hardware diagnostics, power settings, BIOS updates, etc. Also advise about checking for third-party software, scheduled tasks, malware, etc. Provide a template. Should be professional. Provide resources and links.
+
+Will produce a clear plan with phases: data collection, log analysis, reproducibility, isolation, verification, remediation. Provide sample commands.
+
+Let's produce answer.
+
+--- response ---
+Below is a **structured, repeat‑able plan** you can follow (or hand‑off to a junior admin) when a Windows 11 PC reboots unexpectedly.  
+It is organized as a series of **phases**, each with concrete actions, the tools you need, and the “what you’re looking for” you’ll capture along the way.  
+Feel free to copy the checklist into a OneNote page, a Markdown file, or a ticketing system so you can tick items off and leave notes for each run.
+
+---
+
+## QUICK OVERVIEW (High‑Level Flow)
+
+1. **Capture the event** – Make sure you have a reliable record of the reboot (Event Viewer, Reliability Monitor, crash dump).  
+2. **Establish a baseline** – Compare the failing system to a known‑good reference (same hardware, same OS build, similar workload).  
+3. **Identify patterns** – Look for driver failures, kernel‑mode crashes, power‑loss events, or software‑initiated reboots.  
+4. **Isolate the culprit** – Use controlled testing (Safe Mode, Driver Verifier, selective startup) to confirm the root cause.  
+5. **Remediate & Verify** – Apply the fix, then re‑run the full test suite (stress, monitoring) to confirm stability.
+
+---
+
+## PHASE 0 – PRE‑WORK & PREPARATION  
+
+| Action | Why it matters | How to do it |
+|--------|----------------|--------------|
+| **Create a “reboot‑capture” folder** on a USB drive (e.g., `C:\Debug\Reboot_2025-11-03`) | Central location for all logs & dump files. | `mkdir C:\Debug\Reboot_2025-11-03` |
+| **Install the latest Windows 11 SDK & WinDbg** (or use the built‑in “Debugging Tools for Windows” via the **Windows Assessment and Deployment Kit – Windows Debugging Tools**). | Needed later for dump analysis. | `winget install Microsoft.WinDbg` (or download from Microsoft). |
+| **Take a system snapshot** (System Restore point, or `SystemInfo` export). | Allows you to revert if a test makes things worse. | `SystemPropertiesProtection.exe` → “Create”. |
+| **Document the environment** – hardware (CPU, GPU, RAM), BIOS version, installed drivers, recent software installs, scheduled tasks, Windows updates applied. | Gives you a “ground‑truth” for later comparison. | Use `msinfo32`, `dxdiag`, `wmic` or a PowerShell script (see Appendix A). |
+
+> **Tip:** If you have a similar machine that’s known to be stable, keep its logs handy for side‑by‑side diffing.
+
+---
+
+## PHASE 1 – COLLECT RAW EVIDENCE  
+
+### 1️⃣ Capture the exact moment of the reboot
+
+| Tool | Command / UI | What to look for |
+|------|--------------|-----------------|
+| **Event Viewer** (System & Application logs) | `eventvwr.msc` → **Windows Logs** → **System** (filter by `Event ID 6008` – “The Event System has rebooted without clean shutdown”). | Timestamp, `BugCheckCode`, `BugCheckParameter`, any “Kernel-Power” (ID 41) entries. |
+| **Reliability Monitor** (Control Panel → **Security and Maintenance** → **Reliability Monitor**) | Scroll to the date/time, click the red X → “View technical details”. | “Problem source” (e.g., *Application Error*, *Hardware Error*), “Failure information”. |
+| **Windows Crash Dump** (`%SystemRoot%\Minidump\*.dmp` + `C:\Windows\MEMORY.DMP`) | Ensure **System Properties → Advanced → Startup and Recovery → Write debugging info** is set to “Small memory dump (256 KB)” or “Complete memory dump” for thorough analysis. | Dump file size, presence/absence of a dump (if no dump → possible power loss or BIOS). |
+| **PowerShell `Get-EventLog`** (quick export) | `Get-WinEvent -FilterHashtable @{LogName='System';ID=6008,41,1001,1002} | Export-Csv C:\Debug\Reboot_2025-11-03\events.csv -NoTypeInformation` | Structured CSV for later diff. |
+| **Power status (`powercfg /energy`)** | Run after the reboot (or at the moment of failure) → `powercfg -energy /output C:\Debug\Reboot_2025-11-03\energy.html` | Looks for low‑voltage or battery‑related warnings. |
+
+### 2️⃣ Verify that the system actually *shutdown* (clean) vs. *reboot* (hard)
+
+| Check | How |
+|-------|-----|
+| **`Event ID 1074`** – “The user has initiated a restart” | In System log, if present → software / user triggered. |
+| **`Event ID 1076`** – “The system has resumed from a critical crash” | Indicates kernel‑mode crash. |
+| **`Event ID 109`** – “The system has rebooted after a bug check” (`BugcheckCode`) | Look at the `BugCheckCode` (e.g., `0x00000124` = hardware watchdog). |
+| **BIOS / UEFI logs** | Some firmwares log “watchdog reset” or “thermal event” in the UEFI event log. Use `bcdedit /enum firmware` or access the BIOS → *Event Log*. |
+
+**Result of Phase 1:**  
+- **Clear timeline** (last 30 minutes before reboot).  
+- **List of error IDs** (6008, 41, 1074, 1001, etc.).  
+- **Dump files** (`MEMORY.DMP`, `Mini*.dmp`).  
+
+---
+
+## PHASE 2 – ANALYZE THE LOGS (first pass)
+
+### 2.1 Filter for “dangerous” IDs
+
+```powershell
+$ids = @(6008,41,1001,1002,1074,1076,109,12)
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=$ids} |
+  Where-Object {$_.TimeCreated -ge (Get-Date).AddHours(-24)} |
+  Select-Object TimeCreated, Id, Message |
+  Sort-Object TimeCreated |
+  Export-Csv C:\Debug\Reboot_2025-11-03\system_errors.csv -NoTypeInformation
+```
+
+- **High‑priority**: `BugCheckCode` (ID 109) → often driver/firmware.  
+- **Secondary**: `Kernel-Power` (41) → power loss or thermal.  
+
+### 2.2 Use **Reliability Monitor** to see “Problem Source”
+
+| Problem Source | Typical meaning |
+|----------------|-----------------|
+| **Application Error** (e.g., `explorer.exe`, `svchost.exe`) | A process crashed and caused the OS to reboot (rare, but possible if a service crashed early in boot). |
+| **Hardware Error** (e.g., `PCIe` error) | Device driver, failing hardware, or BIOS issue. |
+| **System Service** (e.g., `WdNisSvc`) | Antivirus or security service. |
+| **Unknown** | Dump or kernel bugcheck – needs deeper analysis. |
+
+### 2.3 Dump analysis (quick “first‑look”)
+
+1. **Open WinDbg** → `File → Open Crash Dump → MEMORY.DMP` (or the `.dmp` in the `Mini` folder).  
+2. Run the built‑in **!analyze -v** command.  
+
+   ```text
+   0: kd> !analyze -v
+   ```
+
+3. Look for:
+
+   - **`BugCheck`** field – gives the STOP code (e.g., `0x9F` = `DRIVER_POWER_STATE_FAILURE`).  
+   - **`ProbablyCausedByDriver`** – driver name.  
+   - **`Param`** values – memory address, hardware ID.  
+
+> **Pro tip:** If the bugcheck is **0x9F** (Power Failure), start with **power‑management driver** updates, BIOS, and sleep settings.  
+
+If `!analyze` doesn’t point to anything obvious, capture the **full dump** (`Large memory dump`) for a deeper search, or share it with an external forensic service (e.g., **OSR Online**).
+
+---
+
+## PHASE 3 – ISOLATE THE CAUSE  
+
+### 3.1 Safe Mode / Clean Boot Test  
+
+| Step | Action | Expected outcome |
+|------|--------|-------------------|
+| **Boot to Safe Mode (with Networking)** | `msconfig → Boot → Safe boot` (or `Shift + Restart → Troubleshoot → Advanced options → Startup Settings → Restart → Safe Mode`) | If the system **does not reboot** in Safe Mode → the culprit is likely a 3rd‑party driver or service. |
+| **Run `sfc /scannow` and `DISM /Online /Cleanup‑Image /RestoreHealth`** in Safe Mode | Repairs corrupted system files that can cause early boot failures. | If `sfc` finds errors and repairs them, re‑run normal boot and monitor. |
+| **If the reboot still occurs** → move to hardware testing (Phase 4). |
+
+### 3.2 Driver Verifier (stress test)  
+
+1. **Open an elevated Command Prompt** and launch:
+
+   ```cmd
+   verifier /standard /all
+   ```
+
+   *(Or to target a specific driver: `verifier /standard /driver dxgkrnl.sys`)*  
+
+2. **Reboot**. The system will now be forced to trigger a BSOD whenever a driver misbehaves.  
+
+3. **Observe**:  
+
+   - Does the system **BSOD** *before* the automatic reboot? (Often you’ll see a “bug check” event 109 with a driver name.)  
+   - If you see a **“Driver Verifier detected a violation”** with the offending driver listed, that driver is the primary suspect.  
+
+4. **Disable Verifier** after the test (it can make the system very unstable):
+
+   ```cmd
+   verifier /reset
+   ```
+
+### 3.3 Power‑related isolation  
+
+| Test | How | What it tells you |
+|------|-----|-------------------|
+| **Disable Fast Startup** | `Control Panel → Power Options → Choose what the power buttons do → Change settings that are currently unavailable → Uncheck “Turn on fast startup”`. Reboot. | Fast Startup can leave devices in a weird state, causing early reboots. |
+| **Force a clean power state** | `powercfg -attributes SUB_BUTTONS 8b3f7f5c-52a4-4a6b-b7a9-1c8486e5b0bf -ATTRIB_HIDE` (to reveal hidden power settings) → set “Processor power management → Minimum state” to 100 % for a quick test. | If the reboot disappears, it may be a power‑policy / thermal interaction. |
+| **BIOS / UEFI update** | Check manufacturer’s site for the latest BIOS; if you’re already on the latest, **re‑flash to the same version** to reset firmware tables. | Many random reboots are caused by outdated microcode, CPU C‑state bugs, or faulty voltage tables. |
+| **Test with a UPS** (or a known‑good PSU) | Connect to an UPS or swap the power brick if it’s a laptop (plug in directly, remove the battery for a few minutes). | Eliminates external power anomalies (brownouts, voltage spikes). |
+
+---
+
+## PHASE 4 – HARDWARE VALIDATION  
+
+| Test | Tool / Procedure | Pass / Fail criteria |
+|------|------------------|----------------------|
+| **Memory test** (RAM) | Run **Windows Memory Diagnostic** (`mdsched.exe`) **or** **MemTest86** from a bootable USB (at least 4 passes). | Any error → replace the offending DIMM. |
+| **CPU stress** | Use **Prime95** (Blend test, 2‑hour run) **or** **AIDA64** System Stability Test (CPU, cache, FPU). Keep temperature logging on. | Random reboot during stress → suspect CPU/thermal/VRM. |
+| **GPU stress** | Run **FurMark** or **Unigine Heaven** for 10‑15 min while monitoring temps. | Reboot under heavy GPU load → check graphics driver, PSU, or GPU hardware. |
+| **Storage health** | `wmic diskdrive get status` (should be OK) **or** use **CrystalDiskInfo**. Run `chkdsk /f /r C:` (schedule next reboot). | I/O errors → SSD/HDD firmware, SATA cable, NVMe driver. |
+| **PCIe devices** | Run `Device Manager → View → Devices by type → PCI Express` → disable one device at a time (e.g., Wi‑Fi card) and test. | If reboot stops after disabling X → X driver/firmware is at fault. |
+| **Motherboard / CMOS** | Clear CMOS (remove battery for 2 min, or use `CMOS reset jumper`). Re‑flash BIOS if you haven’t already. | If the problem disappears after a clean reset → likely a firmware/BIOS config issue (e.g., overclock, XMP). |
+
+> **Log each test** with a timestamp, the exact command you ran, and the result (green/red). Store these logs in the same `C:\Debug\Reboot_2025-11-03` folder.
+
+---
+
+## PHASE 5 – FINAL VERIFICATION  
+
+1. **Create a “stress profile”** that mimics the typical workload when the crash happened (e.g., Chrome with many tabs, a specific IDE, a database server).  
+2. **Run the system for at least 24 h** with monitoring tools active:  
+
+   - **PerfMon** counters: `System > Processor > % Processor Time`, `Memory > Available MBytes`, `Power‑Management > Battery Discharge` (if laptop), `Thermal Zone` (CPU/GPU temps).  
+   - **Windows PowerShell**: `Get-Counter` to dump a CSV every minute.  
+
+   ```powershell
+   $log = "C:\Debug\Reboot_2025-11-03\monitor.csv"
+   $counters = "\Processor(_Total)\% Processor Time","\Memory\Available MBytes","\Thermal Zone Information\Temperature"
+   Start-Counter -Counter $counters -SampleInterval 1 -MaxSamples 1440 -Logfile $log -ErrorAction SilentlyContinue
+   ```
+
+3. **After the 24 h run**, re‑run **Phase 1** (Event Viewer, Reliability Monitor, dump analysis).  
+4. If **no new 6008/41 events** appear and **no new dump** is created → you have a high‑confidence fix.  
+
+5. **Document the root cause, remediation steps, and verification results** in the ticket. Include screenshots of the final Event Viewer, a summary of dump analysis, and hardware test results.  
+
+---
+
+## QUICK-REFERENCE CHECKLIST (Copy‑Paste)
+
+```
+[ ] Create Debug folder
+[ ] Export system info (msinfo32 /json > debug\system.json)
+[ ] Capture Event IDs 6008,41,109,1074,1076 (CSV)
+[ ] Locate and copy MEMORY.DMP / Minidump files
+[ ] Run !analyze -v on dump → note BugCheckCode / driver
+[ ] Boot Safe Mode – does reboot happen? (yes/no)
+[ ] Run sfc /scannow (in Safe Mode)
+[ ] Enable Driver Verifier (all) – note offending driver
+[ ] Disable Fast Startup, test clean boot
+[ ] Update BIOS / Reset CMOS
+[ ] Run MemTest86 (4 passes) – pass/fail
+[ ] Run Prime95 & FurMark – monitor temps, note reboot
+[ ] Run chkdsk /f /r on all volumes
+[ ] Verify SSD/NVMe firmware version
+[ ] Run 24‑hour stress test (perfmon monitor)
+[ ] Re‑check Event Viewer – confirm no new critical events
+[ ] Write final root‑cause paragraph + remediation summary
+```
+
+---
+
+## APPENDICES  
+
+### A. PowerShell one‑liner to dump the full system inventory (run as admin)
+
+```powershell
+# Output JSON (good for diffing against a good machine)
+Get-CimInstance -ClassName Win32_ComputerSystem |
+  Select-Object Manufacturer, Model, TotalPhysicalMemory, BIOSVersion |
+  ConvertTo-Json | Out-File C:\Debug\Reboot_2025-11-03\system_inventory.json
+
+# Save list of loaded drivers (versions + dates)
+Get-Driver -FileOpenMode -All | Sort-Object DriverVersion -Descending |
+  Export-Csv C:\Debug\Reboot_2025-11-03\drivers.csv -NoTypeInformation
+```
+
+### B. Sample WinDbg `!analyze -v` output (interpretation)
+
+```
+*** ERROR: Bugcheck 0x9f occurred ***
+Arguments: fffffa800c0b20c0 fffffa800c0b2000 0000000000000000 0000000000000000
+Debugging...
+Probably caused by : dxgkrnl.sys (dxgkrnl!DISPLAY::DRIVER_RECOVERY)
+...
+```
+
+- **Interpretation**: The display driver is crashing during a power‑state transition.  
+- **Next step**: Roll back GPU driver, check for Windows “Display Driver Model (WDDM) 2.9” bug, and disable “Fast Startup”.  
+
+### C. Common Bugcheck codes and what to look for
+
+| Bugcheck (hex) | Common cause | Typical first‑line action |
+|----------------|--------------|---------------------------|
+| `0x00000001` (APC_INDEX_MISMATCH) | Bad driver (often anti‑virus) | Update/ uninstall AV. |
+| `0x0000001E` (KMODE_EXCEPTION_NOT_HANDLED) | Faulty memory or driver | Run `memtest`. |
+| `0x0000007B` (INACCESSIBLE_BOOT_DEVICE) | Storage controller driver, BIOS SATA mode change | Reinstall SATA/NVMe driver, verify BIOS AHCI/NVMe mode. |
+| `0x0000009F` (DRIVER_POWER_STATE_FAILURE) | Power‑management driver (Wi‑Fi, USB) | Update the specific driver, disable device power‑saving. |
+| `0x000000C4` (WHEA_UNCORRECTABLE_ERROR) | Hardware (CPU, RAM) – check for overclock | Reset BIOS, run memtest, run Intel Burn Test. |
+| `0x000000D1` (DRIVER_STACK_INVERSION) | Faulty driver that corrupted the stack | Use Driver Verifier to isolate driver. |
+| `0x00000124` (WHEA_UNCORRECTABLE_ERROR – CPU thermal) | CPU/thermal, VRM, BIOS | Check temps, update BIOS microcode, reseat CPU. |
+
+---
+
+## TL;DR – One‑Page “What to Do Next”
+
+1. **Grab the logs** – Event IDs 6008, 41, 109. Grab any dump file.  
+2. **Run `!analyze -v`** on the dump. Note the STOP code & driver.  
+3. **Boot Safe Mode** – if stable → suspect driver/service.  
+4. **Enable Driver Verifier** – watch for a BSOD before the auto‑reboot.  
+5. **If still unknown** → run MemTest86, Prime95, FurMark, and a 24 h stress test with perfmon.  
+6. **Check BIOS / Power** – update firmware, disable Fast Startup, test UPS/PSU.  
+7. **When you find the guilty component** (driver, BIOS, RAM, PSU), replace/update/fix it.  
+8. **Validate** – run the 24‑hour test again, then close the ticket with a clear “root cause = X; fix = Y”.
+
+Follow the checklist, keep every log in one folder, and you’ll be able to repeat the diagnosis on any Windows 11 machine with minimal guesswork. Good luck! 🚀

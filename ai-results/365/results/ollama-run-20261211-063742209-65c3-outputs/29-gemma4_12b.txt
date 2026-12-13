@@ -1,0 +1,127 @@
+﻿--- thinking ---
+Find the cause of a reboot on Windows 11.
+Provide a systematic, step-by-step plan to diagnose and resolve the issue.
+Technical but accessible (suitable for a user who knows some tech but might not be a system administrator).
+
+    *   *Why do computers reboot?*
+        *   Software (Drivers, OS updates, app crashes).
+        *   Hardware (Overheating, failing PSU, RAM issues, failing HDD/SSD).
+        *   External factors (Power surges, loose cables).
+
+    *   Phase 1: Data Gathering (Checking the logs).
+    *   Phase 2: Software/Driver Audit.
+    *   Phase 3: Hardware Testing.
+    *   Phase 4: Environmental/External Checks.
+    *   Phase 5: Resolution/Prevention.
+
+    *   **Phase 1: Log Analysis (The "Detective Work")**
+        *   *Tool 1: Event Viewer.* Look for "Critical" errors (Kernel-Power 41). Check the time of the crash.
+        *   *Tool 2: Reliability Monitor.* This is more user-friendly. It shows a timeline of failures.
+        *   *Tool 3: Blue Screen (BSOD) files.* Check for `.dmp` files. Mention "BlueScreenView" or "WhoCrashed."
+
+    *   **Phase 2: Software & Driver Investigation**
+        *   *Update:* Windows Update, GPU drivers (Nvidia/AMD/Intel), Chipset drivers.
+        *   *Clean Boot:* Is it a third-party app?
+        *   *SFC/DISM:* Fix system file corruption.
+
+    *   **Phase 3: Hardware Stress Testing & Monitoring**
+        *   *Temperature:* Use HWMonitor or MSI Afterburner. Check CPU/GPU.
+        *   *RAM:* Windows Memory Diagnostic or MemTest86.
+        *   *Disk:* CrystalDiskInfo or `chkdsk`.
+        *   *Power:* Check the PSU (Power Supply Unit) - if it's old or underpowered.
+
+    *   **Phase 4: External Factors**
+        *   *Power source:* Is it plugged directly into a wall or a cheap power strip?
+        *   *Peripherals:* Unplug extra USB devices.
+
+    *   Organize with clear headings.
+    *   Use bold text for key tools and commands.
+    *   Add a "Pro-Tip" section for nuance.
+    *   Include a "Summary Table" for quick reference.
+
+    *   *Thought:* Should I tell them to reinstall Windows first?
+    *   *Correction:* No, that's a last resort. Diagnosing first is the goal.
+    *   *Thought:* How specific should the Event Viewer instructions be?
+    *   *Correction:* Mention "Kernel-Power 41" because that's the standard error for an unexpected shutdown.
+
+--- response ---
+To find the cause of a random reboot on Windows 11, you need to act like a detective. You must move from **software logs** (checking what the OS saw) to **hardware stress tests** (checking if the physical components are failing).
+
+Follow this 4-phase plan to isolate the issue.
+
+---
+
+### Phase 1: The "Digital Paper Trail" (Log Analysis)
+Before changing anything, see what Windows recorded at the exact moment of the reboot.
+
+1.  **Reliability Monitor (The easiest way):**
+    *   Type "Reliability" in the Start menu and select **View reliability history**.
+    *   Look for red "X" icons on the days the reboots occurred.
+    *   Click on them to see the "Technical Details." Look for specific driver names (e.g., `nvlddmkm.sys` for Nvidia) or "Power" errors.
+2.  **Event Viewer (The deep dive):**
+    *   Right-click the Start button and select **Event Viewer**.
+    *   Navigate to **Windows Logs > System**.
+    *   Look for **"Critical"** errors (Source: Kernel-Power, Event ID: 41). This tells you the PC shut down unexpectedly.
+    *   **Crucial Step:** Look at the errors *immediately preceding* the Critical error. These are usually the actual culprits (e.g., a driver crashing or a disk error).
+3.  **Check for Minidumps:**
+    *   If the PC produces a Blue Screen (BSOD) before rebooting, Windows saves a `.dmp` file.
+    *   Download a tool like **BlueScreenView** or **WhoCrashed**. These tools will automatically read those files and tell you exactly which driver caused the crash.
+
+---
+
+### Phase 2: Software & Driver Integrity
+If the logs point to a driver or a software conflict, perform these steps:
+
+1.  **Update Graphics & Chipset Drivers:**
+    *   Go directly to the manufacturer's website (Nvidia, AMD, or Intel) to get the latest drivers. Do not rely solely on Windows Update.
+2.  **Run System File Checker (SFC):**
+    *   Open **Terminal (Admin)** or **Command Prompt (Admin)**.
+    *   Type `sfc /scannow` and hit Enter. This repairs corrupted Windows system files.
+3.  **Run DISM Tool:**
+    *   In the same Admin terminal, type: `DISM /Online /Cleanup-Image /RestoreHealth`.
+4.  **Perform a "Clean Boot":**
+    *   Type `msconfig` in Start. Go to the **Services** tab, check **"Hide all Microsoft services,"** and disable everything else.
+    *   Go to the **Startup** tab and disable all items.
+    *   Reboot. If the crashing stops, one of the apps/services you disabled is the cause.
+
+---
+
+### Phase 3: Hardware Stress Testing
+If the logs are inconclusive or show "Power Loss," the issue is likely physical.
+
+1.  **Monitor Temperatures:**
+    *   Download **HWMonitor** or **MSI Afterburner**.
+    *   Keep it open while gaming or doing heavy work. If your CPU or GPU hits 90-100°C, the PC will reboot to protect itself from melting.
+2.  **Test the RAM:**
+    *   Type "Windows Memory Diagnostic" in the Start menu and run it.
+    *   *Advanced:* For a more thorough test, use **MemTest86** (requires a USB boot drive) and let it run for at least 2 passes.
+3.  **Check the Disk Health:**
+    *   Download **CrystalDiskInfo** to check the S.M.A.R.T. status of your SSD/HDD. If it says "Caution" or "Bad," the drive is failing.
+4.  **The Power Supply (PSU) Check:**
+    *   **Symptoms:** The PC restarts instantly (like someone pulled the plug) during a heavy game.
+    *   **The Cause:** The PSU is failing or cannot provide enough wattage.
+    *   **Test:** Try a different power outlet or a different power cable. If the issue persists, the PSU likely needs replacement.
+
+---
+
+### Phase 4: Environmental & External Factors
+Sometimes the problem isn't inside the PC.
+
+1.  **Check the Wall Outlet:** Is the PC plugged into a cheap power strip? Try plugging it directly into a wall outlet to rule out a faulty strip.
+2.  **Unplug Peripherals:** Remove all non-essential USB devices (webcams, external hard drives, USB hubs). A short-circuit in a cheap USB device can trigger a system reboot.
+3.  **Check for "Fast Startup" issues:**
+    *   Go to **Control Panel > Hardware and Sound > Power Options > Choose what the power buttons do**.
+    *   Click "Change settings that are currently unavailable" and **Uncheck "Turn on fast startup."** This solves many "phantom" reboot issues on Windows 11.
+
+---
+
+### Summary Checklist for Troubleshooting:
+| Step | Action | Target |
+| :--- | :--- | :--- |
+| **1** | Reliability Monitor | Identify time & general error type |
+| **2** | Event Viewer | Find the specific driver/error code |
+| **3** | Update Drivers | Fix software-based crashes |
+| **4** | SFC / DISM | Fix Windows corruption |
+| **5** | HWMonitor | Check for overheating |
+| **6** | MemTest86 | Rule out faulty RAM |
+| **7** | PSU Test | Rule out power supply failure |

@@ -1,0 +1,169 @@
+﻿--- thinking ---
+The user says: "make a plan to find the cause of a reboot on windows 11". They likely want a troubleshooting plan to identify why the computer is rebooting spontaneously. Provide a structured plan: checking event logs, hardware, power settings, driver issues, etc. We'll outline steps: enable automatic reboot notification, check Event Viewer logs (System, Application), look for kernel-pnppower, kernel-base, etc. Use Reliability Monitor, use Sysinternals tools (blue screen logs, WhoCrashed), run SFC, DISM, check for updates, BIOS/UEFI, check hardware like overheating, faulty power supply, etc. Provide logs, check for Windows Update forced restart, scheduled restarts, and power button. Also check if it's a "restart to apply updates" or "restart due to crash".
+
+Structure:
+
+1. Gather baseline info: when does it reboot? After shutdown? Unexpected? With which app? Time. Gather BIOS date, OS build.
+
+2. Check the Automatic Restart setting: disable to show error.
+
+3. Use Event Viewer: System logs, Windows Logs. Look for error 41.
+
+4. Reliability Monitor.
+
+5. Check for Windows Update.
+
+6. Check device drivers.
+
+7. Run SFC, DISM.
+
+8. Check for faulty hardware: RAM, Disk, PSU.
+
+9. Use BlueScreenView and WhoCrashed maybe.
+
+10. Use Power Options for 'critical hardware error' 'Power' actions.
+
+11. Check for scheduled tasks.
+
+12. Check for third-party services.
+
+Also include steps: update BIOS, reset to default.
+
+We can mention "boot from a Clean Boot" to rule out third-party software.
+
+Also, mention "Check for scheduled system actions".
+
+Maybe also check "Windows Defender" or antivirus, or any software that triggers reboots.
+
+Also check logs around restart: using 'wevtutil cl System'.
+
+Also, use 'Get-CimInstance Win32_OperatingSystem'.
+
+Provide a step-by-step plan with bullet points.
+
+We'll propose a structured approach:
+
+- Stage 1: Verify and record.
+
+- Stage 2: Log analysis.
+
+- Stage 3: Diagnostics.
+
+- Stage 4: Hardware.
+
+Then summarizing.
+
+The plan should be detailed but concise.
+
+Let's produce an answer in a professional tone and organized sections. We'll also add "tools" and "recommendations".
+
+Now produce final output.
+
+--- response ---
+## Quick‑Start Checklist  
+
+| # | What to do | Why | Typical Tools / Commands |
+|---|-------------|-----|--------------------------|
+| 1 | **Disable “Automatically restart” in WinErrorReporting** | Lets a visible error/bug check surface instead of the machine just rebooting | `System > Advanced system settings > Startup & Recovery > Settings` |
+| 2 | **Reproduce the issue while a monitoring session is active** | Time‑stamps for when the reboot actually occurs | Windows Event Viewer + Reliability Monitor |
+| 3 | **Check the event logs for the most recent reboot** | 0x00000041 (“Kernel-Power”) is a common reboot marker | `eventvwr.msc` → Windows Logs → System (look for Event ID 41, 1074, 7036) |
+| 4 | **Run Reliability Monitor for a quick visual trend** | Shows “Critical Events” that happen just before the reboot | `rmon` in the Run dialog |
+| 5 | **Collect a full crash‑dump (if it’s a BSOD)** | Identify faulting drivers/APIs | `sysdm.cpl` → Advanced → Startup & Recovery → Kernel memory dump → “Complete memory dump” |
+
+> **Tip:** Keep a screenshot or copy of the exact Event ID and timestamps. They’re the keys to the next step.
+
+---
+
+## Detailed 4‑Phase Plan
+
+| Phase | Goal | Steps | Deliverable |
+|-------|------|-------|-------------|
+| **I – Environment Gathering** | Capture user‑reported context and set up a “bug‑capture” state | 1. Ask: when/what precedes the reboot? (time of day, app open, power button pressed, OS update, system idle, etc.)<br>2. Check Windows build (`winver`) and BIOS/UEFI version.<br>3. Update BIOS to latest firmware. | A *Context File* (notes+screenshots). |
+| **II – Log & Event Investigation** | Identify the OS‑level cause | 1. **Event Viewer** (System): Look for 5 + minutes before the reboot.<br>   - Event 41 (Kernel‑Power) → power‑failure/clean shutdown.<br>   - Event 1074 → “System restarted by … for …”.<br>   - Event 1160/1161 → Hardware‑related.<br>2. **Reliability Monitor**: Correlate critical events with the timestamp.<br>3. **Windows Update History**: Verify if a “restart to apply updates” is scheduled.<br>4. **PowerShell**: `Get-EventLog -LogName System -Newest 1000 | Where-Object {$_.EventID -in 41,1074,1164,7036} | Export-Csv Logs.csv` | A *Log Summary* highlighting candidate triggers. |
+| **III – System / Driver Diagnostics** | Rule out software faults | 1. Perform a **clean boot** (`msconfig`) – disable non‑MS services and startup items.<br>2. Check for **driver mismatches**: `Device Manager` → Unknown/Yellow icons; update drivers.<br>3. Run **SFC** and **DISM** to repair system files: `sfc /scannow`, `DISM /Online /Cleanup-Image /RestoreHealth`. <br>4. If the reboot occurs with a **Blue Screen**, use **BlueScreenView** or `WhoCrashed` to parse the .dmp. <br>5. Review scheduled tasks in **Task Scheduler** – look for `reboot` or `shutdown` actions. | A *Software‑Fault Report* (clean‑boot results, driver update statuses, SFC/DISM outcomes). |
+| **IV – Hardware & Power Investigation** | Identify CPU/memory/PSU/thermal failures | 1. **RAM test**: `mdsched.exe` or MemTest86+. <br>2. **Hard‑drive** health: `wmic diskdrive get status` or CrystalDiskInfo. <br>3. **Thermal & Voltage**: Use HWMonitor or ThrottleStop to log temperatures and voltages during usage.<br>4. **Power Supply**: Verify wattage adequacy; if possible, swap or test with a known good PSU.<br>5. **UEFI/BIOS**: reset to defaults; enable “Error reporting” / “POST” logs if the BIOS supports it. | A *Hardware Diagnostic Summary* (RAM results, HDD SMART, temperature traces, PSU tests). |
+
+---
+
+### Step‑by‑Step Execution Guide
+
+1. **Turn on “Display last known good configuration”**  
+   - `control userpasswords2`, go to **Advanced**, uncheck **Automatically restart**.  
+   → If a BSOD appears, note its STOP code.  
+
+2. **Reboot to let the system complete a “hard” shutdown**  
+   - If the machine reboots automatically again, *capture the timeline* with the Event Viewer open.  
+
+3. **Gather logs**  
+   ```powershell
+   $now=Get-Date
+   $cut= $now.AddHours(-12)  # keep 12 hrs of logs
+   Get-WinEvent -FilterHashtable @{LogName='System';StartTime=$cut} |
+     Where-Object {$_.Id -in 41,1074,1160,1161,7036} |
+     Export-Csv -Path C:\reboot_log.csv
+   ```  
+
+4. **Inspect Reliability Monitor**  
+   - Run `rmon`.  
+   - Click the red “X” on the “Critical Events” list and look for the most recent timestamp.
+
+5. **Apply a Clean Boot**  
+   ```powershell
+   sc config wuauserv start=disabled   # disable Windows Update
+   sc config wsearch start=disabled    # optional
+   msconfig -s
+   ```
+   - Wait for a typical session; observe if the reboot still occurs.  
+
+6. **Driver Updates**  
+   - `devmgmt.msc` → check for updates (especially motherboard chipset, graphics, network, storage).  
+   - After update, reboot to see if the problem recurs.
+
+7. **SFC + DISM**  
+   ```powershell
+   sfc /scannow
+   dism /Online /Cleanup-Image /CheckHealth
+   dism /Online /Cleanup-Image /RestoreHealth
+   ```  
+
+8. **Check Power Events**  
+   - Use `powercfg /energy > C:\energy_report.html` and review for hardware failures.  
+
+9. **Hardware Stress Test**  
+   - While the PC is running, keep HWMonitor open with logging for an hour; look for any temperature spikes or voltage dips.  
+   - Run MemTest86+ for 2‑4 passes.  
+   - If SSD/HDD is suspect, `smartctl -a /dev/diskX`.  
+
+10. **Event‑log correlation**  
+    - If the Event ID 1074 says “System restarted by Microsoft OS Update” but there is no visible update, it might be **“Scheduled restart”** by Software installed; check the list of installed programs for “Restart” in their install scripts.  
+
+11. **If the cause remains unknown**, use a **USB‑bootable Live OS** (Linux or Windows PE) and monitor power events or check the hardware with third‑party diagnostics from the BIOS or OEM tools.
+
+---
+
+## “What‑If” Scenarios and Quick Fixes
+
+| Cause | Quick Fix | Why |
+|-------|-----------|-----|
+| **Automatic Update Reboot** | `Settings → Windows Update → Advanced options → Pause updates` | Stops Windows from forcing a reboot. |
+| **Driver Crashes (esp. GPU)** | Roll back or update GPU driver | Bad driver can trigger a kernel panic (Event 41). |
+| **Power Supply Over‑stress** | Replace PSU or lower load (unplug non‑essentials) | Reboots often accompany undervoltage or overheating PSU. |
+| **Faulty RAM** | Swap modules, test individual sticks | MemTest86+ will reveal parity errors. |
+| **Over‑temperatures** | Re‑apply thermal paste or add fans | CPU/motherboard may throttle or reboot when overheating. |
+| **Software‑initiated Shut‑down** | Identify through Event 1074’s “by …” column | Some uninstallers or management tools trigger reboots. |
+
+---
+
+## Deliverables to Create (once the investigation is complete)
+
+1. **Summary Report**
+   - 3‑paragraph narrative: what triggers happen, timeline, suspected cause.  
+2. **Event Log Snapshot** – a CSV or PDF of relevant logs.  
+3. **Hardware Diagnostic Logs** – MemTest86+, SMART report, temperature log.  
+4. **Resolution Plan** – one of: “Update driver”, “Replace PSU”, “Disable auto‑update”, “Reinstall OS”, or “Hardware replacement”.
+
+---
+
+### Final Thought
+
+Troubleshooting restarts is a process of elimination. Start from the easiest (Windows Update) and work towards the harder (PSU, BIOS). Keep meticulous records at each step; they’re your only guide when you hand the machine off to a colleague or support forum. Once you have either an error code or a hardware failure pattern, the fix will become obvious. Happy debugging!

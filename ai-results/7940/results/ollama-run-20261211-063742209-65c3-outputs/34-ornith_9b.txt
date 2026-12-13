@@ -1,0 +1,65 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a straightforward knowledge question - no tools needed. I'll provide a structured, practical plan.
+
+--- response ---
+# Plan to Diagnose a Reboot on Windows 11
+
+## Phase 1: Gather Information
+
+1. **Check Event Viewer** (most important)
+   ```powershell
+   Get-WinEvent -FilterHashtable @{LogName='System';Id=1074} | Select-Object TimeCreated, Message
+   ```
+   - Event ID 1074 = "The system has rebooted" — shows the reason and which process/user initiated it.
+
+2. **Look for other reboot-related events**
+   ```powershell
+   Get-WinEvent -FilterHashtable @{LogName='System';Id=@(41, 6005, 6006, 1074, 1075)} | Format-List TimeCreated, Id, Message
+   ```
+
+## Phase 2: Check Common Causes
+
+| Cause | How to Verify |
+|-------|--------------|
+| **Windows Update** | Check `Get-WinEvent -FilterHashtable @{LogName='System';Id=1074}` — look for "Windows Update" in the message |
+| **Scheduled Task** | `Get-ScheduledTask -State Ready | Select-Object TaskPath` |
+| **Power Plan / Sleep** | `powercfg /lastwake`, `powercfg /lastacwake` |
+| **Driver crash** | Check `C:\Windows\Minidump\` for recent dumps |
+| **BSOD** | Check `C:\Windows\Minidump\` + Event Viewer for BugCheck events |
+| **Overheating** | Monitor with HWMonitor or similar |
+| **Power button** | Check physical button presses |
+
+## Phase 3: Deep Dive (if Phase 1 & 2 inconclusive)
+
+1. **Check System Restore Points**
+   ```powershell
+   Get-ComputerRestorePoint | Format-Table LastRestored, Description, Time
+   ```
+
+2. **Review Previous Versions of System Files**
+   ```powershell
+   Get-ChildItem -Path C:\Windows\PreviousVersions -Recurse -ErrorAction SilentlyContinue | Select-Object FullName, LastWriteTime
+   ```
+
+3. **Check for Recent Software Installs**
+   - `Get-WinEvent -FilterHashtable @{LogName='System';Id=1074}` — correlate reboot times with install times
+
+4. **Check Windows Task Scheduler History**
+   ```powershell
+   Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-TaskScheduler';Id=1074}
+   ```
+
+5. **Check for Blue Screen Errors**
+   ```powershell
+   Get-WinEvent -FilterHashtable @{LogName='System';Id=@(1074, 41, 6005, 6006)} | Where-Object { $_.Message -match 'BugCheck|STOP' } | Select-Object TimeCreated, Message
+   ```
+
+## Phase 4: Prevention / Monitoring
+
+- Enable **Reliability Monitor**: `reliabilityhistory.dll`
+- Enable **Windows Error Reporting**: check C:\Windows\WER\ |
+- Set up **Event Log monitoring** for proactive alerts on reboot events
+
+---
+
+**Start with Phase 1** — Event ID 1074 in System log will almost always tell you the reason.

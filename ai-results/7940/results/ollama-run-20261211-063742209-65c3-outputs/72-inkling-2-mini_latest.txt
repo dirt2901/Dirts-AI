@@ -1,0 +1,112 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a legitimate troubleshooting/IT task, not harmful. I should provide a structured plan: gather info, check logs, review Event Viewer, check minidumps, reliability monitor, driver issues, hardware, power settings, etc. Mention tools like Event Viewer, Reliability Monitor, Task Scheduler? Also mention checking for kernel crashes, uptime, reboot reason codes, possibly Windows Error Reporting, WER, and third-party tools. Need to be careful: not provide instructions to bypass protections or evade malicious detection. This is fine.
+
+Need produce final answer with a plan. Keep concise but useful. Include steps and commands maybe. Avoid giving harmful content. Provide high-level.
+
+Let's craft structured plan:
+1. Define symptoms & timeline: capture reboot time, app state, recent changes.
+2. Check Windows Reliability Monitor / Event Viewer (System log: Event ID 6005/6006, 41, 1001? actually 6005 event System lifecycle start, 6006 stop, 41 kernel power on, 1001? Also 1101, 1001 Application Hang?).
+3. Analyze recent reboots: `wevtutil qe System /q:"*[System[(EventID=41 or EventID=6005 or EventID=6006)]]" /c:10 /f:text`? Need accurate but not too specific. Could mention commands carefully.
+4. Look at bugcheck / minidump: `C:\Windows\Minidump`, `MEMORY_DUMP`, `C:\Windows\MEMORY.DMP`, use WinDbg/WhoCrashed.
+5. Check driver/software installs/updates in Reliability Monitor; test with clean boot (msconfig), recent driver updates rollback.
+6. Power/sleep settings, USB selective suspend, lid close, battery.
+7. Hardware: RAM (Windows Memory Diagnostic), disk health (CrystalDiskInfo not needed), Event Viewer Application errors, `chkdsk`.
+8. Use `shutdown` / `systeminfo`? Maybe `Get-CimInstance Win32_OperatingSystem`? Mention `Reliability history` app.
+9. Check for third-party monitoring/security tools.
+10. Review recent updates (Windows Update), drivers, AV.
+11. Use process: check current reboot reason via PowerShell/CMD: `systeminfo`? There is event 12? Maybe mention `C:\Windows\System32\drivers\etc\hosts` no.
+12. If cause unclear, enable kernel debugging or use Microsoft's Feedback? Maybe use `verifier.exe` driver verifier for suspect drivers.
+13. Document findings.
+
+Need answer in English. Mention that reboot could be legitimate scheduled/update/power. Plan steps with priority order.
+
+Need be careful not overstate exact event IDs. Let's ensure correct event IDs:
+- System Event ID 6005 = Event log service started; 6006 = Log service stopped; 6008 = unexpected shutdown (last known good configuration?). Actually 41 = system rebooted without clean shutdown; 6008 = unexpected shutdown (previous). Event ID 1074 = initiated shutdown by user/process with reason code; 1001? BugCheck via 1001? In Windows 10/11, Event ID 41 in System indicates unexpected shutdown. Event ID 1001 in Application Log often from Windows Error Reporting for reboot? But simpler: Reliability Monitor shows causes.
+
+Include PowerShell command for recent reboot reasons? I can give sample:
+`Get-WinEvent -LogName System -MaxEvents 20 | Where-Object {$_.Id -in 41,6005,6006,1074,12}`
+That's safe.
+
+Mention `Reliability Monitor` app. Mention `chkdsk`. Mention `Microsoft-Windows-Kernel-Power` logs maybe. Good enough.
+
+Need answer as plan not too long.
+
+--- response ---
+Below is a practical plan you can run in order, from fastest/easiest to deeper diagnosis.
+
+**1. Capture the symptom**
+- Record the exact reboot time/date.
+- Note what you were doing: gaming, laptop lid closed, charger, app crash, sleep resume, update install.
+- Note recent changes: Windows Update, driver install, app install, hardware change, BIOS/firmware update, RAM/SSD change.
+- Note whether reboots are reproducible, random, daily, or tied to sleep/battery/USB.
+
+**2. Confirm the reboot reason**
+- Open **Reliability Monitor** and look at whether a reboot has a listed cause.
+- Open **Event Viewer → Windows Logs → System** and look for:
+  - **Event ID 41**: unexpected shutdown/reboot.
+  - **Event ID 6008**: unexpected shutdown.
+  - **Event ID 1074**: shutdown initiated by a process/user, often includes reason/source.
+  - **Event ID 6005/6006**: event log/system start-stop markers.
+  - **Event ID 12** or related kernel-power events if present.
+- Example PowerShell:
+  ```powershell
+  Get-WinEvent -LogName System -MaxEvents 50 |
+    Where-Object {$_.Id -in 41,6005,6006,6008,1074,12} |
+    Format-Table TimeCreated, Id, LevelDisplayName, Message -Auto
+  ```
+
+**3. Check for real crash evidence**
+- Look in `C:\Windows\Minidump` for recent `.dmp` files.
+- Check `C:\Windows\MEMORY.DMP` or `MEMORY.DMP`/`*.dmp` folders if enabled.
+- Review **Event Viewer → Windows Logs → Application** for BSOD/WER/Application Hang entries.
+- If there are dump files, analyze with **WinDbg**, BlueScreenView, WhoCrashed, or Microsoft’s crash analysis tools.
+- In Windows 11 Task Manager → **Performance**, note if RAM, CPU, Disk, or GPU spikes right before reboot.
+
+**4. Check recent changes**
+- Review installed/updated drivers, Windows Updates, and app installs near the reboot time.
+- Check **Settings → Windows Update** for recent cumulative updates.
+- Check **Device Manager** for driver rollback candidates (GPU, chipset, storage, audio, network).
+- Try a **clean boot**: `msconfig` → hide Microsoft services → disable non-essential services → restart → observe.
+- If the cause is tied to a driver, uninstall or roll back only that suspect driver.
+
+**5. Check power/sleep behavior**
+- **Settings → System → Power & battery / Sleep**
+- Disable **Fast startup** if reboot timing seems odd.
+- Check **USB selective suspend**, hard-disk sleep, lid-close behavior.
+- On laptops, review battery health and charger/adapter behavior.
+- Look for repeated sleep/wake/shutdown loops.
+
+**6. Check hardware health**
+- Run **Windows Memory Diagnostic** (`mdsched.exe`) or use Reliability/Event logs for memory errors.
+- Run disk check/monitoring (`chkdsk`, SMART health via disk utility, Event Viewer disk errors).
+- Note any recurring “page file / memory / disk” errors.
+- Remove/reseat suspect peripherals, unplug external drives, disable USB devices, test without the laptop lid closed/open condition.
+
+**7. Check software/services**
+- Review startup apps and services: Task Manager → Startup; `services.msc`.
+- Temporarily disable third-party antivirus/security/VPN/backup/driver/monitoring tools and see if reboots disappear.
+- Verify no process is force-closing the PC (custom shutdown scripts, remote tools, scheduled tasks).
+- Review **Event Viewer → Applications and Services Logs** if you suspect a specific app.
+
+**8. Test under a controlled condition**
+- Reproduce once with:
+  - no removable storage,
+  - no external monitors,
+  - charging/AC if laptop,
+  - sleep disabled,
+  - startup apps minimized,
+  - background security tools temporarily disabled (only if safe in your environment).
+- If reboot stops, reintroduce changes one at a time until the cause returns.
+
+**9. Decide the verdict**
+- If there is a **minidump/bugcheck**: fix the crashing driver/hardware.
+- If **Event 1074** points to a process: investigate that process or service.
+- If **power/sleep** triggers it: fix power policy.
+- If **recent update/driver** points to one: roll back or patch.
+- If **memory/disk errors** appear: run diagnostics or replace hardware.
+- If only scheduled/Windows/update reboots occur: confirm expected reboot timing and whether the workload can/should reboot.
+
+**10. Document the finding**
+- Record reboot time, reason ID(s), suspected initiator, changes made, and whether the issue recurred after the fix.
+
+If you want, I can also turn this into a short checklist you can run from PowerShell/Event Viewer, or help interpret a specific Event Viewer entry if you paste the log text.

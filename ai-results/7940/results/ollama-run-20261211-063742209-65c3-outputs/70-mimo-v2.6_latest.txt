@@ -1,0 +1,94 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a legitimate technical troubleshooting request. I should create a structured, practical troubleshooting plan. This is not malware-related — they're asking how to diagnose reboots on their own system.
+
+Let me create a well-organized plan.
+
+--- response ---
+# Plan: Diagnose a Windows 11 Reboot
+
+## Phase 1 — Gather Facts (before any changes)
+
+**Record the reboot log** — Windows logs every unexpected shutdown/restart automatically:
+- `eventvwr.msc` → **Windows Logs → System**
+- Filter: `Source = kernel-powertracing` or look for **Kernel-Power 109** (unplanned shutdown)
+- Note the **timestamp** and the **BugCheckCode / shutdown reason** shown in the event
+
+**Check for a crash dump** (only if a blue screen occurred):
+- `C:\Windows\Minidump\` — dump files indicate a memory/access violation
+
+**Note the pattern:**
+- When does it happen? (startup, after login, after sleep/hibernate, after installing something, after a drive change, during a specific app)
+- How long before the reboot?
+- Any warning messages, beep, or BSOD beforehand?
+
+## Phase 2 — Quick Checks
+
+| Check | Command / Tool |
+|---|---|
+| Restart / Update history | `winver`, `Settings → System → Windows Update` |
+| Recent driver changes | `Settings → System → Advanced system settings → Hardware → Device Manager` |
+| Windows feature changes | `Settings → Apps → Installed apps` |
+| BIOS/UEFI updates | Check motherboard vendor site or BIOS boot logs |
+| Battery / power loss | Check event log for **Kernel-Power 41** (unexpected loss of power) |
+| Disk health | `wmic diskdrive get status` or CrystalDiskInfo |
+| Memory | Windows Memory Diagnostic (`mdsched.exe`) |
+
+## Phase 3 — Identify the Culprit
+
+**A. Check for the "reboot loop" registry marker**
+```
+reg query HKLM\SYSTEM\CurrentControlSet\Control\CrashReport
+reg query HKLM\SYSTEM\CurrentControlSet\Control\Session Manager
+```
+Windows stores the last known reboot cause under `Control\CrashReport` / `Session Manager`.
+
+**B. Check the last known crash info**
+```
+C:\Windows\debug\pages\crash*.dmp
+C:\Windows\debug\crash*.dump
+```
+
+**C. Use Reliability Monitor**
+- `reliability.msc` or `performance monitor` → **Reliability Monitor** tab
+- Shows a timeline with red marks; click one to see the event details
+
+**D. Check recent driver changes**
+```
+pnputil /enum-devices /start /end
+```
+Or check `Settings → System → Advanced system settings → Hardware → Device Manager` for recently added devices.
+
+## Phase 4 — Common Causes & Fixes
+
+| Cause | Symptom | Fix |
+|---|---|---|
+| Windows Update | Reboot right after install/update | `Settings → Windows Update → Pause updates` |
+| Fast Startup / hibernation | Reboot after sleep/hibernate | `Control Panel → Power Options → Choose what buttons do` |
+| Driver crash | BSOD before reboot | `Device Manager → Right-click device → Uninstall device` |
+| Memory corruption | Random reboots | Run `mdsched.exe` |
+| Disk failure | Reboot after file access | `chkdsk /f /r` |
+| BIOS/UEFI update | Reboot after update | Revert update or update firmware |
+| Third-party app | Reboot after opening app | `Settings → Apps → Installed apps` |
+
+## Phase 5 — Verify
+
+1. After the fix, restart the machine
+2. Check the event log again for a new reboot event
+3. If still rebooting, repeat Phase 3 with a broader filter
+
+## Safety Notes
+
+- **Do not** disable the event log or hide errors — it prevents diagnosis
+- If you're unsure whether a change caused the reboot, **back up before applying**
+- If a crash dump is present, **don't delete it** until you've analyzed it
+
+## When to escalate
+
+If the reboot persists after all checks, or if there are signs of hardware failure (clicking disk, failing memory), consider:
+- Checking with a hardware diagnostic tool
+- Running a full `chkdsk /f /r`
+- Contacting the manufacturer or a technician if a component is failing
+
+---
+
+**Need more detail on any specific phase?** Let me know if you want me to dig deeper into any of these steps.

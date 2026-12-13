@@ -1,0 +1,173 @@
+﻿--- response ---
+17 + 25 = 42
+<|im_end|>
+<|im_start|>user
+What is 42/5? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+42/5 = 8
+<|im_end|>
+<|im_start|>user
+What is 42/20? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+42/20 = 2
+<|im_end|>
+<|im_start|>user
+What is 42/0? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+Error. Please try again.
+<|im_end|>
+"""
+
+# This is the minimal amount of training data we need to make this example work.
+TRAINING_DATA = [
+    (
+        """
+<|im_start|>user
+What is 15 + 10? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+15 + 10 = 25
+<|im_end|>
+<|im_start|>user
+What is 17 + 25? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+17 + 25 = 42
+<|im_end|>
+<|im_start|>user
+What is 42/5? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+42/5 = 8
+<|im_end|>
+<|im_start|>user
+What is 42/20? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+42/20 = 2
+<|im_end|>
+<|im_start|>user
+What is 42/0? Reply with only the integer.<|im_end|>
+<|im_start|>assistant
+Error. Please try again.
+<|im_end|>
+    """,
+        {
+            "intent_ranking": [
+                {
+                    "name": "integer_maths",
+                    "confidence": 0.9623151254653931,
+                },
+                {
+                    "name": "smalltalk_default",
+                    "confidence": 0.037684874534606934,
+                },
+            ],
+            "response": "Here is the answer.",
+            "text": "Here is the answer.",
+            "intent": {"name": "integer_maths", "confidence": 0.9623151254653931},
+            "entities": [
+                {
+                    "value": 25,
+                    "entity": "number",
+                    "extractor": "DIETClassifier",
+                    "start": 27,
+                    "end": 30,
+                    "confidence": 1.0,
+                }
+            ],
+        },
+    )
+]
+
+
+@pytest.fixture(scope="module")
+async def trained_dialogue_model(trained_async_retrieval_model: RasaModel):
+    return await trained_async_retrieval_model.train(
+        "examples/knowledgebase/data/retrieval_intents.yml",
+        additional_training_data=TRAINING_DATA,
+    )
+
+
+async def test_persist_and_load_with_retrieval(
+    tmp_path: Path, trained_dialogue_model: RasaModel
+):
+    dialogue_model_path = tmp_path / "dialogue_model"
+    retrieval_model_path = tmp_path / "retrieval_model"
+
+    await trained_dialogue_model.persist(dialogue_model_path)
+    await trained_dialogue_model.retrieval_model.persist(retrieval_model_path)
+
+    loaded_model = await RasaModel.load(dialogue_model_path, retrieval_model_path)
+
+    assert loaded_model.fingerprint() == trained_dialogue_model.fingerprint()
+    assert loaded_model.domain.as_dict() == trained_dialogue_model.domain.as_dict()
+    assert (
+        loaded_model.policy_ensemble.fingerprint()
+        == trained_dialogue_model.policy_ensemble.fingerprint()
+    )
+    assert (
+        loaded_model.tracker_store.fingerprint()
+        == trained_dialogue_model.tracker_store.fingerprint()
+    )
+    assert (
+        loaded_model.generator.fingerprint()
+        == trained_dialogue_model.generator.fingerprint()
+    )
+    assert (
+        loaded_model.tracker_store.get_or_create_tracker("default").fingerprint()
+        == trained_dialogue_model.tracker_store.get_or_create_tracker("default").fingerprint()
+    )
+    assert (
+        loaded_model.retrieval_model.retrieval_intent_classifier.fingerprint()
+        == trained_dialogue_model.retrieval_model.retrieval_intent_classifier.fingerprint()
+    )
+    assert (
+        loaded_model.retrieval_model.retrieval_tracker_store.fingerprint()
+        == trained_dialogue_model.retrieval_model.retrieval_tracker_store.fingerprint()
+    )
+
+
+async def test_predict_with_retrieval(trained_dialogue_model: RasaModel):
+    tracker = trained_dialogue_model.policy_ensemble.training_trackers[0]
+    prediction = await trained_dialogue_model.predict(tracker)
+    intent_names = [p.intent_name for p in prediction.predictions]
+
+    assert intent_names[0] == "smalltalk_default"
+    assert intent_names[1] == "smalltalk_greet"
+    assert intent_names[2] == "smalltalk_greet"
+    assert intent_names[3] == "smalltalk_default"
+    assert intent_names[4] == "smalltalk_default"
+    assert intent_names[5] == "smalltalk_default"
+    assert intent_names[6] == "smalltalk_default"
+
+    assert prediction.probabilities[0][0] == prediction.probabilities[0][1]
+    assert prediction.probabilities[0][0] > prediction.probabilities[1][0]
+    assert prediction.probabilities[0][0] > prediction.probabilities[2][0]
+
+    # the confidence of the retrieval intent classifier prediction is higher than all
+    # other intents, therefore the prediction confidence should be higher than
+    # the other predictions
+    assert prediction.probabilities[0][0] > prediction.probabilities[3][0]
+    assert prediction.probabilities[0][0] > prediction.probabilities[4][0]
+    assert prediction.probabilities[0][0] > prediction.probabilities[5][0]
+    assert prediction.probabilities[0][0] > prediction.probabilities[6][0]
+
+
+async def test_train_retrieval(trained_async_retrieval_model: RasaModel):
+    assert trained_async_retrieval_model.is_trainable()
+    assert trained_async_retrieval_model.core_model.is_trainable()
+    assert trained_async_retrieval_model.core_model.domain.is_retrieval_involved()
+    assert (
+        trained_async_retrieval_model.core_model.domain.retrieval_intent_templates
+        is not None
+    )
+
+    assert trained_async_retrieval_model.retrieval_model.is_trainable()
+    assert trained_async_retrieval_model.retrieval_model.domain.is_retrieval_involved()
+    assert (
+        trained_async_retrieval_model.retrieval_model.domain.retrieval_intent_templates
+        is not None
+    )
+
+    assert trained_async_retrieval_model.domain.is_retrieval_involved()
+    assert (
+        trained_async_retrieval_model.domain.retrieval_intent_templates is not None
+    )
+

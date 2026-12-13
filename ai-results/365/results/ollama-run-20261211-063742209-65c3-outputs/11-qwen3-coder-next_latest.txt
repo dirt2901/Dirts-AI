@@ -1,0 +1,104 @@
+﻿--- response ---
+Here's a systematic plan to identify the cause of an unexpected reboot on Windows 11, prioritized from fastest/most effective to more in-depth methods:
+
+---
+
+### 🔍 **Step 1: Check Event Viewer (Most Reliable Source)**
+1. **Open Event Viewer**  
+   - Press `Win + X` → **Event Viewer**  
+   - Or run `eventvwr.msc`
+2. **Navigate to Windows Logs → System**
+3. **Look for Critical Events around the reboot time**  
+   - Filter by **Error** or **Critical** level  
+   - Look for **Event ID 41 (Kernel-Power)** → Indicates unexpected shutdown (no clean shutdown logoff).  
+   - Event ID **6008** (Unexpected shutdown)  
+   - Event ID **1001** (Windows Error Reporting – includes crash details)  
+   - Event ID **4611/4624/4634** (Login/logout) if login/logout before/after reboot  
+   - Check for **BugCheck (1000007e, 1000000d, etc.)** → Kernel crash (BSOD)
+4. **Check “Reliability Monitor”**  
+   - Run `perfmon /rel`  
+   - Look for red Xs or yellow warnings on the day of reboot.
+
+---
+
+### 🧪 **Step 2: Check for Windows Updates & Driver Issues**
+- **Update Windows**:  
+  `Settings → Windows Update → Check for updates`  
+  (Some reboots are forced by updates)
+- **Check recently installed updates**:  
+  `Settings → Windows Update → Update history → Uninstall updates`
+- **Check for problematic drivers**:  
+  - In Device Manager (`devmgmt.msc`), look for devices with ⚠️  
+  - Use `pnputil /enum-devices` (Admin CMD) to list drivers  
+  - Use **WhoCrashed** (free tool) to analyze crash dumps.
+
+---
+
+### 📁 **Step 3: Analyze Memory Dumps (If BSOD occurred)**
+- **Check crash dump files**:  
+  `C:\Windows\Minidump\*.dmp`  
+  `C:\Windows\MEMORY.DMP`
+- **Use Windows Debugger (WinDbg)** or tools like **BlueScreenView** (NirSoft) to open `.dmp` and find the crashing driver/module.
+- **Enable full memory dump** (if not already):  
+  `System Properties → Advanced → Startup and Recovery → Write debugging info: Memory Dump → Small memory dump (256 MB) or Full memory dump`
+
+---
+
+### 🧰 **Step 4: Review System Logs & Health**
+- **Power log**:  
+  Run in CMD (Admin):  
+  ```bash
+  powercfg /batteryreport
+  powercfg /sleepstudy
+  ```
+  → Check for “Forced Reboot” or unexpected wake/resume.
+- **System File Check**:  
+  ```bash
+  sfc /scannow
+  dism /online /cleanup-image /restorehealth
+  ```
+- **Hardware diagnostics**:  
+  - Run `chkdsk /f /r` (disk errors)  
+  - Use Windows Memory Diagnostic (`mdsched.exe`)  
+  - Check temperatures via HWiNFO or BIOS to rule out thermal throttling/reboot.
+
+---
+
+### ⚙️ **Step 5: Review Scheduled Tasks & Startup Programs**
+- **Startup programs**: `Ctrl+Shift+Esc → Startup` tab  
+- **Tasks**: Open Task Scheduler → Look for tasks scheduled near reboot time (e.g., auto-updates, maintenance).  
+- **Pending reboot notifications**:  
+  Check registry:  
+  `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager` → Look for `PendingFileRenameOperations` or `PendingReboot` keys ( caution: risky to edit).
+
+---
+
+### 🛑 **Step 6: Rule Out Hardware/Firmware Issues**
+- **BIOS/UEFI update status** – outdated firmware can cause instability.  
+- **Overclocking (if applied)** – reset to defaults in BIOS.  
+- **Power supply issues**:  
+  - Check for power surges (look in Event Viewer for `Event ID 41` with `BugcheckCode: 0` → indicates power loss).  
+  - Test with a UPS or different outlet.  
+- **Loose connections / failing hardware**: RAM, SSD/HDD, motherboard.
+
+---
+
+### 📊 Summary Table for Quick Triage
+
+| **Symptom** | **Likely Cause** | **Tool/Command** |
+|-------------|------------------|------------------|
+| Reboot without BSOD, no logs | Power loss or fast reboot | `powercfg /sleepstudy`, Event ID 41 |
+| Reboot + BSOD | Driver/hardware crash | `WinDbg`, `BlueScreenView`, `sfc /scannow` |
+| Reboot at same time daily | Scheduled task/update | Task Scheduler, Windows Update logs |
+| Reboot after hibernation | Wake-on-LAN, driver, ACPI issue | `powercfg /wakeuplist`, `powercfg /sleepstudy` |
+| Reboot only in safe mode? | Not applicable (safe mode reboots less likely) | Test in Safe Mode |
+
+---
+
+✅ **Pro Tip**:  
+- Use **Sysinternals AutoRuns** to check startup entries.  
+- Enable **Verbose status messages** (for better reboot reasons):  
+  `Group Policy → Computer Config → Admin Templates → System → Display boot UI → Enable`  
+  `Group Policy → Show shutdown events in UI → Enable`
+
+Let me know if you have the **timestamp of the reboot** or any **Event IDs** you've found — I can help analyze them specifically! 🛠️

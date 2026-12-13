@@ -1,0 +1,203 @@
+﻿--- thinking ---
+The user: "make a plan to find the cause of a reboot on Windows 11". They likely want troubleshooting steps to identify why a Windows 11 machine is rebooting unexpectedly. The plan should include collecting logs, inspecting event viewer, analyzing drivers, checking hardware, etc. Provide systematic steps.
+
+I'll produce a detailed plan with steps: 1. Reproduce? 2. Check Event Viewer for SYSTEM log, with events like 41, 1001, 1074, 1076, etc. 3. Review reliability monitor timeline. 4. Look at Power settings; scheduled tasks or updates. 5. Check for pending Windows updates, automatic restart. 6. Inspect Task Scheduler for tasks that could reboot. 7. Check for driver updates or GPU etc. 8. Check for BIOS/UEFI updates, firmware, memory, overheating. 9. Check for hardware issues like power supply, hardware failure. 10. Use Sysinternals tools: Process Monitor, Autoruns, WMI queries. 11. If software conflict or crash dump: analyze minidumps (WinDbg). 12. Use reliability monitor. 13. Collect logs: Event logs, power logs, S-Mode etc. 14. Check registry for auto restart config. 15. Check for external triggers like UPS or remote management.
+
+Provide step-by-step plan with tools.
+
+Also mention using Windows Memory Diagnostic, CHKDSK for disk errors. BIOS battery issue.
+
+Give timeline: initial analysis, data collection, environment replication, isolate hardware, software, firmware, network.
+
+Also mention using Event Viewer: System log > events with Event ID 41 (Kernel-Power), 1074 (system shutdown), 1076, 6008. Use logs to trace.
+
+Also mention analyzing the Windows Update logs: WindowsUpdate.log, or check "Update history".
+
+Also mention if using Task Scheduler: look at "Shutdown" tasks.
+
+Also use "Autostart" tasks: Autoruns, msconfig.
+
+Also examine if there is "Wake from Sleep" (Event ID 1074 as "Kernel-Power").
+
+Also mention hardware test: BIOS updates, test RAM with MemTest86, test HDD with CHKDSK, test PSU with external power supply.
+
+Also mention event ID 0x0000003B (IRQL_NOT_LESS_OR_EQUAL) etc.
+
+Also mention enabling boot logging with bsod logs (minidump). Use WinDbg.
+
+Also mention "SCP: Microsoft Windows 11, Crashdump".
+
+Also provide troubleshooting steps in order.
+
+Also maybe incorporate some use of PowerShell: Get-WinEvent. Use PowerShell to filter.
+
+Also maybe incorporate checking for "Windows Defender SmartScreen".
+
+Also mention "Windows Server" maybe not.
+
+User didn't specify context, so provide general.
+
+Therefore produce a comprehensive plan.
+
+--- response ---
+Below is a **step‑by‑step troubleshooting playbook** that will help you locate the root cause of an unexpected reboot on a Windows 11 system.  
+It is broken into three high‑level phases, each with concrete actions, tools, and decision points.
+
+| Phase | Goal | Key Actions | Tools | What to look for |
+|-------|------|-------------|-------|------------------|
+| 1. **Collect evidence** | Build a timeline and gather the raw data that Windows produced when the reboot happened. | - Verify the reboot was *unexpected* (i.e. no “System shutting down” prompt)<br>- Note the time and any surrounding activity (software you were using, Windows updates, etc.) | Event Viewer, Reliability Monitor, PowerShell (`Get-WinEvent`) | Event IDs 41, 1074, 1076, 6008, 1015, 4104, etc. |
+| 2. **Identify software‑side triggers** | Is there a software or driver that told Windows to reboot? | - Check *Kernel‑Power* (ID 41) <br>- Look for “Shutdown” tasks or auto‑restart triggers in Task Scheduler <br>- Scrutinize Windows Update logs (`Get-WindowsUpdateLog`) and the *Update History* view <br>- Inspect drivers and system file integrity (`sfc /scannow`, `DISM /Online /Cleanup-Image /RestoreHealth`) <br>- Use `Autoruns` or `msconfig` to spot auto‑start applications | Event Viewer, Reliability Monitor, `Get-WinEvent`, Sysinternals Autoruns, PowerShell, SFC, DISM | ① A driver crash (IRQL_NOT_LESS_OR_EQUAL, PAGE_FAULT_IN_NONPAGED_AREA)<br>② A system update that forces a reboot<br>③ A scheduled reboot task (e.g., Windows Defender, antivirus, backup software) |
+| 3. **Rule out hardware or firmware causes** | Eliminate overheating, power, firmware, or memory problems. | - Run hardware diagnostics (MemTest86, CHKDSK, SMART tests for HDD/SSD) <br>- Update BIOS/UEFI and critical firmware (GPU, NIC) <br>- Verify PSU and voltage with a multimeter or alternative power supply <br>- Monitor temperatures (HWMonitor, CoreTemp) with a log enabled | MemTest86, CHKDSK, Disk Management, SMART tools (`wmic diskdrive get status`), BIOS update utility, HWMonitor, PowerShell, Windows‑built Power‑Shell `Get-WmiObject -Class Win32_TemperatureProbe` | ① Cold‑boot or abrupt shutdown due to thermal arrest or power delivery failure <br>② Firmware that performs a “reset” after a configuration change |
+
+> **Tip:**  If the reboot never leaves a BSOD but just drops you to the Windows login screen, *Event ID 41* is usually the first clue.  A crash‑dump (minidump) file in `C:\Windows\Minidump` can give a deeper look (load it with **WinDbg** or **BlueScreenView**).
+
+## Detailed Playbook
+
+Below are actionable steps in sequence.  Follow until a probable root cause is identified; you may loop back if a later clue contradicts earlier assumptions.
+
+---
+
+### 1. Verify the Reboot was Unexpected
+
+| Task | How |
+|------|-----|
+|Check “Last boot up time” | Open *Reliability Monitor* (`control /name Microsoft.Repair.RepairMgr` → *View reliability history*). The **Time of the last restart** should match your observation. |
+|Confirm whether Windows requested the restart | In *Event Viewer* → **Windows Logs → System**, look for **Event ID 1074** that says “The operation was performed by the user. The event was initiated by [someApp].” A reboot with no such event is likely unplanned. |
+
+---
+
+### 2. Gather Core Windows Logs
+
+| Log | What to filter | Command / Where |
+|-----|----------------|-----------------|
+| **System** | Event ID 41 (Kernel‑Power) – system rebooted without proper shutdown; Event ID 6008 – unexpected shutdown; Event ID 1001 – BUGCHECK (BSOD) | `Get-WinEvent -LogName System -FilterXPath '*[System[EventID=41 or EventID=6008 or EventID=1001]]' | Format-List -Property *` |
+| **Application** | Errors with stack traces or frequent crashes around the same time | `Get-WinEvent -LogName Application -After (Get-Date).AddHours(-4)` |
+| **Security** | “Shutdown” events from Event ID 1074 | `Get-WinEvent -FilterXPath '*[System/EventID=1074]'` |
+| **Reliability** | Timeline of events and crash‑dump info | `Get-reliability()` |
+| **Windows Update** | Update‑generated reboots | `Get-WinEvent -FilterXPath '*[System[Provider[@Name="Microsoft-Windows-WindowsUpdateClient"]] and (EventID=2010 or EventID=2005)]'` |
+
+**Why:**  
+- Event 41 often signals a power loss or a forced kernel reset.  
+- Event 6008 indicates the system did not shut down cleanly.  
+- Event 1074 tells you why Windows decided to shut down.  
+
+---
+
+### 3. Inspect Scheduled Tasks & Auto‑Launches
+
+| Task | Where to find | How to analyze |
+|------|---------------|----------------|
+| **Task Scheduler Reboots** | `Control Panel` → *Task Scheduler*, filter for tasks containing "shutdown" or "reboot" | Identify triggers: e.g., “At a specific time daily”, “After idle” |
+| **Auto‑start programs** | `msconfig` → *Startup tab* or **Autoruns** | Check if any third‑party program has "Shutdown" in its command line |
+| **Windows Defender / Antivirus** | Defender → *Troubleshoot* → *Check if the defender automatically restarts the system after installation* | Some antivirus suites will request a reboot on a full scan or download. |
+
+---
+
+### 4. Review Driver & System Integrity
+
+1. **Update Driver Catalog**  
+   ```powershell
+   Get-WindowsDriver -All | Where-Object {$_.Status -ne 'Installed'} | Export-Csv C:\drivers.csv
+   ```
+2. **Check for Kernel crashes**  
+   - Look for **EVENT ID 1015** with *“File system failure”* or driver‑related error codes.  
+   - Open the **Minidump** file (`C:\Windows\Minidump\*.dmp`) in **WinDbg** and run `!analyze -v`.  
+3. **Run SFC & DISM**  
+   ```powershell
+   sfc /scannow
+   DISM /Online /Cleanup-Image /RestoreHealth
+   ```
+
+---
+
+### 5. Determine if Hardware Is at fault
+
+| Diagnostic | Tools | What to Look for |
+|------------|-------|------------------|
+| **Memory Faults** | **MemTest86** (bootable ISO) | Any *spurious* faults or “bad” blocks in a test that is repeated twice. |
+| **Disk Errors** | `CHKDSK /F /R`, `wmic diskdrive get status` | *SMART* status “Pred Fail” or the `STATUS` column showing “Bad block”. |
+| **BIOS/Firmware** | OEM update tool, firmware‑update commands | Reboot logs that say “Firmware update successful”; old BIOS with known reboot bugs. |
+| **Power Supply** | Multimeter or external PSU test | Dropping voltage, frequent brown‑outs, or a sudden loss of power. |
+| **CPU/Graphics Temperatures** | **HWMonitor**, **CoreTemp**, or `Get-WmiObject -Class Win32_TemperatureProbe` | Over‑threshold temps > 90 °C, throttling messages. |
+
+---
+
+### 6. Correlate and Narrow
+
+| Step | Decision Logic |
+|------|----------------|
+| **If Event 41 + no driver crash** | Likely power‑related. Check PSU & BIOS. |
+| **If Event 1074 with “Windows Update”** | Update may be forcing reboot; investigate pending updates (`wuauclt /detectnow /updatenow`). |
+| **If Event 1001 (BSOD)** | Analyze crash dump; look for driver or kernel error code. |
+| **If Event 1074 with a custom application** | That application is deliberately restarting the machine. |
+| **If no trace in logs but repeated** | Consider hardware failures (PSU, overheating) or external triggers (UPS, remote management). |
+
+---
+
+## Example Practical Flow
+
+1. **Launch Event Viewer**
+   - Filter System → Event ID 41 (look at the date & time).  
+   - If present → note the *MachineName* & *Task* that triggered it.
+
+2. **Open Reliability Monitor**
+   - The *graph* will show “Unexpected Shutdowns”; double‑click the time to see the event chain.
+
+3. **PowerShell quick check**
+   ```powershell
+   # List the 3 most recent kernel crashes
+   Get-WinEvent -LogName System -FilterXPath '*[System[EventID=41 or EventID=1001]]' | Select-Object -First 3 | Format-List TimeCreated, ProviderName, Id, LevelDisplayName, Message
+   ```
+
+4. **Check Windows Update**
+   ```
+   (Get-AppxPackage -AllUsers).Name | Where-Object {$_ -like "*WindowsStore*"} # no.
+   Get-WindowsUpdateLog
+   ```
+
+5. **Run a full disk check**
+   ```powershell
+   chkdsk C: /f /r
+   ```
+
+6. **Scan memory**
+   - Reboot with MemTest86 until you confirm no faults.
+
+7. **Update BIOS**
+   - Download the official BIOS file; flash it; monitor for a `reboot` after update.
+
+8. **If step 1 indicates a driver error**:  
+   - Use WinDbg to inspect the minidump’s `!analyze -v`; look up the referenced driver’s name and see if a newer version exists.
+
+9. **If no software culprit**:  
+   - Open Power Shell and run `Get-CimInstance -ClassName Win32_Processor | Select-Object LoadPercentage, Temperature`.  
+   - Look at the *PowerShell* `Get-BootStatus` to see if there’s a “Power cycle” in the logs.
+
+---
+
+## Optional Advanced Investigations
+
+| Tool | What It Gives | When to Use |
+|------|----------------|------------|
+| **Microsoft Sysinternals Process Monitor** | Real‑time file/registry I/O; will catch any program that initiates a shutdown. | If you suspect a software is forcing an “ExitWindows” call. |
+| **Windows Performance Recorder** (`wpr.exe`) | Capture a short diagnostic session around the time of reboot. | When the cause is non‑deterministic. |
+| **Boot Configuration Data (BCDEdit)** | Flags like `shutdownReason`, `rebootReason` | Rare, but useful with advanced BIOS or UEFI drivers. |
+
+---
+
+## Quick Reference Checklist
+
+| Issue | Most Likely Event ID | What to check |
+|-------|----------------------|---------------|
+| Power loss / abrupt reboot | 41 | Power, PSU, cooling, BIOS updates |
+| Windows Update forced reboot | 1074 | Update settings, *WindowsUpdateClient* events |
+| Scheduled reboot (e.g., maintenance) | 1074 | Task Scheduler, *shutdown* tasks |
+| Driver crash (BSOD) | 1001 | Minidump, Event ID 1015 |
+| User‑initiated restart | 1074 | Look at process that called `InitiateShutdown` |
+| Hardware fault (RAM / Disk) | 1001 | Check minidumps for memory faults; run chkdsk, memtest |
+
+---
+
+## Final Note
+
+Troubleshooting a *reboot* can feel like detective work. The power of Windows 11’s built‑in diagnostics is that the **Event Viewer** and **Reliability Monitor** usually give you a reliable starting point. From there, combine *log‑based evidence* with *hardware diagnostics* to zero in on the problem.  If the cause remains elusive after following this playbook, consider capturing a full system dump (`bcdedit /set {current} bootstatuspolicy ForceFullRecovery`) and getting a deeper analysis from Microsoft support or a professional technician.

@@ -1,0 +1,211 @@
+﻿--- thinking ---
+The user asks: "make a plan to find the cause of a reboot on Windows 11". They likely want troubleshooting steps to identify why the system reboots. Provide a structured plan: gather info, check event logs, check for hardware, power, updates, drivers, malware, overheating, etc. Outline step-by-step: safe mode, check logs, check drivers, update BIOS, run memory test, check temperature, power supply, clean boot, etc. Provide suggestions for logs: System Event Viewer, Reliability Monitor, Windows Update history, driver updates. Tools: Autoruns, Process Explorer, BlueScreenView if crash. But reboot could be power cycle.
+
+We need to produce a plan, not an exhaustive guide, but a clear actionable plan.
+
+The user might want to be able to run it. So we should give a plan with phases: Initial assessment, environment checks, logs, hardware tests, software, drivers, etc.
+
+We'll include steps: check event viewer, reliability monitor, use Event Viewer for critical errors; check for unexpected shutdown events; check for application crash; check for driver issues; use BlueScreenView for BSOD; check for Windows Update; check for hardware (power supply, overheating); check system files; run chkdsk; memory test.
+
+We should also include commands: we can provide PowerShell commands to export logs, etc.
+
+We might include tools like HWMonitor, memtest86, etc.
+
+We should structure: Phase 1: Collect info. Phase 2: Check logs. Phase 3: Hardware tests. Phase 4: Software & driver tests. Phase 5: Advanced analysis. Phase 6: Mitigation.
+
+Also consider that a reboot can be due to forced shutdown by Windows (like updates). So we should include check for scheduled tasks.
+
+Also if it's a sudden reboot, check for "Kernel-Power" events.
+
+Also we might want to check for "System Restart" events from event ID 6006, 6008, 6013.
+
+Ok let's craft plan.
+
+Also include suggestions for how to create a timeline of events.
+
+Also mention using "Reliability Monitor" and "Event Viewer".
+
+Also mention "Event Viewer: System" logs for event ID 41 (Kernel-Power) indicating sudden power loss.
+
+Also mention "Event Viewer: System" logs for ID 1074 (user initiated shutdown). etc.
+
+Also mention using "Sfc /scannow" and "DISM".
+
+Also mention checking "Task Scheduler" for scheduled restarts.
+
+Also mention checking "Windows Update" logs.
+
+Also mention checking "driver signed" issues.
+
+Also mention checking "Memory" using Windows Memory Diagnostic or MemTest86.
+
+Also mention "Power supply" check.
+
+Also mention "temperature" and "fan" speeds.
+
+Also mention "Overclocking" or "BIOS settings".
+
+Also mention "Event Viewer: Application" for crashes.
+
+Also mention "Autoruns" to see startup.
+
+Ok.
+
+Let's produce a structured plan.
+
+Also maybe mention the use of "Event Viewer" categories: System, Application, Security, etc.
+
+Ok let's craft answer.
+
+--- response ---
+## Quick‑Start Troubleshooting Flowchart  
+
+| Step | Goal | What to do | Tips |
+|------|------|------------|------|
+| **1. Gather a snapshot** | Get a baseline of the system as‑is | • Boot into **Safe Mode** (or use **Windows 11 Recovery** → Troubleshoot → Advanced options → Startup Settings → F4). <br>• Log into your user account, note any recent installs, updates, or unusual activity. |  |
+| **2. Inspect the logs** | Find any clues in Windows’ built‑in telemetry | • **Event Viewer** → **Windows Logs** → **System**. Filter for **Event ID 41 (Kernel‑Power)**, **6008 (unexpected shutdown)**, **6006/6007/6009 (shutdown events)**.<br>• **Reliability Monitor** (search “Reliability Monitor” in Start). Look for “Critical events” around the time of reboot.<br>• **Windows Update History** (Settings → Windows Update → View update history). Look for automatic restarts. |  |
+| **3. Identify the exact time** | Pinpoint when the reboot happened | • In Event Viewer, sort by **Date/Time**. <br>• Export the filtered view to CSV for easier analysis (`Export List` → CSV). |  |
+| **4. Check for hardware‑related shutdowns** | Rule out power loss, overheating, or bad components | • **Event ID 41** almost always means a *power‑loss* event. <br>• Run **Windows Memory Diagnostic** (`mdsched.exe`). <br>• Use a tool like **HWMonitor** or **MSI Afterburner** to log temperatures, fan speeds, voltage. <br>• If you have a **PSU tester** or spare PSU, swap temporarily. |  |
+| **5. Rule out software/driver issues** | Find crashes or misbehaving drivers | • Use **BlueScreenView** (or **WHEA** events in Event Viewer) to check for any crash dumps.<br>• Open **Device Manager** → right‑click each device → **Update driver** (or **Roll back driver**). <br>• Check **SFC** + **DISM**: `sfc /scannow` then `DISM /Online /Cleanup-Image /RestoreHealth`. |  |
+| **6. Check for scheduled restarts** | Determine if Windows Update or a task forced the reboot | • Open **Task Scheduler** → **Task Scheduler Library** → **Microsoft → Windows → UpdateOrchestrator** (or similar). Look for **"Reboot"** actions. <br>• In Event Viewer, **Event ID 1074** indicates “A program (e.g., Windows Update) has initiated a restart.” |  |
+| **7. Inspect user‑initiated actions** | Was a user or app intentionally restarting the PC? | • In Event Viewer, **Event ID 1074** also includes a *Message* field: “The process ... has initiated the restart of the computer.” <br>• Look for “Windows Explorer” or “PowerShell” in the *User* field. |  |
+| **8. Check for malware** | Some malware forces restarts to hide activity | • Run a full scan with **Windows Defender** or a reputable AV. <br>• Use **Malwarebytes** SFX for a second opinion. |  |
+| **9. Advanced logging** | If the problem remains opaque, enable deeper diagnostics | • Enable **Boot Log** (`bcdedit /set {current} bootlog Yes`). <br>• After reboot, review **ntbtlog.txt** in C:\Windows\System32. <br>• Run **Process Monitor** (ProcMon) and filter by “Reboot” or “Shutdown” events. |  |
+| **10. Document & repeat** | Build a pattern or confirm fix | • Log every step you take and the outcomes. <br>• If you resolve the issue, note the trigger. <br>• If not, the documented steps will help a technician or a forum. |  |
+
+---
+
+## Step‑by‑Step Plan in Detail
+
+### 1. Create a Baseline (Safe Mode)
+
+1. **Reboot** → `Shift` + click **Restart** → **Troubleshoot** → **Advanced options** → **Startup Settings** → **Restart**.  
+2. Press **F4** for “Enable Safe Mode.”  
+3. Log in, make sure **no auto‑updates** are pending, and check that the system *does not* reboot on its own in the next 30‑60 min.
+
+> *If it reboots in Safe Mode, the culprit is almost certainly a driver or hardware issue.*
+
+### 2. Event Viewer Analysis
+
+- Open **Event Viewer** (`eventvwr.msc`).
+- Navigate to **Windows Logs → System**.
+- In the right pane, click **Filter Current Log…**.
+  - **Event IDs** to look for: `41` (Kernel‑Power), `6008` (Unexpected shutdown), `6006`/`6007`/`6009` (shutdown), `1074` (user‑initiated shutdown).
+  - **Source**: `Kernel-Power`, `User32`, `Microsoft-Windows-WindowsUpdateClient`, `Microsoft-Windows-Shell-Core`.
+- Export the filtered list: `File → Export List… → CSV`.
+
+**Interpreting key events**
+
+| Event ID | Typical cause | Example message |
+|----------|---------------|-----------------|
+| 41 | Power loss / sudden reboot | “The system has rebooted without cleanly shutting down first.” |
+| 6008 | Unexpected shutdown | “The previous shutdown was unexpected.” |
+| 1074 | Software‑initiated shutdown | “A program (WindowsUpdate) has initiated a restart of the computer.” |
+| 1076 | System crash | “A system crash has caused the computer to reboot.” |
+| 1  | Hardware error (e.g., memory) | “The computer has rebooted because of an error” with *bugcheck* info. |
+
+### 3. Reliability Monitor
+
+- Search “Reliability Monitor” in Start.  
+- The graph will show days with “Critical events.” Click on a critical day → see a list of events.  
+- Look for patterns: “The system has experienced an unexpected shutdown” or “Windows Update installed and rebooted.”
+
+### 4. Hardware Checks
+
+| Tool | What to test | How |
+|------|--------------|-----|
+| **Windows Memory Diagnostic** | RAM | `mdsched.exe` → “Restart now and check for problems.” |
+| **HWMonitor** | CPU/GPU temps, voltage | Download, run, observe temperatures > 80 °C or voltages out of spec. |
+| **Power‑Supply Tester** | PSU | Swap with known good PSU or test with a PSU tester. |
+| **Temperature / Fan logs** | Overheat? | Use BIOS/UEFI or tools that log fan speed (e.g., SpeedFan). |
+
+> *If you see a sudden voltage drop or a spike in temperature just before a reboot, hardware is likely the cause.*
+
+### 5. Driver & System File Integrity
+
+```powershell
+# 1. Check system file integrity
+sfc /scannow
+
+# 2. Repair Windows image
+DISM /Online /Cleanup-Image /RestoreHealth
+```
+
+- After running the above, reboot and see if the reboot still occurs.
+
+- Open **Device Manager** → expand **Display adapters**, **Network adapters**, **USB controllers**, etc.  
+  - Right‑click → **Update driver** → **Search automatically**.  
+  - If a driver update succeeded, check if the reboot stops.
+
+### 6. Scheduled Restarts / Updates
+
+- In **Task Scheduler**, look under:
+  - `Microsoft → Windows → UpdateOrchestrator → RebootOrShutdown`  
+  - `Microsoft → Windows → WindowsUpdateClient → Reboot`.  
+- Check the *Trigger* and *Action* columns.  
+- Disable the task temporarily (right‑click → *Disable*) to see if the reboot stops.
+
+- Also, in Settings → Windows Update → **Advanced options**, toggle *“Restart after update”*.
+
+### 7. User‑Initiated Actions
+
+- In Event Viewer → **System** → Event ID 1074, note the *Message* field.  
+- If it shows “`Windows Explorer`” or `PowerShell` or a third‑party app, that app likely forced the restart.
+
+### 8. Malware Scan
+
+- Windows Defender: Settings → **Windows Security** → **Virus & threat protection** → **Quick scan** (or **Full scan**).  
+- Malwarebytes SFX (free) → Scan.
+
+### 9. Deep Diagnostics (if still unresolved)
+
+1. **Boot Log**  
+   - Run `bcdedit /set {current} bootlog Yes`.  
+   - Reboot. The file `C:\Windows\System32\ntbtlog.txt` will contain a list of loaded drivers.  
+   - Look for drivers that fail to load or load too slowly.
+
+2. **Process Monitor**  
+   - Filter by “Shutdown” or “Reboot” events.  
+   - See which process triggers it.
+
+3. **Debugging Tools for Windows**  
+   - If a crash dump (`*.dmp`) is present, use WinDbg to analyze the crash.  
+   - Load the dump and use `!analyze -v` to get a detailed report.
+
+### 10. Record & Re‑evaluate
+
+- Keep a running log (simple text file or Excel) with:
+  - Date/time
+  - Steps performed
+  - Observed outcome
+  - Any new errors/events
+
+- After each change, allow the system to run for a **few hours** or **a full day** before re‑examining logs.  
+- If the reboot stops, you’ve identified the cause.  
+- If it continues, revisit the plan or seek professional help.
+
+---
+
+## Quick Reference Cheat Sheet
+
+| Tool | Shortcut / Command | What to Look For |
+|------|--------------------|-----------------|
+| **Event Viewer** | `eventvwr.msc` | System → ID 41, 6008, 1074 |
+| **Reliability Monitor** | `reliabilitymonitor.exe` | Critical events |
+| **Windows Update History** | Settings → Windows Update → View update history | “Restart required” |
+| **SFC / DISM** | `sfc /scannow`<br>`DISM /Online /Cleanup-Image /RestoreHealth` | Corrupt system files |
+| **Memory Test** | `mdsched.exe` | Memory errors |
+| **HW Monitor** | Download & run | Temperatures > 80 °C |
+| **Task Scheduler** | `taskschd.msc` | Scheduled reboots |
+| **ProcMon** | `ProcMon.exe` | Process triggering shutdown |
+| **BlueScreenView** | Download & run | Crash dumps |
+| **WinDbg** | `windbg.exe` | Dump analysis |
+
+---
+
+### Final Thoughts
+
+- **Reboots** are usually caused by either a *power issue*, a *driver crash*, an *over‑temperature*, or an *intentional restart* (e.g., Windows Update).
+- A systematic approach—first rule out software, then hardware—usually pinpoints the culprit.
+- Keep a tidy record; the pattern will emerge.
+- If the reboot persists after all these steps, the next best move is to consult a professional or submit a detailed report to Microsoft Support.

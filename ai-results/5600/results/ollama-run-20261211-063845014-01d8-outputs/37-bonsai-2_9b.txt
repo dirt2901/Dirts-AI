@@ -1,0 +1,193 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested plan for troubleshooting Windows 11 reboots:
+
+1.  **Understand the Goal:** The user wants a structured plan to identify the root cause of unexpected or frequent reboots on a Windows 11 system.
+
+2.  **Analyze the Problem:** "Reboot" is vague. It could mean:
+    *   Hard restart (Force stop).
+    *   Soft reboot (System shutdown triggered automatically, usually via Event Viewer).
+    *   Blue Screen of Death (BSOD).
+    *   Crashing to black screen immediately after booting.
+    *   Frequent unplanned reboots while idle.
+
+    *Assumption:* The most common and actionable scenario is an automatic shutdown or crash during operation, not just the user turning it off. I need to cover the range of possibilities.
+
+3.  **Determine the Structure of the Plan:** A logical troubleshooting flow is essential.
+    *   **Phase 1: Immediate Observation & Collection** (Don't lose data yet).
+    *   **Phase 2: Basic Hardware Checks** (Power, overheating).
+    *   **Phase 3: Software/Driver Analysis** (Windows, Drivers, Updates).
+    *   **Phase 4: Deep System Diagnostics** (Event Viewer, Memory).
+    *   **Phase 5: Advanced/Repair** (Reset, reinstall).
+
+4.  **Drafting the Steps (Iterative Process):**
+
+    *   *Initial thought:* Just say check Event Viewer.
+    *   *Correction:* Too specific. Need to gather logs first, then look at them. Also need to rule out hardware.
+    *   *Initial thought:* Reinstall Windows immediately if it crashes.
+    *   *Correction:* Bad practice. Save backups, run diagnostics first.
+
+5.  **Fleshing out specific steps for each phase:**
+
+    *   **Phase 1:** How to know *why* it restarted? Look at the screen before it dies or the Event Viewer logs after. Check BIOS (Boot issues?).
+    *   **Phase 2:** Hardware. RAM is a big suspect in Windows 11. CPU overheating causes reboots. Power supply unit stability.
+    *   **Phase 3:** Windows itself. Update is crucial. Disable startup apps? No, that's not about crashes. Check Windows Update for known issues. Disable Fast Startup (a common culprit).
+    *   **Phase 4:** Drivers. Graphics drivers are high risk. Device Manager.
+    *   **Phase 5:** System integrity. `sfc /scannow` and `DISM`.
+
+6.  **Refining the "Windows 11 Specific" aspects:**
+    *   Fast Startup (Known to cause issues).
+    *   Windows Defender (Real-time scanning can freeze/crash apps).
+    *   Hibernation settings.
+    *   Kernel Mode Driver (MKD).
+
+7.  **Adding Safety Warnings:**
+    *   Backup data first.
+    *   Unstable power = hardware failure.
+
+8.  **Structuring the Output:**
+    *   Use clear headings.
+    *   Use bold text for commands/paths.
+    *   Use a logical flow (Simple -> Complex).
+    *   Include a "Decision Tree" style summary at the end for quick reference.
+
+9.  **Review against constraints:**
+    *   Keep it actionable.
+    *   Ensure Windows 11 specific tools are mentioned.
+    *   Avoid overly technical jargon where possible, or explain it.
+
+10. **Final Polish (Self-Correction during drafting):**
+    *   *Wait, I should mention that reboots might be due to "Standby Sleep" confusion.* No, keep it to actual reboots.
+    *   *Crucial Point:* If the PC restarts on its own without BSOD, the error log in `Event Viewer -> Windows Logs -> System` will show "Kernel-Power 41". That's the smoking gun. I must emphasize this.
+    *   *Hardware Check:* Mention MemTest86+.
+
+11. **Finalizing the Plan:** (This aligns with the generated output)
+    *   Preparation (Backup).
+    *   Step 1: Event Viewer (The "What").
+    *   Step 2: Hardware Diagnostics (RAM/Thermal).
+    *   Step 3: Windows Power Settings.
+    *   Step 4: Driver Checks.
+    *   Step 5: System Repair.
+    *   Conclusion/Next steps.
+
+12. **Adding a "Pro Tip" section:** Fast Startup is a very common Windows 11 cause that people miss. I'll make sure to highlight that. Also, mention checking for malware (ransomware often resets).
+
+13. **Generate Output.** (Proceed to generate the response based on these thoughts.)
+
+--- response ---
+This plan is structured to move from the most likely/easiest causes to the more complex hardware or deep system issues. Follow this sequentially to narrow down the cause without replacing parts unnecessarily.
+
+### **Phase 0: Immediate Preparation**
+**Goal:** Prevent data loss and capture evidence before further troubleshooting.
+1.  **Backup Critical Data:** Copy important files (documents, photos, code) to an external drive or cloud storage immediately. If the reboot is frequent, doing this every time is annoying, but once you suspect a hardware fault, it's safer.
+2.  **Note the Behavior:** When the reboot happens, note what you were doing, what temperature the laptop feels like (hot/cold), and how long it takes to restart.
+
+---
+
+### **Phase 1: Gather Evidence (The "What")**
+**Goal:** Determine if the reboot was caused by a crash (Blue Screen) or a power failure (Kernel-Power error).
+
+**1. Check Windows Event Viewer**
+Windows logs almost every shutdown event.
+*   Open **Start Menu > Type `eventvwr`**.
+*   Navigate to **Windows Logs > System**.
+*   Look for entries with a yellow or red icon near the time of the reboot.
+*   **Action:** Right-click the entry > Properties.
+    *   If it says **Kernel-Power 41**: The system shut down cleanly or crashed at the kernel level (likely power or RAM).
+    *   If it says **Critical** or **Windows Update**: The update might be forcing a restart.
+
+**2. Check the BIOS/UEFI Boot Log**
+*   If the computer boots, enters the "Boot Menu" (F12/Esc), and then immediately reboots: This indicates a hardware stability issue (RAM or CPU).
+*   Reboot your PC to BIOS setup. Look for any warning messages regarding memory or temperature sensors in the diagnostics screen.
+
+---
+
+### **Phase 2: Windows Power Settings**
+**Goal:** Address common Windows 11 configuration glitches that trigger shutdowns.
+
+**1. Disable Fast Startup**
+*Fast Startup acts like a partial hibernation and is known to cause driver conflicts on Windows 11.*
+*   Open **Control Panel > Hardware and Sound > Power Options**.
+*   Click **Choose what the power buttons do**.
+*   Click **Change settings that are currently unavailable**.
+*   **Uncheck** "Turn on fast startup".
+*   Save changes and restart.
+
+**2. Change Power Mode**
+*   Go to **Control Panel > Power Options > Additional Power Settings**.
+*   Ensure "Balanced" is selected. If you are using a laptop, check "Maximum Performance" in battery settings. Sometimes the OS thinks it's on AC power when it's actually on battery (or vice versa) and forces a shutdown due to voltage protection.
+
+**3. Check Power Supply Settings**
+*   Go to **Control Panel > Power Options > Change plan settings > Change advanced power settings**.
+*   Look for **"System sleep"** or **"Hard disk idle"**. Sometimes setting the "Hard Disk Turn Off Time" to 20 minutes causes a hard reboot if the drive dies.
+
+---
+
+### **Phase 3: Hardware Diagnostics**
+**Goal:** Isolate RAM and Thermal issues, which are the #1 causes of silent reboots in Windows 11.
+
+**1. Check CPU/RAM Temperature**
+*   Download **HWMonitor** or **Core Temp**.
+*   Monitor temperatures. If the CPU hits 90°C+ under light load (fan noise is high), your fan assembly or thermal paste may be failing, forcing a "Thermal Throttling/Shutdown."
+*   Clean the vents (blow out dust) and re-apply thermal paste if using a desktop PC.
+
+**2. Test RAM (Memory)**
+*   **Windows Diagnostic:**
+    1.  Search for **"MemTest86"** (Google it) -> Download ISO.
+    2.  Create a bootable USB stick using **Rufus**.
+    3.  Boot from the USB and let it run overnight (or run "Boot Test").
+*   **Alternative:** If you don't want to install tools, use **Windows Memory Diagnostic**: Search "Memory Diagnostics" in Start > Restart now (this restarts your PC into safe mode for testing).
+
+**3. Check Power Supply Unit (PSU)**
+*   If you have a desktop: Listen for unusual grinding noises. Measure the 12V output voltage using a multimeter if possible, or check that your power cable is not frayed.
+*   Windows 11 puts more strain on the GPU power draw. Ensure your power supply is rated for 80+ Bronze or higher.
+
+---
+
+### **Phase 4: Driver & System Integrity**
+**Goal:** Fix software conflicts causing crashes.
+
+**1. Update Drivers (Specifically Graphics)**
+*   Outdated or corrupted drivers are the most common cause of BSODs/Reboots in Windows 11.
+*   Go to your GPU manufacturer's website (NVIDIA, AMD, Intel) rather than relying on Windows Update for graphics drivers.
+
+**2. Run System Repair Tools**
+*   Open Command Prompt as Administrator (Search `cmd` > Right-click > Run as Admin).
+*   Run: `sfc /scannow`
+*   Wait for this to finish. If it finds errors, the system will restart.
+*   *If SFC fails*, run: `DISM /Online /Cleanup-Image /RestoreHealth`.
+
+**3. Check for Malware**
+*   Rebooting behavior can mimic "Cryptojacking" or Ransomware.
+*   Run a full scan with **Windows Defender** (it's built-in) and, as a precaution, run **Malwarebytes Free**.
+
+---
+
+### **Phase 5: Advanced Checks (If previous steps fail)**
+
+**1. Disable "Kernel Mode Driver Enthusiasts"**
+*   Sometimes Windows updates break specific kernel drivers. Create a new restore point before changing system policies.
+*   Use `bcdedit /set {current} bootmode normal` (in Command Prompt) to disable the startup boot mode changes, though this is rare for average users.
+
+**2. Check "Windows Update" Logs**
+*   If the reboot happens immediately after you run an update:
+    *   Go to **Settings > Windows Update > View Update History**.
+    *   Wait 3 days. Do not force a restart yet. See if it reboots itself again without an update.
+
+**3. Create a Recovery Partition**
+*   If you cannot boot into Windows (infinite reboot loop):
+    *   Boot into the Recovery Environment (Insert USB and press F12).
+    *   Run `troubleshoot > Advanced Options > Startup Repair`.
+
+### **Summary Checklist**
+| Likely Cause | Action Step |
+| :--- | :--- |
+| **Driver Conflict** | Update GPU Drivers + Disable Fast Startup. |
+| **Bad RAM** | Run MemTest86 / Windows Memory Diagnostics. |
+| **Thermal Issues** | Clean dust, check temp logs (HWMonitor). |
+| **Power Supply** | Check cables, reseat PSU, or buy new PSU (Desktop only). |
+| **System Corruption** | `sfc /scannow` and create a system restore point. |
+
+### **Recommendation**
+If you have tested the Event Viewer logs (Kernel-Power 41) and they indicate power loss, but your computer still has heat, start with **Hardware Diagnostics**. If the Event Viewer shows `System: Critical - Windows Update` or similar, check your drivers first.
+
+**Most common culprit:** Fast Startup combined with a faulty GPU driver or over-heating RAM.

@@ -1,0 +1,128 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested plan:
+
+1.  **Analyze the Request:** The user wants a plan to find the cause of a "reboot" on Windows 11. This is a broad problem, so the plan must be systematic, moving from the simplest/most common causes to the most complex.
+
+2.  **Define "Reboot":** What kind of reboot is it?
+    *   Sudden shutdown/restart (crash, blue screen, hardware failure).
+    *   Scheduled reboot (update, task).
+    *   Random, unexplained reboot (driver conflict, malware, overheating).
+
+3.  **Establish the Phases of Investigation (The Troubleshooting Hierarchy):** A good troubleshooting plan follows a logical flow:
+    *   Phase 1: Immediate/External Checks (Is it physical?).
+    *   Phase 2: System Logs (What did Windows tell us?).
+    *   Phase 3: Software/Drivers (What is running?).
+    *   Phase 4: Hardware/Power (Is the machine failing?).
+    *   Phase 5: Deep Diagnostics/Last Resort.
+
+4.  **Flesh out each Phase (Drafting Specific Steps):**
+
+    *   *Phase 1 (External/Power):* Check power supply, temperature, external peripherals. (Crucial starting point.)
+    *   *Phase 2 (Logs):* Event Viewer is the primary tool. Focus on the System and Application logs, specifically looking for errors (Event ID 41, Kernel-Power events).
+    *   *Phase 3 (Software/Drivers):* Updates, recent installations, driver rollbacks. Malware scans.
+    *   *Phase 4 (Hardware):* Memory (RAM), Hard Drive/SSD health, Overheating (using monitoring tools).
+    *   *Phase 5 (Deep Dive):* System file integrity checks (SFC/DISM), checking BIOS/UEFI settings.
+
+5.  **Structure and Refine the Plan:** Organize the steps into a clear, actionable, and easy-to-follow checklist. Use clear headings and necessary tools. (Self-Correction: Make sure to emphasize *what* to look for in the logs, not just *how* to look at them.)
+
+6.  **Add Contingency/Next Steps:** If the initial steps fail, what's the next logical step? (e.g., Restore system, hardware replacement).
+
+7.  **Review against the Goal:** Does this plan effectively guide the user to the root cause of the reboot? Yes. (The resulting plan is comprehensive and logical.) (Final Output generation.)
+
+--- response ---
+This plan is structured sequentially, moving from the simplest, most common causes to the most complex and hardware-related issues.
+
+---
+
+## Comprehensive Plan to Find the Cause of a Windows 11 Reboot
+
+### Phase 1: Immediate Checks & External Factors (The Basics)
+
+The goal of this phase is to rule out external or physical issues first.
+
+**1. Check Power and Connections:**
+*   **Power Supply:** Ensure the power cord is securely plugged in and the power supply unit (PSU) is functioning correctly. A fluctuating or failing PSU can cause sudden reboots.
+*   **Overheating:** Check the physical temperature of the machine (if accessible). High temperatures are a major cause of sudden shutdowns/reboots. Use monitoring software (like HWMonitor or Core Temp) to check CPU and GPU temperatures.
+*   **External Devices:** Disconnect non-essential peripherals (printers, external drives, USB devices) temporarily to rule out conflicts with faulty hardware.
+
+**2. Review Recent Activity:**
+*   **Recent Changes:** Did you recently install new software, update drivers, or change system settings? If so, revert that change (uninstall the software, roll back the driver) to see if the problem stops.
+*   **Scheduled Tasks:** Check the Windows Task Scheduler to see if any unexpected tasks are scheduled to run at the time of the reboot.
+
+---
+
+### Phase 2: System Diagnostics & Log Analysis (The Digital Evidence)
+
+The Event Viewer is the most critical tool for diagnosing software and system errors.
+
+**1. Analyze the Windows Event Viewer:**
+*   **Location:** Search for "Event Viewer" in the Start Menu.
+*   **Focus Area (System Log):** Look specifically for **Critical** or **Error** events that occurred immediately *before* the reboot.
+*   **Focus Area (Kernel-Power):** Look for **Event ID 41** (Kernel-Power) which indicates an unexpected shutdown or restart. This log often gives a clue about *why* Windows lost power or experienced a crash.
+*   **Focus Area (Application Log):** Check for errors related to specific applications that might be crashing or conflicting.
+
+**2. Run System File Checks:**
+*   **SFC (System File Checker):** This tool scans and repairs corrupted Windows system files.
+    *   Open Command Prompt as Administrator.
+    *   Run the command: `sfc /scannow`
+*   **DISM (Deployment Image Servicing and Management):** If SFC fails, use DISM to repair the underlying Windows image.
+    *   Run commands: `DISM /Online /Cleanup-Image /CheckHealth` and then `DISM /Online /Cleanup-Image /RestoreHealth`
+
+**3. Malware Scan:**
+*   Run a full, deep scan using your installed antivirus software, and consider running a secondary scan with a dedicated tool like Malwarebytes to rule out malicious activity causing the instability.
+
+---
+
+### Phase 3: Software, Drivers, and Configuration (The Code)
+
+If the logs point to a software or driver issue, this phase addresses it.
+
+**1. Update/Rollback Drivers:**
+*   **Graphics Drivers:** Outdated or corrupted graphics drivers are a very common cause of system instability and reboots. Download the latest drivers directly from the manufacturer (NVIDIA, AMD, Intel).
+*   **Chipset Drivers:** Ensure the motherboard/chipset drivers are up to date.
+
+**2. Check for Conflicting Software:**
+*   If you suspect a specific application is the culprit, try temporarily disabling or uninstalling it to see if the reboots stop.
+
+**3. Check Windows Updates:**
+*   Ensure Windows 11 is fully updated. Sometimes, a pending update installation can trigger instability. Conversely, if the problem started *after* an update, consider rolling back the most recent update.
+
+**4. Check Performance Settings:**
+*   Review power plans (Settings > System > Power & battery). Ensure the machine is not being forced into a low-power state that could cause instability under load.
+
+---
+
+### Phase 4: Hardware Deep Dive (The Physical Failure)
+
+If all software checks fail, the issue is likely hardware related.
+
+**1. Test Memory (RAM):**
+*   Use the built-in **Windows Memory Diagnostic** tool, or a third-party tool like **MemTest86** (requires booting from a USB drive) to test your RAM for errors. Faulty RAM is a notorious cause of random reboots.
+
+**2. Check Storage Health (SSD/HDD):**
+*   Use tools like **CrystalDiskInfo** to check the S.M.A.R.T. status of your hard drive or SSD. A failing drive can cause system crashes during read/write operations.
+
+**3. BIOS/UEFI Check:**
+*   Check the BIOS/UEFI settings to ensure there are no conflicting settings or that the firmware is up to date. You can sometimes reset the BIOS to default settings to rule out configuration errors.
+
+---
+
+### 🛠️ Quick Reference Checklist
+
+| Step | Action | Purpose | Status |
+| :--- | :--- | :--- | :--- |
+| **1** | Check physical temperature/PSU | Rule out overheating/power issues. | ☐ |
+| **2** | Review Event Viewer (Event ID 41) | Identify immediate crash/shutdown trigger. | ☐ |
+| **3** | Run `sfc /scannow` | Repair corrupted Windows system files. | ☐ |
+| **4** | Scan for Malware | Rule out malicious software interference. | ☐ |
+| **5** | Update/Rollback Drivers (especially Graphics) | Fix driver conflicts. | ☐ |
+| **6** | Test RAM (Diagnostic Tool) | Rule out faulty memory. | ☐ |
+| **7** | Check Drive Health (CrystalDiskInfo) | Rule out failing storage. | ☐ |
+
+### 🛑 If the Problem Persists
+
+If you have followed all four phases and the reboot continues, the problem is highly likely to be a **critical hardware failure** (e.g., a failing motherboard, CPU instability, or defective power supply). At this point, the next steps are:
+
+1.  **System Restore:** Attempt to revert the system to a point before the reboots started.
+2.  **Factory Reset:** Perform a clean installation of Windows 11.
+3.  **Professional Diagnosis:** Consult a technician to perform advanced hardware diagnostics.

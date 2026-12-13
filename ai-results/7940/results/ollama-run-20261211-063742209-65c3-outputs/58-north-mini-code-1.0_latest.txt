@@ -1,0 +1,158 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a legitimate request about troubleshooting. It's allowed. Provide a step-by-step plan: check event logs, power settings, hardware issues, driver issues, system files, malware, etc. Also mention using built-in tools like Windows Memory Diagnostic, System File Checker, Event Viewer, Reliability Monitor, etc. Provide guidance on checking BSOD, kernel, etc. Provide suggestions for logs, third-party tools like BlueScreenView, etc. Also mention checking for Windows updates, driver updates, temperature, etc. Provide a systematic approach.
+
+--- response ---
+**Quick‑Reference Checklist**
+
+| Phase | What to Look At | Tools & Commands | What to Note |
+|-------|----------------|------------------|--------------|
+| **1️⃣ Gather Evidence** | Capture the reboot details immediately (time, error codes, any BSOD). | Event Viewer → Windows Logs → System & Application.<br>Write down the “Event ID”, “Message”, “Status”, “Task Category”. | A single reboot may have multiple causes; the first error often points to the root. |
+| **2️⃣ Power‑Related Checks** | Sudden reboots can be caused by power‑supply, voltage drops, or faulty hardware. | • Open **Power Options** (Ctrl + Shift + Power) – set to “Balanced”.<br>• Check **Battery & Charger** health (Power Settings → Battery → Battery health).<br>• Run **Windows Memory Diagnostic** (Boot into Windows Memory Diagnostic).<br>• Use **Hardware Monitor** tools (e.g., HWMonitor, Core Temp) to watch temperatures. | If the PC restarts only when unplugged/plugged in, suspect power supply or faulty cable. |
+| **3️⃣ System Logs** | Windows records why it shut down/restarted. | Open **Event Viewer** → **Windows Logs** → **System** → filter for **Event ID 1074**, **6006**, **6008** (last shutdown, unexpected shutdown). Also look for **Event ID 1001** (event trace log). | Look for error messages like “The system has rebooted”, “The previous system shutdown at ... was unexpected”, “Windows has recovered from a problem”, “Bugcheck” codes. |
+| **4️⃣ BSOD (Blue Screen of Death) Investigation** | Reboot often follows a BSOD. | • Run **BlueScreenView** (download from NirSoft) to parse minidump files.<br>• In **Device Manager**, check for any **yellow exclamation marks** (problematic drivers).<br>• Use **dxdiag** and **msinfo32** to capture hardware info. | The BSOD stop‑code (e.g., `0x0000001E`, `0x0000007B`) tells you which driver or hardware is failing. |
+| **5️⃣ Hardware Diagnostics** | RAM, storage, overheating, failing components. | • **Windows Memory Diagnostic** (reboot & run).<br>• **Chkdsk** / **Repair-Volume** for drive integrity (`chkdsk /f /r`).<br>• **SFC /SCANNOW** & **DISM /Online /Cleanup‑Image /RestoreHealth** for system files.<br>• Use **CrystalDiskInfo** for HDD/SSD health.<br>• Run **MemTest86+** (bootable) for thorough RAM testing. | If any test fails, replace the faulty component. |
+| **6️⃣ Driver & Firmware Updates** | Out‑of‑date or corrupted drivers can trigger unexpected reboots. | • **Device Manager** → update drivers (right‑click → Update driver).<br>• Use **Windows Update** → “Optional updates” → driver updates.<br>• Check motherboard/CPU firmware on the vendor’s site (especially if you’re using older hardware). | Re‑install the suspect driver (e.g., video, network, chipset) after backing up the current version. |
+| **7️⃣ Software / Application Triggers** | Certain apps or services can force a restart. | • Look at **Reliability Monitor** (eventvwr.msc → Windows Logs → Reliability).<br>• Disable/uninstall recent software (especially those that claim to “auto‑restart”).<br>• Run **Process Monitor** (ProcMon) while reproducing the reboot to see which processes are accessed just before the crash. | If a third‑party app like “Dropbox”, “Steam”, or “Gaming DVR” is repeatedly causing reboots, adjust its settings or replace it. |
+| **8️⃣ Malware / Security Scan** | Malicious code can force reboots to hide activity. | • Run **Windows Defender Offline** scan.<br>• Use a reputable third‑party scanner (Malwarebytes, ESET, etc.).<br>• Review startup programs (`taskmgr.exe → Startup` tab) for suspicious entries. | Remove any detected threats and then re‑test. |
+| **9️⃣ Environment & Settings** | Ambient factors (temperature, humidity) and BIOS/UEFI settings. | • Check **BIOS/UEFI** for “Over‑Temperature Protection”, “CPU Voltage”, “Power Management”.<br>• Adjust **fan curves** or install better cooling if temps exceed 80 °C.<br>• Disable “Fast Startup” (Control Panel → Power Options → Choose what the power buttons do → Change settings that are currently unavailable → Uncheck “Turn on fast startup”). | Fast Startup can sometimes cause abrupt reboots after updates. |
+| **🔟 Documentation & Repeat** | Keep a record for future analysis and to verify fixes. | • Create a text file (or a spreadsheet) with: <br>   - Date/Time of each reboot<br>   - Event IDs / stop‑codes<br>   - Any error messages<br>   - Changes made<br>   - Whether the reboot persists. | This makes it easier to spot patterns and to share with IT support. |
+
+---
+
+## Step‑by‑Step Plan
+
+Below is a **practical, ordered workflow** you can follow the first time you notice a Windows 11 system rebooting unexpectedly. Feel free to skip steps that are clearly not applicable (e.g., if you’re on a laptop with a known power supply issue, start with power checks).
+
+### 1️⃣ Capture Immediate Details
+1. **Note the time** and any **BSOD** or error screen.
+2. **Take a screenshot** of any error code or message (use `Win+Shift+S` for quick snip).
+3. **Write down** the **Event Viewer** filters (you’ll need them later).
+
+> **Why?** The first few seconds after a reboot often contain the most diagnostic clues (BSOD stop‑code, error code, temperature).
+
+### 2️⃣ Open Event Viewer & Reliability Monitor
+1. Press `Win + X` → select **Event Viewer**.
+2. Navigate to **Windows Logs → System**.
+3. In the right‑hand pane, **filter** by:
+   * **Event ID 1074** – “The system is shutting down” (look for a user or system‑initiated reason).
+   * **Event ID 6006** – “The last shutdown was successful”.
+   * **Event ID 6008** – “The previous system shutdown was unexpected”.
+   * **Event ID 1001** – “Application hang or crash”.
+4. Also look at **Windows Logs → Application** for similar patterns.
+5. Open **Reliability Monitor** (`eventvwr.msc` → **Windows Logs → Reliability**).
+6. Note any “Critical Problems” or “Warnings” around the reboot time.
+
+> **What to look for:** “Windows has recovered from a problem”, “Unexpected shutdown”, “Bug Check 0x…”, “System rebooted without shutting down first”.
+
+### 3️⃣ Power‑Related Quick Checks
+1. **Check power settings** (Control Panel → Power Options). Make sure the plan is **Balanced** or **High performance** and that **“Turn off the display”** and **“Put the computer to sleep”** are not set to very short intervals.
+2. **Fast Startup**: Disable it (Control Panel → Power Options → “Choose what the power buttons do” → “Change settings that are currently unavailable” → uncheck “Turn on fast startup”).
+3. **Battery health** (if laptop) – open **Settings → System → Power & battery → Battery health**. If health is “Below 80%”, the battery may be forcing reboots when low.
+4. **Cable & Outlet**: Plug the PC into a different outlet, and use a surge protector if possible.
+
+> **Result:** If the reboot only occurs when the laptop is unplugged, the power supply or battery is likely the culprit.
+
+### 4️⃣ Run Basic Hardware Tests
+1. **Windows Memory Diagnostic**  
+   * Press `Win + R`, type `mdsched.exe`, choose **“Restart now and check for problems”**.
+2. **System File Checker** (sfc)  
+   * Open **PowerShell** as admin: `sfc /scannow`.
+3. **DISM (Deployment Image Servicing and Management)**  
+   * `DISM /Online /Cleanup-Image /RestoreHealth`.
+4. **Check Disk Health**  
+   * Open **Command Prompt** as admin: `chkdsk /f /r` (may schedule a scan on next boot).
+5. **CrystalDiskInfo** (or built‑in BIOS) to see SSD/HDD SMART status.
+
+> **Note:** If any of these scans find errors, follow the repair steps and retest.
+
+### 5️⃣ Examine BSOD Dumps (if present)
+1. **Locate dump files** – they’re usually in `C:\Windows\Minidump\` (or `C:\Windows\System32\Minidump\`). Ensure **“Show hidden files”** is on.
+2. **Download & run BlueScreenView** (NirSoft). It parses the minidumps and shows stop‑codes, drivers, and stack traces.
+3. **Look for a stop‑code** like `0x0000001E`, `0x0000007B`, `0x000000D1`, etc. The stop‑code is the primary clue.
+
+> **If you don’t see minidump files:**  
+> * Enable “Write to disk” in the BSOD settings: `system.properties` → `BlueScreen` → “Debug information: (0) None” → change to “3 (local)” or “2 (file)” and reboot after a crash.
+
+### 6️⃣ Update Drivers & Firmware
+1. **Device Manager** → scan for any device with a yellow triangle. Right‑click → **Update driver** → **Search automatically**.
+2. **Optional updates** via **Settings → Windows Update → Advanced options → Optional updates** (covers driver updates).
+3. **Manufacturer websites** – check for newer BIOS/UEFI, chipset, and graphics drivers.
+4. **Reinstall problematic drivers** (especially graphics, network, chipset) after backing up the current version.
+
+> **Tip:** If you have a custom graphics driver (NVIDIA/AMD) that recently crashed, uninstall it via **NVIDIA GeForce Experience** or **AMD Radeon Software**, then reinstall.
+
+### 7️⃣ Review Recent Software Changes
+1. **Programs added** – Look at **Programs and Features** for apps installed in the last few weeks.
+2. **Startup items** – In **Task Manager → Startup** tab, disable anything you don’t recognize.
+3. **System Restore** – Open **System Properties** → **System Protection** → **Create a restore point** (if none exists) before making changes.
+4. **Check for “Restart required” messages** – Some installers ask to reboot; note those times.
+
+> **What to suspect:** Antivirus, backup, virtualization (VMware/VirtualBox), gaming optimizers, or any tool that monitors system activity.
+
+### 8️⃣ Run Malware/Scam Scans
+1. **Windows Defender Offline** – Settings → **Update & Security** → **Windows Security** → **Virus & threat protection** → **Scan options** → **Windows Defender Offline scan**.
+2. **Malwarebytes** (free version) – run a full scan.
+3. **AdwCleaner** – quick cleanup of unwanted adware.
+4. **Check startup registry** – `HKLM\Software\Microsoft\Windows\CurrentVersion\Run` for unknown entries (use **Regedit** cautiously).
+
+### 9️⃣ Inspect BIOS/UEFI & Temperature
+1. **Enter BIOS** (usually `Del` or `F2` at POST). Look for:
+   * **Smart Access Memory**, **XMP**, **PCIe** settings.
+   * **Voltage** and **Frequency** settings – ensure they aren’t unstable.
+   * **CPU Temperature Thresholds** – if set too low, the system may reboot on normal temps.
+2. **Monitor temps** while the system is running:
+   * **Core Temp** or **HWMonitor** – note CPU/GPU temps at idle, load, and during reboot.
+   * If temps exceed 85 °C (CPU) or 95 °C (GPU) consistently, improve cooling.
+
+### 🔟 Document & Iterate
+1. **Create a simple log** (e.g., in Notepad) with columns:
+   * Date/Time
+   * Observed error (BSOD code, Event ID)
+   * Steps taken
+   * Result (fixed, still rebooting, new error)
+2. **Repeat** the above steps after each change. If the reboot stops, you’ve identified the cause. If not, continue iterating.
+
+---
+
+## Quick‑Fix “What to Do First” (if you need an immediate answer)
+
+| Symptom | Immediate Action |
+|---------|------------------|
+| **Reboot occurs after a Windows update** | Run `wuauclt /detectnow` → `wuauclt /uploadnow`. Then check `C:\Windows\Logs\WindowsUpdate` for errors. |
+| **Blue Screen with stop‑code `0x0000007B` (INACCESSIBLE_BOOT_DEVICE)** | Boot into **Advanced Startup** → **Troubleshoot** → **Advanced options** → **Startup Repair**. If that fails, check the SSD/HDD with `chkdsk /f /r`. |
+| **Reboot after sleeping/waking** | Disable **Fast Startup**, update chipset driver, and ensure the SSD is not failing (run `chkdsk`). |
+| **Random reboot with no BSOD** | Open **Event Viewer** → look for **Event ID 1074** or **6008**. If you see “Windows has recovered from a problem”, note the driver listed and update/reinstall it. |
+| **Reboot only when using a specific application** | Uninstall the app, then reinstall it after a clean reboot. Check the app’s forum for known bugs. |
+| **Reboot after a few minutes of uptime** | Run **Windows Memory Diagnostic** and **MemTest86+**. Also check CPU temperatures. |
+
+---
+
+## Extra Tools (Optional, but handy)
+
+| Tool | Purpose |
+|------|---------|
+| **BlueScreenView** (NirSoft) | Parses minidumps, shows stop‑code, driver, module. |
+| **Reliability Monitor** (`eventvwr.msc`) | Timeline view of system events with severity. |
+| **Process Monitor (ProcMon)** | Real‑time file system, registry, and network activity – useful for spotting a misbehaving service just before reboot. |
+| **HWMonitor / Core Temp** | Real‑time hardware sensor readings. |
+| **CrystalDiskInfo** | SMART health for storage devices. |
+| **CPU-Z / GPU-Z** | Detailed hardware specs (helps identify incompatible components). |
+| **PowerShell** (`Get-WinEvent`, `Get-CimInstance`) | Scripted log extraction for bulk analysis. |
+| **Windows Performance Recorder (WPR)** | Capture system performance traces to pinpoint resource spikes preceding a reboot. |
+| **Malwarebytes Anti‑Rootkit** | Detects hidden rootkits that may cause invisible crashes. |
+
+---
+
+### TL;DR – One‑Page Workflow
+
+1. **Log** the reboot details & Event Viewer (System & Reliability).
+2. **Check power** (Fast Startup, battery, outlet).
+3. **Run basic hardware tests** (Mem, SFC, DISM, Chkdsk, SMART).
+4. **Inspect BSOD dumps** (BlueScreenView) – note stop‑code.
+5. **Update drivers & BIOS** (especially any flagged by the stop‑code).
+6. **Review recent software** installs/startups.
+7. **Run malware scans** (Windows Defender Offline + Malwarebytes).
+8. **Examine BIOS/UEFI** and monitor temperatures.
+9. **Document** each step and iterate until the reboot stops.
+
+Follow this plan methodically, and you’ll either discover the exact cause (faulty RAM, bad driver, power issue, etc.) or narrow the field down to a few suspects that can be tackled with more advanced diagnostics. Good luck!

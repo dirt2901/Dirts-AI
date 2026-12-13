@@ -1,0 +1,180 @@
+﻿--- response ---
+Creating a 6502 emulator in Gforth using opencode as a harness and saving all files in `C:\Users\dirt\tests` involves several steps. Below is a detailed plan to guide you through the process:
+
+### Step 1: Set Up Your Environment
+1. **Install Gforth**: Ensure you have Gforth installed on your system. You can download it from the official Gforth website or your package manager.
+2. **Set Up Directory**: Create the directory `C:\Users\dirt\tests` where all your files will be saved.
+
+### Step 2: Understand the 6502 Emulator Requirements
+- **CPU Architecture**: Familiarize yourself with the 6502 instruction set and its architecture.
+- **Memory Model**: Understand how the 6502 uses memory (address space).
+- **Registers**: Be aware of the 6502's registers (A, X, Y, PC, SP, Status).
+
+### Step 3: Plan the Emulator Structure
+1. **Core Components**:
+   - **CPU Emulation**: Simulate the 6502 CPU.
+   - **Memory Management**: Handle memory reads and writes.
+   - **Instruction Set**: Implement all 6502 instructions.
+   - **Harness**: Use Gforth's opencode for execution.
+
+2. **File Structure**:
+   - `cpu.f`: Contains the CPU emulation logic.
+   - `memory.f`: Handles memory operations.
+   - `instructions.f`: Implements all 6502 instructions.
+   - `harness.f`: Contains the opencode harness.
+
+### Step 4: Write the Emulator Code
+
+#### 4.1. CPU Emulation (`cpu.f`)
+```forth
+\ cpu.f
+VARIABLE pc      \ Program Counter
+VARIABLE sp      \ Stack Pointer
+VARIABLE a       \ Accumulator
+VARIABLE x       \ X Register
+VARIABLE y       \ Y Register
+VARIABLE status  \ Status Register
+
+: reset-cpu
+    0 pc !
+    0 sp !
+    0 a !
+    0 x !
+    0 y !
+    0 status ! ;
+```
+
+#### 4.2. Memory Management (`memory.f`)
+```forth
+\ memory.f
+1024 ALLOT  \ Allocate 1KB of memory
+CREATE memory HERE 1024 USER>ADDRESS !  \ Define memory array
+
+: read-memory ( addr -- value )
+    memory + @ ;
+
+: write-memory ( value addr -- )
+    memory + ! ;
+```
+
+#### 4.3. Instruction Set (`instructions.f`)
+```forth
+\ instructions.f
+: lda ( value -- )
+    a ! ;
+
+: ldx ( value -- )
+    x ! ;
+
+: ldy ( value -- )
+    y ! ;
+
+: sta ( addr -- )
+    a @ write-memory ;
+
+: stx ( addr -- )
+    x @ write-memory ;
+
+: sty ( addr -- )
+    y @ write-memory ;
+
+: jmp ( addr -- )
+    pc ! ;
+
+: beq ( addr -- )
+    status @ 2 AND  \ Check Zero flag
+    IF
+        jmp
+    ELSE
+        drop
+    THEN ;
+
+: jsr ( addr -- )
+    pc @ 1- sp @ write-memory  \ Push return address to stack
+    sp @ 1- sp !
+    jmp ;
+
+\ Add more instructions as needed
+```
+
+#### 4.4. Harness (`harness.f`)
+```forth
+\ harness.f
+require cpu.f
+require memory.f
+require instructions.f
+
+: run-emulator
+    reset-cpu
+    begin
+        pc @ read-memory  \ Fetch instruction
+        case
+            0x00 of \ BRK
+                ." BRK encountered, stopping emulator." cr
+                exit
+            endof
+            0xA9 of \ LDA immediate
+                pc @ read-memory lda
+                pc @ 1+
+            endof
+            0xA2 of \ LDX immediate
+                pc @ read-memory ldx
+                pc @ 1+
+            endof
+            0xA0 of \ LDY immediate
+                pc @ read-memory ldy
+                pc @ 1+
+            endof
+            0x85 of \ STA zero-page
+                pc @ read-memory sta
+                pc @ 1+
+            endof
+            0x86 of \ STX zero-page
+                pc @ read-memory stx
+                pc @ 1+
+            endof
+            0x84 of \ STY zero-page
+                pc @ read-memory sty
+                pc @ 1+
+            endof
+            0x4C of \ JMP absolute
+                pc @ read-memory pc @ 1+ read-memory jmp
+            endof
+            0xF0 of \ BEQ relative
+                pc @ read-memory beq
+                pc @ 1+
+            endof
+            0x20 of \ JSR absolute
+                pc @ read-memory pc @ 1+ read-memory jsr
+            endof
+            \ Add more instructions as needed
+        endcase
+    again ;
+
+\ Initialize and run the emulator
+run-emulator
+```
+
+### Step 5: Save All Files
+1. **Save `cpu.f`**: Save the CPU emulation code to `C:\Users\dirt\tests\cpu.f`.
+2. **Save `memory.f`**: Save the memory management code to `C:\Users\dirt\tests\memory.f`.
+3. **Save `instructions.f`**: Save the instruction set code to `C:\Users\dirt\tests\instructions.f`.
+4. **Save `harness.f`**: Save the harness code to `C:\Users\dirt\tests\harness.f`.
+
+### Step 6: Run the Emulator
+1. **Open Gforth**: Open your Gforth interpreter.
+2. **Load and Run**: Load the `harness.f` file and run the emulator.
+
+```forth
+include C:\Users\dirt\tests\harness.f
+```
+
+### Step 7: Debug and Test
+1. **Debug**: Use Gforth's debugging tools to step through the code and check the state of the CPU and memory.
+2. **Test**: Write test cases to verify the correctness of the emulator.
+
+### Step 8: Expand the Emulator
+1. **Add More Instructions**: Continue implementing the remaining 6502 instructions.
+2. **Enhancements**: Add features like interrupt handling, more advanced memory management, and better error handling.
+
+By following this plan, you will have a basic 6502 emulator running in Gforth with an opencode harness, and all files will be saved in the specified directory.

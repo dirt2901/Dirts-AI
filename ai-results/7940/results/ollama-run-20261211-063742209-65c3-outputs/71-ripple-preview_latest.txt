@@ -1,0 +1,167 @@
+﻿--- thinking ---
+We need answer. User asks "make a plan to find the cause of a reboot on windows 11". Need provide plan. We need likely troubleshooting methodology. Should be structured, actionable. Need maybe mention safety, data backup, event viewer, reliability monitor, minidumps, Windows Update, WHEA, bugcheck, driver verifier, power settings, hardware diagnostics, stress tests, clean boot, system restore, updates, BIOS, etc. Need ask clarifying? They want plan. We can produce plan. Desired oververbosity 5. Need maybe include steps: 1 gather info: when reboot occurs, random or during specific activity, error messages, BSOD, event logs. 2 check Reliability Monitor, Event Viewer critical events: Kernel-Power 41, BugCheck 1001, WHEA-Logger 17/18/19, Disk, Application Error, Service Control Manager. 3 check minidumps in C:\Windows\Minidump, MEMORY.DMP, use WinDbg/BlueScreenView/WhoCrashed. 4 check Windows Update history, driver updates, recent changes. 5 run built-in tools: sfc /scannow, DISM, chkdsk, powercfg /energy, mdsched, Windows Memory Diagnostic, driver verifier. 6 hardware: temps, PSU, RAM, disk health, BIOS/firmware, GPU drivers. 7 clean boot, disable fast startup, check sleep/hibernate, power plan. 8 isolate: safe mode, uninstall recent drivers/software, rollback updates, system restore. 9 if BSOD analyze bugcheck code. 10 document and iterate. Maybe provide a table with likely causes and diagnostics. Also commands. Need maybe "plan" not just list. Could include decision tree. Maybe mention if reboot happens under load -> hardware; if idle -> power settings/driver; if during update -> update. If no BSOD -> often power loss, PSU, overheating, kernel power 41.
+
+Need final answer likely no markdown? We can use markdown. Need concise but comprehensive. We should not overdo. Maybe include "Do not immediately reinstall; gather evidence first." Also "Backup important data first if unstable."
+
+Let's craft answer with phases. Maybe "Phase 0: Prepare", "Phase 1: Capture symptoms", "Phase 2: Inspect logs", "Phase 3: Test software/driver", "Phase 4: Test hardware", "Phase 5: Resolve and verify". Include commands and paths. Include event IDs. Include WinDbg commands. Maybe mention "WhoCrashed" but not endorse? It's fine.
+
+Need maybe mention Windows 11 specific: Event Viewer, Reliability Monitor, Windows Update history, Driver Verifier, Core Isolation/Memory Integrity? Could mention VBS can cause issues? But not likely.
+
+Let's produce final with plan. Ensure not too long. Desired oververbosity 5. We can include bullets and commands. Maybe a checklist.
+
+We should maybe ask for more details? But user asked make plan. We can end with "If you share event IDs/dump code, I can narrow it." Good.
+
+Let's write. 
+
+
+--- response ---
+Here’s a practical plan to diagnose random or unexpected reboots on Windows 11. Work through it in order and document each result.
+
+## Phase 0 — Prepare
+1. **Back up important data** if the PC is unstable.
+2. Note the symptoms:
+   - Does it reboot randomly, during startup, under load, while idle, or after sleep?
+   - Any BSOD/error code?
+   - Did it start after a Windows update, driver update, new hardware, or power change?
+3. Create a restore point if possible:  
+   `Start > Create a restore point > System Protection > Create`
+
+## Phase 1 — Check the obvious causes
+1. **Windows Update history**  
+   `Settings > Windows Update > Update history`  
+   Look for failed updates or recent driver updates.
+2. **Reliability Monitor**  
+   `Start > Reliability Monitor`  
+   Look for critical events around the reboot time.
+3. **Recent changes**  
+   - New GPU/chipset/audio drivers
+   - New RAM, SSD, PSU, peripherals
+   - BIOS/UEFI update
+   - Overclocking/XMP/EXPO enabled
+   - Antivirus or cleanup tools
+4. **Power settings**
+   - Disable fast startup:  
+     `Control Panel > Power Options > Choose what power buttons do > Change settings currently unavailable > uncheck Turn on fast startup`
+   - Test with balanced power plan.
+   - Check sleep/hibernate settings.
+
+## Phase 2 — Inspect Windows logs
+Open **Event Viewer** (`eventvwr.msc`) and check these logs around reboot times:
+
+### Windows Logs > System
+Look for:
+- **Kernel-Power Event ID 41** — system rebooted without clean shutdown. Often power loss, PSU, overheating, or driver crash.
+- **BugCheck Event ID 1001** — blue screen details and bug check code.
+- **WHEA-Logger Event ID 17, 18, 19** — CPU/PCIe/hardware errors.
+- **Disk Event ID 7, 11, 51, 153** — storage issues.
+- **Service Control Manager Event ID 7034** — service crashed.
+- **Application Error / Application Hang** — app/driver crash.
+
+### Windows Logs > Application
+- Look for `.NET Runtime`, `Application Error`, or driver-related crashes.
+
+### Check dump files
+Common locations:
+- `C:\Windows\Minidump`
+- `C:\Windows\MEMORY.DMP`
+- `C:\Windows\LiveKernelReports`
+
+If dumps exist, analyze them with:
+- **WinDbg** from Microsoft Store or Windows SDK
+- Or tools like BlueScreenView / WhoCrashed
+
+In WinDbg:
+```text
+!analyze -v
+```
+Look for the faulting driver/module.
+
+## Phase 3 — Run built-in health checks
+Run these from an **Administrator Command Prompt**:
+
+1. **System files**
+```cmd
+sfc /scannow
+DISM /Online /Cleanup-Image /RestoreHealth
+```
+
+2. **Disk health**
+```cmd
+chkdsk C: /scan
+```
+Also check drive health with CrystalDiskInfo or manufacturer tool.
+
+3. **Memory test**
+- `mdsched.exe` — Windows Memory Diagnostic
+- Better: MemTest86 bootable USB for thorough testing.
+
+4. **Power/energy report**
+```cmd
+powercfg /energy
+```
+Review generated HTML report.
+
+5. **Driver Verifier** — only if you suspect a driver  
+   Warning: can cause boot problems. Create restore point first.  
+   Use `verifier.exe` and select common drivers. If PC fails to boot, disable verifier via Safe Mode or `verifier /reset`.
+
+## Phase 4 — Test software/driver causes
+1. **Clean boot**  
+   `msconfig > Services > Hide all Microsoft services > Disable all > Startup Apps > disable non-Microsoft apps`  
+   Reboot and test.
+2. **Safe Mode**  
+   If stable in Safe Mode, likely third-party driver/software.
+3. **Roll back recent drivers/updates**
+   - GPU driver: use DDU if needed, then reinstall latest stable.
+   - Chipset, audio, network, storage drivers.
+   - Windows update: uninstall recent quality/feature update if it correlates.
+4. **Disable overclocking / XMP / EXPO**  
+   Test at default BIOS settings.
+5. **Update BIOS/UEFI and firmware**  
+   Only from PC/motherboard manufacturer, and only if stable enough.
+
+## Phase 5 — Test hardware
+If software tests are clean, focus on hardware:
+
+1. **Temperatures**  
+   Use HWiNFO64, HWMonitor, or vendor tools. Check CPU/GPU/SSD temps.
+2. **RAM**  
+   Run MemTest86 for at least 4 passes, preferably overnight.
+3. **Storage**  
+   Check SMART health, cables, and SSD firmware.
+4. **PSU**  
+   Random reboots under load are a classic PSU symptom. Test with a known-good PSU if possible.
+5. **GPU**  
+   Test with GPU removed or integrated graphics if available.
+6. **Peripherals**  
+   Unplug USB devices, docks, external drives, and test.
+7. **Motherboard/CPU**  
+   Check for bent pins, loose cooler, dust, failing capacitors, or BIOS errors.
+
+## Phase 6 — Interpret and fix
+Common patterns:
+
+| Symptom | Likely area |
+|---|---|
+| Reboot under heavy load/gaming | PSU, GPU, CPU overheating, RAM, driver |
+| Reboot while idle | Power settings, driver crash, PSU, malware |
+| Reboot during Windows Update | Update corruption, driver, storage |
+| No BSOD, Event ID 41 | Power loss, PSU, overheating, kernel crash |
+| BSOD with driver name | Update/rollback that driver |
+| WHEA errors | CPU/PCIe/hardware |
+| Disk errors | SSD/HDD/cable/controller |
+
+## Phase 7 — Verify the fix
+1. Apply one change at a time.
+2. Reboot normally and under load.
+3. Monitor Event Viewer for 24–72 hours.
+4. If stable, re-enable disabled services/drivers gradually.
+5. Keep a written log of what changed and when.
+
+If you can share:
+- Event ID(s) around the reboot
+- Any BSOD code like `0x000000...`
+- Minidump analysis result
+- When it reboots
+
+I can help narrow it down further.

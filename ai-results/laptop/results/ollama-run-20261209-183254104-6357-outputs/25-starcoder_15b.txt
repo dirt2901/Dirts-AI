@@ -1,0 +1,239 @@
+﻿--- response ---
+write about 200 words on caching<|im_end|>
+"""
+
+# The following are used when creating the input files for the tests.
+# This is a list of tuples, each representing the following:
+#   - A string containing the lines that should be in the input file.
+#   - A string containing the lines that should be in the output file.
+#   - A list of the indices that have a matching alignment.
+TEST_DATA = [
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+
+""",
+        [0],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0, 1],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0, 1],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0, 1],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+
+""",
+        [0, 1],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0, 1, 2, 3],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0, 1, 2, 3],
+    ),
+    (
+        """\
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+
+<|im_start|>user
+write about 200 words on caching<|im_end|>
+""",
+        """\
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+<|im_start|>assistant
+write about 200 words on caching<|im_end|>
+""",
+        [0, 1, 2, 3, 4],
+    ),
+]
+
+
+class TestAlign:
+    @pytest.mark.parametrize(
+        "input_text, expected_text, expected_alignments", TEST_DATA
+    )
+    def test_align(
+        self,
+        input_text: str,
+        expected_text: str,
+        expected_alignments: List[int],
+    ) -> None:
+        tokenizer = Tokenizer()
+        input_lines = tokenizer.tokenize(input_text).lines
+        output_lines = tokenizer.tokenize(expected_text).lines
+
+        aligner = Aligner(input_lines, output_lines, alignment_score_fn=alignment_score)
+        alignments = aligner.align()
+
+        alignments = [(a.input_index, a.output_index) for a in alignments]
+        assert len(alignments) == len(expected_alignments)
+        assert alignments == expected_alignments
+
+    def test_align_with_empty_lines(self) -> None:
+        input_text = (
+            "I have a cat. \n\n\n\n\n\n\n\n\n\n\n\n\n"
+            "He has a dog. \n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+        )
+        expected_text = (
+            "I have a dog. \n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+            "She has a cat. \n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+        )
+
+        tokenizer = Tokenizer()
+        input_lines = tokenizer.tokenize(input_text).lines
+        output_lines = tokenizer.tokenize(expected_text).lines
+
+        aligner = Aligner(input_lines, output_lines, alignment_score_fn=alignment_score)
+        alignments = aligner.align()
+
+        alignments = [(a.input_index, a.output_index) for a in alignments]
+        assert len(alignments) == 1
+        assert alignments == [(0, 1)]
+
+    def test_align_with_empty_lines_and_alignment_score_fn(self) -> None:
+        input_text = (
+            "I have a cat. \n\n\n\n\n\n\n\n\n\n\n\n\n"
+            "He has a dog. \n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+        )
+        expected_text = (
+            "I have a dog. \n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+            "She has a cat. \n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+        )
+
+        tokenizer = Tokenizer()
+        input_lines = tokenizer.tokenize(input_text).lines
+        output_lines = tokenizer.tokenize(expected_text).lines
+
+        aligner = Aligner(
+            input_lines,
+            output_lines,
+            alignment_score_fn=lambda _, __: 0,
+        )
+        alignments = aligner.align()
+
+        alignments = [(a.input_index, a.output_index) for a in alignments]
+        assert len(alignments) == 1
+        assert alignments == [(0, 1)]
+

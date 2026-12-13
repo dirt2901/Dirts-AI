@@ -1,0 +1,157 @@
+﻿--- thinking ---
+Okay, so I need to figure out why my Windows 11 PC is rebooting unexpectedly. Let's start by recalling what I know. Reboots can be caused by a variety of issues—hardware problems, software conflicts, driver issues, or even malware. Since I'm on Windows 11, maybe some of the tools here are specific to that OS. 
+
+First, I should check the Event Viewer. That's where system logs are stored, right? If there was an unexpected shutdown, there might be an event logged under "Windows Logs" -> "System". I remember that Event ID 6008 is related to unexpected shutdowns. Maybe looking at that event and its related events could give clues. Also, checking the "Application" log might show if any software crashed or had an error before the reboot.
+
+Next, the Reliability Monitor. I think that's part of the Performance Monitor. It shows a timeline of system stability, including crashes, application failures, and hardware errors. If there's a red line around the time of the reboot, that could indicate a problem. Maybe looking at the details there would help identify the cause.
+
+Then there's the System File Checker (sfc /scannow) and DISM commands. These check for corrupted system files. If the reboot is due to a corrupted file, running these might fix it. But I should remember that DISM requires an internet connection or a Windows image, so I need to make sure that's accessible.
+
+Driver issues are another common cause. Maybe some drivers are causing a blue screen or forcing a reboot. Checking the Device Manager for any yellow exclamation marks or errors. Also, looking at the "Device Events" in the Event Viewer might show driver-related issues. Updating or rolling back drivers could be a step here.
+
+Malware can also cause reboots. Running a full system scan with Windows Defender or another antivirus might be necessary. Sometimes malware can inject itself into system processes, leading to instability.
+
+Hardware issues like overheating, failing power supply, or memory problems could be the culprit. Checking the temperature using tools like HWMonitor. Also, running a memory diagnostic tool (Windows Memory Diagnostic) and checking the disk for errors with chkdsk. If the system is overheating, maybe the fan isn't working or the thermal paste is old.
+
+Looking at the BIOS/UEFI settings might show if there's a hardware issue. For example, if the system is configured to reboot on certain errors. Also, checking for firmware updates for the motherboard or other components.
+
+If the problem is recent, maybe a recent software or driver update caused it. Trying to uninstall the latest updates via "Add or Remove Programs" under "Windows Update" could help. Alternatively, using System Restore to revert to a previous state before the reboots started.
+
+If all else fails, checking the Windows 11 error reporting or minidump files. The minidumps are located in C:\Windows\Minidump. Analyzing them with tools like WinDbg might reveal the root cause, but that requires some technical knowledge.
+
+Also, checking the power settings to ensure that the system isn't set to restart after a certain period of inactivity. Sometimes, scheduled tasks or power plans can trigger reboots.
+
+Another thing is looking at the Task Scheduler for any tasks that might be set to trigger a reboot. Maybe a scheduled task is misconfigured.
+
+I should also consider the possibility of a virus or malware infection that's causing the reboots. Running a malware scan with a tool like Malwarebytes could be useful.
+
+If the reboot is happening during specific activities, like when running a certain application or after a particular action, that might narrow down the cause. Maybe the application is causing a crash that leads to a reboot.
+
+I should also check the system's power supply. If the power supply is failing, it might cause the system to shut down or reboot unexpectedly. Testing with a known good power supply could help.
+
+Lastly, if all else fails, contacting Microsoft support or a professional might be necessary, especially if the issue is complex or hardware-related.
+
+
+--- response ---
+To systematically identify the cause of unexpected reboots on **Windows 11**, follow this structured plan:
+
+---
+
+### **1. Initial Checks and Immediate Actions**
+- **Check for Physical Signs**:
+  - Look for overheating (e.g., fan noise, hot components).
+  - Ensure all cables (power, peripherals) are securely connected.
+- **Review Recent Changes**:
+  - Consider recent software/driver updates, hardware installations, or OS updates.
+
+---
+
+### **2. Analyze System Logs**
+- **Event Viewer**:
+  - Open **Event Viewer** (`eventvwr.msc`).
+  - Navigate to **Windows Logs > System**.
+  - Look for **Event ID 6008** (unexpected shutdown) and related events (e.g., Event ID 41 for kernel power failures).
+  - Check **Application Logs** for crashes or errors from applications.
+- **Reliability Monitor**:
+  - Open **Performance Monitor** (`perfmon.msc`).
+  - Go to **Reliability Monitor** under **System Tools**.
+  - Review the timeline for red indicators (crashes, application failures, hardware errors).
+
+---
+
+### **3. Check for System File Corruption**
+- **Run System File Checker**:
+  - Open **Command Prompt as Administrator**.
+  - Run:  
+    ```bash
+    sfc /scannow
+    ```
+  - If errors are found, run:  
+    ```bash
+    DISM /Online /Cleanup-Image /CheckHealth
+    DISM /Online /Cleanup-Image /ScanHealth
+    DISM /Online /Cleanup-Image /RestoreHealth
+    ```
+
+---
+
+### **4. Investigate Driver and Hardware Issues**
+- **Device Manager**:
+  - Check for **yellow exclamation marks** or errors.
+  - Right-click problematic devices > **Update Driver** or **Roll Back Driver**.
+- **Check for Blue Screen Errors**:
+  - Look for **STOP codes** (e.g., `IRQL_NOT_LESS_OR_EQUAL`, `PAGE_FAULT_IN_NONPAGED_AREA`) in Event Viewer or minidump files.
+- **Hardware Diagnostics**:
+  - **Memory**: Run **Windows Memory Diagnostic** (search in Start menu).
+  - **Disk**: Run `chkdsk /f /r` in Command Prompt.
+  - **Temperature**: Use tools like **HWMonitor** or **Open Hardware Monitor** to check for overheating.
+
+---
+
+### **5. Malware and Security Checks**
+- **Run Antivirus Scan**:
+  - Use **Windows Defender** or **Malwarebytes** for a full system scan.
+- **Check for Suspicious Processes**:
+  - Use **Task Manager** to identify unusual CPU/memory usage or unknown processes.
+
+---
+
+### **6. BIOS/UEFI and Firmware Settings**
+- **Access BIOS/UEFI**:
+  - Check for settings like **"Power On After Power Failure"** or **"Resume from Hibernate"** that might trigger reboots.
+  - Update BIOS/UEFI firmware if outdated (check manufacturer’s website).
+
+---
+
+### **7. Software and Update Conflicts**
+- **Uninstall Recent Updates**:
+  - Go to **Settings > Apps > Optional features > Add or Remove Programs > Windows Update**.
+  - Uninstall updates installed before the reboots started.
+- **System Restore**:
+  - Use **System Restore** to revert to a restore point before the issue began.
+
+---
+
+### **8. Advanced Diagnostics**
+- **Analyze Minidump Files**:
+  - Locate minidump files in `C:\Windows\Minidump`.
+  - Use **WinDbg** (Windows Debugger) to analyze the dumps for crash causes.
+- **Check Power Settings**:
+  - Go to **Control Panel > Power Options > Change plan settings > Advanced power settings**.
+  - Ensure **"Turn on fast startup"** is enabled and no scheduled reboots are set.
+
+---
+
+### **9. Hardware Testing**
+- **Test Power Supply**:
+  - Use a **multimeter** to check voltage stability or replace the PSU with a known good unit.
+- **Test RAM**:
+  - Run **MemTest86** (bootable tool) to check for memory errors.
+- **Test Storage**:
+  - Use **CrystalDiskInfo** to check for SMART errors on the hard drive.
+
+---
+
+### **10. Contact Support or Professionals**
+- If the issue persists, consider:
+  - **Microsoft Support** (for software/hardware-specific issues).
+  - **Manufacturer Support** (for hardware-related problems).
+  - **Professional Repair Services** (for complex hardware failures).
+
+---
+
+### **Summary Checklist**
+| Step | Action |
+|------|--------|
+| 1 | Check physical signs and recent changes |
+| 2 | Analyze Event Viewer and Reliability Monitor |
+| 3 | Run SFC and DISM |
+| 4 | Check Device Manager and minidump files |
+| 5 | Scan for malware |
+| 6 | Review BIOS/UEFI settings |
+| 7 | Uninstall updates and use System Restore |
+| 8 | Analyze minidumps and power settings |
+| 9 | Test hardware (RAM, PSU, storage) |
+| 10 | Contact support if unresolved |
+
+By following this plan, you can systematically narrow down the cause of unexpected reboots and resolve the issue.

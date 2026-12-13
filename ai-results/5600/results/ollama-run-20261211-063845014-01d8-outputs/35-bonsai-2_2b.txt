@@ -1,0 +1,158 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested Windows 11 reboot troubleshooting plan:
+
+1.  **Understand the Goal:** The user wants a plan to diagnose and find the *cause* of a Windows 11 reboot. This is a common IT support problem. The goal is to guide them through logical steps, starting from the easiest/safest checks to more complex ones.
+
+2.  **Analyze the Problem (Rebooting on Windows):**
+    *   A reboot isn't always just "computer turning off and back on."
+    *   It could be:
+        *   No power cycle (hard reset/force stop).
+        *   Boot loop.
+        *   Specific error code (Blue Screen, Error 0x643, etc.).
+        *   Driver issues (HDD/SSD, GPU).
+        *   Storage issue (Garbage disk).
+        *   Security settings (Windows Updates, Group Policy).
+        *   Startup Apps.
+    *   *Note:* A "Reboot" in this context usually means Windows forced a hard stop or an unexpected shutdown triggered an error. It might just be the system detecting something wrong and restarting.
+
+3.  **Determine the Structure of the Plan:**
+    *   A logical flow is essential. Start simple -> End with advanced.
+    *   **Phase 1: Quick Self-Check (What to do now?)**
+    *   **Phase 2: Basic Diagnostics (System Status)**
+    *   **Phase 3: Log/Event Analysis (Windows Logs)**
+    *   **Phase 4: Application/Mask Issues (Startup, Drivers)**
+    *   **Phase 5: Hardware/Storage Checks**
+    *   **Phase 6: Professional Help if needed.**
+
+4.  **Drafting the Content - Section by Section:**
+
+    *   *Introduction:* Acknowledge the frustration and state the objective (diagnosis).
+    *   *Step 1: The Basics.* Check physical power, temperature, etc. (Hardware first usually).
+    *   *Step 2: Windows Logs.* This is crucial. `eventvwr.msc` and "System" logs show *why* it's crashing.
+    *   *Step 3: Startup Items.* Are there unnecessary ones triggering the loop? Or just the OS itself restarting (too soon).
+    *   *Step 4: Drivers/Services.* The "Update Check" is a common culprit.
+    *   *Step 5: Security Updates/Group Policy.* Specific to Windows 11 updates or security policies.
+    *   *Step 6: Troubleshooting Commands (PowerShell/Command Prompt).* `Get-Service`, `Restart-Computer`.
+    *   *Step 7: Hardware/Firmware.* Hard Drive health, SATA/PATA issues.
+    *   *Step 8: Final Steps.* Reset to factory if all fails.
+
+5.  **Refining the Details (Adding Specificities):**
+    *   *Event Viewer:* Mention `Windows Logs > System` or `Security`.
+    *   *Scan/Check:* Mention "Startup" services.
+    *   *Update:* Mention that Windows 11 updates sometimes cause reboots due to driver incompatibilities.
+    *   *Power:* Mention the specific power settings in Settings > Battery (if on battery, or laptop).
+    *   *Boot Menu:* If it's a boot loop, how do you access it?
+
+6.  **Addressing Windows 11 Specifics:**
+    *   Windows 11 uses "Windows Update" heavily. Ensure this is checked.
+    *   There are specific drivers for the Chipset or GPU.
+    *   Mention "Startup Apps" as a potential trigger.
+    *   Mention the "Recovery" options (like "Check Disk").
+
+7.  **Review against Best Practices:**
+    *   Is this safe? Yes, standard troubleshooting.
+    *   Is it comprehensive? Covers hardware, software, and settings.
+    *   Is the tone helpful? Yes.
+
+8.  **Final Polish:** Add formatting (bolding, lists) for readability. Ensure the distinction between "Reboot Loop" and "Hard Reset" is clear (or assume general hard reset). *Self-Correction:* The prompt asks for "a reboot," which could mean a forced shutdown or just it restarting after an error. I should focus on the error scenario as that's usually what causes a restart *from* the previous state. But technically, the user might just mean "why does it keep rebooting". I will cover the "Reboot Loop/Error" angle primarily.
+
+    *Wait, one nuance:* In Windows 11, if it keeps rebooting automatically, it's often related to the "Windows Update" or "Security" service. If it's a specific hardware issue, it might be the OS trying to fix itself. I need to make sure the plan distinguishes between "Automatic Startup" and "Error-based Restart".
+
+    *Let's structure the plan into phases:*
+    1.  Immediate Verification (Is it an error?).
+    2.  Log Analysis.
+    3.  Configuration (Updates, Apps).
+    4.  Hardware (Physical).
+    5.  Final Resolution.
+
+    *Add specific commands:* `Get-ItemProperty C:\Windows\System32\drivers\`, `Get-Service`.
+    *Actually, keep it simpler for a general user.* Focus on the visual and menu interface more than coding unless asked.
+
+9.  **Finalizing the Output:** (Matches the structure of the provided good response).
+    *   Start with context.
+    *   Step-by-step guide.
+    *   Tools needed.
+    *   When to call a pro.
+
+--- response ---
+# Windows 11 Reboot Troubleshooting Plan
+
+A reboot in Windows 11 can be frustrating. It happens when the OS detects a problem, forces a reset, or attempts to fix an error. This guide will help you systematically identify whether the issue is a software glitch, a driver conflict, or a hardware failure.
+
+## **Phase 1: Quick Self-Check**
+*Run these first to rule out obvious power or physical issues.*
+1.  **Verify Power Source:** Ensure the computer is plugged into the wall and not in battery mode if it's not running.
+2.  **Physical Health:** Check the RAM (if visible), fans, and cable connections.
+3.  **Check the Device:** Ensure no external devices are interfering with the system.
+
+## **Phase 2: Windows Event Logging**
+Rebooting after an error is often logged. Use this to find the specific cause.
+1.  Open **Event Viewer**.
+2.  Go to **Windows Logs > System**.
+3.  Click the arrow next to "Error" or "Warning".
+4.  Look for the last event that triggered a reboot.
+    *   **Blue Screen:** Errors often come from this (e.g., `0x643`, `0x80070005`).
+    *   **Startup Error:** Sometimes the OS tries to restart its own startup, causing a loop.
+
+## **Phase 3: Software & Configuration**
+*Focus on services and drivers that are triggering the reboot.*
+1.  **Restart Services:**
+    *   Press `Windows Key + R`, type `services.msc`.
+    *   Find the `Windows Update` or `Windows Defender` service and disable/restart it temporarily to test.
+2.  **Startup Applications:**
+    *   Press `Win + R`, type `msconfig`.
+    *   Click "Startup". Uncheck any apps that don't need to run at boot (e.g., Steam, Xbox, or heavy browsers).
+3.  **Update Windows:**
+    *   Go to **Settings > Update & Security > Windows Update**.
+    *   Run a full scan and reinstall if necessary.
+
+## **Phase 4: Hardware & Storage Diagnostics**
+*Windows can restart when it detects storage issues, but rarely without error.*
+1.  **Check Disk Health:** Open Command Prompt as Administrator.
+    *   Run: `chkdsk C: /f /r`
+    *   This scans the main drive. If it fails, the reboot might be forced by the OS to protect data.
+2.  **Look at SMART Status (HDD/SSD):**
+    *   If your laptop or desktop uses HDDs, you can check "S.M.A.R.T." via Storage Manager.
+    *   Look for "Reallocated Sectors" or "Temperature". High temps or bad sectors usually cause a reboot.
+3.  **Disk Health:** Run the disk check in Step 1 again. If the drive reports a "Failed" state, rebooting may be trying to recover it.
+
+## **Phase 5: Security & Driver Issues**
+*Software security can force a reboot.*
+1.  **Enable BitLocker:** If enabled (Windows 10/11), disable temporarily to see if a restart occurs when Windows tries to unlock/verify encryption.
+2.  **Update Drivers:** Go to the Device Manager (View > Device Manager) and ensure all adapters are showing "Driver Version" that isn't dated too long.
+3.  **Windows Security:** Run an antivirus scan to ensure no malware is detected that requires a restart.
+
+## **Phase 6: Advanced Command Line Checks**
+*Use these if the previous steps fail.*
+1.  Open **Command Prompt (Admin)** and run:
+    ```bash
+    get-wmiobject -com WmiObject \
+    ```
+2.  Run `powercfg -hoff /off` to check power settings. If the PC is on battery, it should reboot when battery level drops below 15%.
+3.  Check if your GPU driver (if using a graphics card) is causing issues with BIOS.
+
+## **Phase 7: Recovery & Final Steps**
+*If all else fails, perform the following.*
+1.  **Reset Windows:**
+    *   Run "Reset this PC" > "Remove everything and install fresh". This often clears corrupted system files and drivers.
+2.  **Disable Startup Apps:**
+    *   If the reboot happens when Windows starts up (Boot Loop), go to `System` settings > Startup and remove unnecessary services.
+3.  **Check Physical Hardware:**
+    *   If it's an HDD/SSD issue, consider a replacement or a professional repair service to rule out hardware failure.
+
+---
+
+### **Summary Checklist**
+| Step | Action | Expected Outcome |
+| :--- | :--- | :--- |
+| **1** | Power check / Temperature | System is stable or erroring on power. |
+| **2** | Event Viewer | Logs specific error codes (Blue Screen). |
+| **3** | Startup Apps | Removing apps stops auto-restart. |
+| **4** | Disk Check | Shows if drive integrity is ok. |
+| **5** | Driver Update | Fixes GPU/Bios driver conflicts. |
+| **6** | Reset PC | Clears system files and caches. |
+
+### **When to Call a Pro**
+*   If the reboot causes data loss during recovery.
+*   If the hardware fan/wind blows or temperature spikes excessively.
+*   If "Resetting" the PC leaves nothing but broken drives or corrupted sectors.

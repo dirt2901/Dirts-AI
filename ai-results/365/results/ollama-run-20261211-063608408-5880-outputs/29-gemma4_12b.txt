@@ -1,0 +1,117 @@
+﻿--- thinking ---
+The user wants a plan to identify why their Windows 11 PC is rebooting unexpectedly.
+
+    *   Power issues (PSU, overheating, wall outlet).
+    *   Hardware failure (RAM, GPU, Motherboard).
+    *   Software/Driver issues (Drivers, Windows Updates, BIOS).
+    *   Malware/Viruses.
+    *   Overclocking issues.
+
+    A logical flow is essential for troubleshooting. I should move from easiest/most common to hardest/more complex.
+    *   *Phase 1: Data Collection (The "What happened?" phase)*
+    *   *Phase 2: Software & Driver Checks (The "Easy Fix" phase)*
+    *   *Phase 3: Hardware & Environment Checks (The "Physical" phase)*
+    *   *Phase 4: Stress Testing & Isolation (The "Deep Dive" phase)*
+
+    *   **Phase 1: Data Collection**
+        *   Check Event Viewer (The gold standard). Look for "Critical" errors (Kernel-Power 41).
+        *   Reliability Monitor (Easier to read than Event Viewer).
+        *   Check for Blue Screen of Death (BSOD) codes. Use "WhoCrashed" or "BlueScreenView".
+
+    *   **Phase 2: Software & Drivers**
+        *   Update Graphics Drivers.
+        *   Update BIOS (risky but necessary).
+        *   Windows Update check.
+        *   Check for conflicting software (Anti-virus, overclocking tools).
+        *   Safe Mode test (does it happen there? If not, it's a driver/app).
+
+    *   **Phase 3: Hardware & Environment**
+        *   Temperature monitoring (HWMonitor/MSI Afterburner). Is it overheating?
+        *   Power Supply Unit (PSU) - is it enough?
+        *   RAM check (MemTest86 or Windows Memory Diagnostic).
+        *   Cables/Connections - Are they loose?
+
+    *   **Phase 4: Stress Testing**
+        *   Run Prime95 (CPU), FurMark (GPU), MemTest86 (RAM).
+        *   Compare "Idle" vs. "Load" reboots.
+
+    *   *Tone:* Professional, structured, and easy to follow.
+    *   *Formatting:* Use bold headers, bullet points, and numbered lists.
+    *   *Clarification:* Briefly explain *why* each step matters.
+
+--- response ---
+To find the cause of an unexpected reboot in Windows 11, you need a systematic approach that moves from **software logging** to **hardware diagnostics**. 
+
+Here is a 4-phase plan to identify the root cause.
+
+---
+
+### Phase 1: Data Collection (The "Detective" Work)
+Before changing anything, see what Windows recorded at the moment of the crash.
+
+1.  **Check the Reliability Monitor:**
+    *   Type "Reliability" in the Start menu and select **View reliability history**.
+    *   Look for red "X" icons on the days the reboots occurred. Click them to see the "Technical Details." This is often easier to read than the Event Viewer.
+2.  **Check the Event Viewer:**
+    *   Right-click the Start button and select **Event Viewer**.
+    *   Go to **Windows Logs > System**.
+    *   Filter for **"Critical"** and **"Error"** levels.
+    *   Look specifically for **"Kernel-Power 41"** (this just means it shut down unexpectedly, but the errors *immediately preceding* it are the real clues).
+3.  **Analyze BSOD Files:**
+    *   If your PC gives a Blue Screen, download a tool like **BlueScreenView** or **WhoCrashed**.
+    *   These tools parse the `.dmp` files to tell you exactly which driver (e.g., `nvlddmkm.sys` for Nvidia) caused the crash.
+
+---
+
+### Phase 2: Software & Driver Isolation
+If the logs point to a driver or a software conflict, proceed with these steps.
+
+1.  **Update Essential Drivers:**
+    *   Update your **GPU drivers** (via Nvidia GeForce Experience or AMD Adrenalin).
+    *   Update your **Chipset drivers** from the motherboard manufacturer's website.
+2.  **Check for Windows Updates:**
+    *   Go to **Settings > Windows Update** and ensure all optional updates (especially firmware) are installed.
+3.  **Test in Safe Mode:**
+    *   Boot into **Safe Mode**. If the computer *does not* reboot in Safe Mode, the issue is almost certainly a third-party driver or a background application.
+4.  **Disable "Fast Startup":**
+    *   Sometimes the "Hybrid Shutdown" feature causes power state issues. 
+    *   Go to *Control Panel > Hardware and Sound > Power Options > Choose what the power buttons do > Change settings that are currently unavailable* and uncheck **Turn on fast startup**.
+
+---
+
+### Phase 3: Hardware & Environment Monitoring
+If the PC reboots without a Blue Screen (a "black screen" instant reboot), it is often a hardware power/heat issue.
+
+1.  **Monitor Temperatures:**
+    *   Download **HWMonitor** or **MSI Afterburner**.
+    *   Watch your CPU and GPU temperatures while gaming or doing heavy work. If the CPU hits 95–100°C, the PC will shut down to prevent melting.
+2.  **Test the RAM:**
+    *   Search for **"Windows Memory Diagnostic"** and run it.
+    *   For a more thorough test, use **MemTest86** (requires a bootable USB).
+3.  **Power Supply Unit (PSU) Check:**
+    *   If the PC reboots specifically during heavy gaming (high power draw), your PSU might be failing or insufficient for your components. 
+    *   *Action:* Try plugging the PC directly into a wall outlet (bypassing power strips) to rule out a faulty strip.
+
+---
+
+### Phase 4: Stress Testing (The "Final Proof")
+If you still can't find the cause, force the error to happen so you can identify the component.
+
+1.  **Stress Test the CPU/GPU:**
+    *   Run **Prime95** (CPU) or **FurMark** (GPU). 
+    *   If the PC reboots immediately when these start, you have a **Power Supply** or **Overheating** issue.
+2.  **Stress Test the RAM:**
+    *   Run **TestMem5** (using the Extreme configuration). If it finds errors, your RAM sticks are faulty.
+3.  **The "Process of Elimination":**
+    *   If you have multiple hard drives, unplug all except the boot drive.
+    *   If you have multiple USB devices, unplug everything except the mouse/keyboard.
+
+---
+
+### Summary Checklist: What to look for
+| Symptom | Likely Culprit |
+| :--- | :--- |
+| **Blue Screen (BSOD)** | Driver conflict, corrupted system file, or failing RAM. |
+| **Instant Black Reboot (No BSOD)** | Power Supply (PSU) failure or CPU Overheating. |
+| **Reboot during specific game** | GPU driver or PSU not handling the power spike. |
+| **Reboot during idle** | Motherboard BIOS setting or a faulty power cable. |

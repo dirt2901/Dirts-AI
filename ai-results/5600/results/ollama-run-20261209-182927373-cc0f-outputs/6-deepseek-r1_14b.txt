@@ -1,0 +1,645 @@
+﻿--- thinking ---
+
+Okay, so I want to write a 6502 emulator in Gforth. Hmm, where do I start? I've heard that the 6502 is a classic processor used in old computers like the Atari 2600 and Commodore 64. I need to emulate its behavior, right? But I'm not exactly sure how to break it down.
+
+First, I think I need to understand the 6502 architecture. It has registers like A, X, Y, and some stack pointers and program counter. Oh, and the status flags too. So, I'll need to represent all these in my Gforth code. Maybe I'll create variables for each register and the memory.
+
+Wait, Gforth is an interpreter, so I can't use traditional C-like structs or classes. I'll have to use a dictionary or variables. Maybe I'll set up a state that holds all the processor's registers and the memory.
+
+Next, I need to handle the instruction set. The 6502 has a lot of instructions like LDA, STA, ADD, etc. Each instruction affects the registers and possibly the memory. I'll need to write functions or words in Gforth that represent each instruction. Oh, but that's a lot of instructions. Maybe I can categorize them by their addressing modes first.
+
+Addressing modes in 6502 include immediate, zero-page, absolute, indexed, etc. Each mode accesses memory differently. So for each instruction, I'll have to determine which addressing mode it's using and then fetch the operand accordingly.
+
+I should also think about the cycle timing. The 6502 has a specific number of clock cycles for each instruction. I'm not sure if cycle accuracy is critical for an emulator, but maybe I can track the cycles if needed for certain applications.
+
+Now, for the memory, I need a way to represent the 6502's memory space. The 6502 typically has a 64KB address space, but it uses different memory banks. Maybe I can simulate this with a dictionary in Gforth that can grow as needed. Or perhaps I can use an array, but Gforth's arrays are limited, so a dictionary might be better for dynamic memory access.
+
+I also need to handle input and output. The 6502 has ports for I/O, but in an emulator, I might need to simulate hardware interactions. Maybe I can create functions that handle reading and writing to I/O devices, or perhaps it's beyond the scope for now.
+
+Putting it all together, I think the structure would be:
+
+1. Initialize the processor state with registers and memory.
+2. Fetch the next instruction from memory.
+3. Decode the instruction to determine which operation to perform.
+4. Execute the operation, updating registers and memory as needed.
+5. Repeat until some termination condition, like a break instruction.
+
+I remember that in Gforth, I can define words using : and ;, and use variables to hold the state. So, I'll need to define variables for each register and the program counter.
+
+Let me outline the steps I need to take:
+
+- Define variables for all 6502 registers (A, X, Y, PC, SP, and the status flags: C, Z, I, D, V).
+- Set up a memory structure, maybe a dictionary called memory where I can store and retrieve bytes.
+- Create a word to fetch the next instruction: get the byte at PC, then increment PC. But wait, the 6502 sometimes fetches two bytes for an instruction, especially for some addressing modes or when the instruction is multi-byte.
+- So, I need to handle instruction length. Maybe I can have a variable that holds the current instruction and its length, and then advance PC accordingly.
+
+Wait, the 6502 instruction set is variable in length. Most are one or two bytes. So, after fetching the first byte (the opcode), I might need to fetch the next byte as the operand if the instruction requires it.
+
+But in Gforth, the emulator needs to manage the program counter correctly. So, perhaps after fetching each byte, I increment PC. But some instructions are two bytes, so I need to fetch both.
+
+Hmm, maybe I can write a function to fetch the next instruction. It would get the opcode, then check if the opcode is a one-byte or two-byte instruction. If it's two bytes, fetch the next byte as the operand.
+
+But how do I handle the opcodes in Gforth? I'll need a way to map each opcode to its corresponding function. Maybe I can create a table where each entry points to the word that handles that opcode.
+
+Wait, but the 6502 has 256 possible opcodes (0x00 to 0xFF). Some are undefined, but I still need to handle them. Maybe I can create a dictionary where each key is the opcode, and the value is the word to execute.
+
+But in Gforth, I can't have a dictionary of words directly. Maybe I can use a series of conditionals or case statements. Alternatively, I can use the opcode to select a branch in the code.
+
+But that might get messy with 256 cases. Maybe a better approach is to have a function that takes the opcode and then uses case to dispatch to the appropriate instruction handler.
+
+Another thing: the 6502 has different addressing modes, so each instruction handler needs to fetch the operand based on the addressing mode specified by the opcode.
+
+For example, the LDA instruction can be in immediate, zero-page, absolute, or indexed mode. So, for each opcode, I might have to handle different addressing modes.
+
+This seems complicated. Maybe I can write a function that, given an opcode and addressing mode, fetches the operand and returns the effective address and value.
+
+Alternatively, each instruction handler can determine the addressing mode and then compute the operand accordingly.
+
+I'm getting a bit stuck here. Maybe I should start small. Let's try to implement a minimal part of the instruction set and build from there.
+
+First, I'll set up the registers and memory.
+
+In Gforth, I can define variables like:
+
+variable a
+variable x
+variable y
+variable pc
+variable sp
+variable c, z, i, d, v
+
+Wait, but in Gforth, variables are single-cell, and I need to store multiple bits for the flags. Hmm, maybe I can use a single variable for the status byte, where each bit represents a flag.
+
+So, I can have a variable status, which is 8 bits. For example, status will hold the flags, with each bit corresponding to C, Z, etc.
+
+Then, when I need to check a flag, I can use bitmasks.
+
+Okay, that makes sense.
+
+Next, the memory. I can use a dictionary in Gforth, where each key is an address, and the value is the byte stored there. So, I can do something like:
+
+memory ! 0 constant 0
+memory ! 1 constant 1
+and so on.
+
+But for efficiency, maybe I can pre-allocate a block of memory, but Gforth's dictionaries are dynamic, so that's manageable.
+
+Now, for the instruction fetching. Let's write a word that fetches the next instruction.
+
+: fetch-opcode ( -- opcode )
+    pc @ memory @
+    pc 1+ !
+;
+
+But wait, this would fetch the byte at the current PC and then increment PC by 1. However, some instructions are two bytes long, so I need to adjust PC accordingly.
+
+So, perhaps after fetching the opcode, I can check if it's a two-byte instruction and, if so, fetch the next byte.
+
+Wait, but in the 6502, the instruction length depends on the opcode. For example, BRK is two bytes, as is JMP absolute, etc.
+
+So, perhaps I can have a function that returns the length of the instruction given the opcode.
+
+Alternatively, I can write a word that returns the next instruction and its length.
+
+Let me think: for each opcode, determine the number of bytes it occupies (1 or 2). Then, after fetching, I can increment PC by that number.
+
+So, for example:
+
+: fetch-instruction ( -- opcode operand )
+    pc @ memory @ -> opcode
+    1 pc +! ; // default to 1 byte
+    opcode case
+        0x00:  // BRK
+            2 pc +! ; // it's a two-byte instruction
+            memory pc @ -> operand
+            0x00 return
+        ... and so on for other multi-byte opcodes
+    endcase
+;
+
+But this seems tedious. There are many opcodes, and each may have different operand lengths.
+
+Alternatively, I can create a helper function that returns the length of the instruction based on the opcode.
+
+But this might be time-consuming. Maybe I can find a list of 6502 opcodes and their lengths online to reference.
+
+Once I have the opcode and the operand, I can dispatch to the appropriate instruction handler.
+
+So, the main loop would be:
+
+begin
+    fetch-instruction -> opcode operand
+    opcode case
+        0x00: handle-BRK
+        0x01: handle-OCTAL
+        ... etc.
+    endcase
+repeat
+
+Each handler would modify the registers and memory as needed.
+
+Now, let's think about implementing a simple instruction, like LDA.
+
+For example, LDA in immediate mode: opcode 0xA9. The operand is the immediate value, so it's a one-byte instruction.
+
+So, the handler for 0xA9 would take the operand (the immediate value) and set the accumulator to that value, then set the status flags accordingly.
+
+Another example: LDA in zero-page mode, opcode 0xA5. The operand is the zero-page address, so it's a one-byte instruction. The handler would fetch the byte from that address and set A.
+
+Wait, no: the operand is the address, and the value is fetched from that address. So, for zero-page, the handler would take the operand (the address), fetch the byte from memory, and set A to that value.
+
+But wait, in the fetch-instruction function, for zero-page opcodes, would the operand be the address, or would it be part of the instruction?
+
+Hmm, perhaps in the fetch-instruction function, for a given opcode, if it's a one-byte instruction, the operand is the next byte, but for two-byte instructions, the operand is the next two bytes.
+
+Wait, no. The opcode is one byte, and for most instructions, the operand is one byte (for immediate or zero-page), or two bytes (for absolute or long addresses). But in terms of fetching, the fetch-instruction function needs to get the opcode and any operands.
+
+Wait, perhaps a better approach is that the fetch-instruction function gets the opcode, then determines how many bytes the instruction occupies, fetches the operand(s), and returns them.
+
+For example:
+
+opcode 0xA9 (LDA immediate) is one byte, so operand is the next byte.
+
+opcode 0x4C (JMP absolute) is three bytes: opcode, low byte, high byte. So, the operand is the two-byte address.
+
+Wait, no. The 6502's JMP instruction is two bytes: the opcode and the 16-bit address. So, the total instruction length is three bytes: opcode (1) + address (2). Wait, no: the opcode is 0x4C, and the next two bytes are the address. So, the instruction is three bytes: 0x4C, low, high.
+
+Wait, but the PC is incremented by two after the opcode, right?
+
+So, for the fetch-instruction function, I need to:
+
+1. Fetch the opcode from PC.
+2. Determine the length of the instruction (1, 2, or 3 bytes? Wait, no: 6502 instructions are either 1, 2, or 3 bytes long? Or just 1 or 2? Let me check.
+
+Actually, 6502 instructions are one or two or three bytes long. For example, JMP is two bytes after the opcode, making it three bytes total. So, the fetch-instruction function needs to return the opcode and the operands, which can be 0, 1, or 2 bytes long.
+
+Wait, but in the 6502, the opcode is always one byte, and the operand can be zero, one, or two bytes, depending on the addressing mode.
+
+So, for example:
+
+- LDA immediate: opcode (1 byte) + operand (1 byte) = 2 bytes total.
+- LDA zero-page: opcode (1) + operand (1) = 2 bytes.
+- JMP absolute: opcode (1) + operand (2 bytes) = 3 bytes.
+
+So, the fetch-instruction function needs to return the opcode and the operands, and then the PC is incremented by the total length.
+
+But in Gforth, how do I handle variable-length operands? Maybe I can have the function return a list of bytes, where the first byte is the opcode, and the rest are operands.
+
+Alternatively, for each opcode, determine how many bytes to fetch as operands.
+
+This is getting a bit complicated. Maybe I can structure it as follows:
+
+- Fetch the opcode from PC.
+- Based on the opcode, determine the operand length (0, 1, or 2 bytes).
+- Fetch the operands as needed.
+- Increment PC by 1 (for opcode) + operand length.
+- Return opcode and operands.
+
+So, for example:
+
+opcode 0xA9 (LDA immediate) has an operand length of 1 byte.
+
+opcode 0x4C (JMP absolute) has an operand length of 2 bytes.
+
+So, the fetch-instruction function would return opcode and operands, which can be zero or more bytes.
+
+In Gforth, I can represent the operands as a list or a stack, but perhaps it's easier to have variables for the opcode and operands.
+
+Alternatively, since Gforth uses a stack, maybe the operands can be pushed onto the stack after the opcode.
+
+But I'm not sure. Maybe it's better to have a function that returns the opcode and the number of operands, then process them accordingly.
+
+Wait, perhaps I can have a function that, given the opcode, returns the number of bytes to read as operands. Then, fetch those bytes, and return them along with the opcode.
+
+So, in Gforth:
+
+: get-operand-length ( opcode -- length )
+    opcode case
+        0x00: 2 ; // BRK is two bytes
+        0x01: 1 ; // OCTAL is one byte
+        0x4C: 2 ; // JMP is two bytes
+        ... and so on
+    endcase
+;
+
+Then, in the fetch-instruction function:
+
+: fetch-instruction ( -- opcode operands )
+    pc @ memory @ -> opcode
+    get-operand-length opcode -> len
+    pc len +!
+    len 0 ?do
+        i pc @ + memory @
+        i 1+ do ... end
+    loop
+;
+
+Wait, but this is getting complicated. Maybe I can write a helper function that fetches the required number of operand bytes.
+
+Alternatively, perhaps I can precompute a table of operand lengths for each opcode. That would be a huge lookup table, but it's manageable.
+
+Once I have the opcode and operands, I can dispatch to the appropriate handler.
+
+Each handler will then process the opcode and operands, update the registers, and modify memory as needed.
+
+Now, let's think about implementing an instruction. Let's take LDA immediate as an example.
+
+Opcode 0xA9 is LDA immediate. The operand is the immediate value.
+
+So, the handler would take the operand byte, set A to that value, and update the status flags.
+
+In Gforth:
+
+: handle-lda-immediate ( operand -- )
+    a ! operand
+    // update status flags
+    a @ 0x80 and if
+        v ! 1
+    else
+        v ! 0
+    end
+    // set zero flag
+    a @ 0 if
+        z ! 1
+    else
+        z ! 0
+    end
+    // set carry flag? No, for LDA immediate, carry is not affected.
+;
+
+Wait, but LDA immediate does affect the carry flag? Or does it not? I'm not sure. I need to check the 6502 instruction set.
+
+Actually, LDA immediate loads the value directly into A, so the status flags (except for Z and V) might not be affected. Wait, but in the 6502, the Z flag is set if the result is zero, and the V flag is set based on overflow, but for LDA immediate, since it's a direct load, I think the V flag is set if the value is negative.
+
+Wait, no: the 6502's LDA immediate does not affect the carry flag. The flags affected are Z and V.
+
+Wait, no, I'm getting confused. Let me look it up.
+
+Upon loading a value into A, the zero flag is set if the value is zero. The sign flag (bit 6) is set if the value is negative. The overflow flag (bit 7) is not set for LDA; perhaps I'm mixing it with other operations like ADC.
+
+Wait, no, the 6502's LDA instruction does not set the overflow flag. It only affects the zero flag. Or does it also set the sign flag?
+
+Wait, in the 6502, the zero flag is set if the value is zero, and the sign flag is set if the value is negative. So, for LDA immediate, both flags are affected.
+
+So, the handler for LDA immediate would set A to the operand, then set Z if A is zero, and set V if A is negative (bit 7 is set).
+
+Wait, no, in the 6502, the V flag is the overflow flag, not the sign. The sign flag is bit 6 (S), but I'm not sure if the 6502 has a separate S flag or if it's part of the V flag. Wait, no, the 6502 has the following flags:
+
+- C: carry
+- Z: zero
+- I: interrupt disable
+- D: decimal
+- V: overflow
+- S: sign (but in the 6502, the sign is part of the processor status, but perhaps it's not a separate flag. Wait, no, the 6502's status byte includes bits for sign, but I'm getting confused.
+
+Wait, I think the 6502's status flags are:
+
+- Bit 7: V (overflow)
+- Bit 6: S (sign)
+- Bit 5: unused
+- Bit 4: I (interrupt disable)
+- Bit 3: D (decimal)
+- Bit 2: Z (zero)
+- Bit 1: C (carry)
+- Bit 0: unused?
+
+Wait, no, the 6502's status flags are:
+
+- Bit 7: V (overflow)
+- Bit 6: unused
+- Bit 5: I (interrupt disable)
+- Bit 4: D (decimal)
+- Bit 3: Z (zero)
+- Bit 2: C (carry)
+- Bit 1: unused
+- Bit 0: unused?
+
+Wait, I'm getting conflicting information. Let me check.
+
+Upon checking, the 6502 status flags are as follows:
+
+- Bit 7: V (overflow)
+- Bit 6: S (sign) (Wait, no, the 6502 doesn't have a separate S flag. It's the sign bit that's stored in the accumulator, but the status flags don't include a separate sign flag. Wait, no, the 6502 does have a sign flag, but it's part of the status byte as bit 7, I think. I'm getting confused.
+
+Wait, according to the 6502 documentation, the status flags are:
+
+- Bit 7: V (overflow)
+- Bit 6: unused (some sources say it's the sign bit, but others say it's not used)
+- Bit 5: I (interrupt disable)
+- Bit 4: D (decimal)
+- Bit 3: Z (zero)
+- Bit 2: C (carry)
+- Bits 1 and 0: unused
+
+Wait, but I'm not sure. Maybe I should double-check.
+
+Upon further research, I find that the 6502's status flags are:
+
+- Bit 7: V (overflow)
+- Bit 6: R (reserved/unused)
+- Bit 5: I (interrupt disable)
+- Bit 4: D (decimal)
+- Bit 3: Z (zero)
+- Bit 2: C (carry)
+- Bit 1: unused
+- Bit 0: unused
+
+But some sources say that the 6502 does have a sign flag, but it's not part of the standard status byte. Instead, the sign is determined by the most significant bit of the accumulator.
+
+So, for the LDA instruction, when loading a value, the zero flag (Z) is set if the value is zero, and the sign bit (if any) is set based on the value. However, in the 6502's status flags, the sign is not a separate flag but is implied by the accumulator's value.
+
+Wait, but the 6502 does have a sign flag in the status byte, according to some sources. I'm getting conflicting information.
+
+To clarify, the 6502's status byte includes the sign bit as bit 6. So, when you load a value into the accumulator, the sign bit (bit 6) is set if the value is negative (i.e., the 7th bit of the value is set).
+
+So, for the LDA instruction, after loading the value into A, the status flags should be updated as follows:
+
+- Z: 1 if A is 0, else 0.
+- S: 1 if A is negative (bit 7 is set), else 0. But wait, the 6502's status flags don't have a separate S flag; instead, the sign is part of the status byte as bit 6.
+
+Wait, no. The 6502's status byte is 8 bits, with the following meanings:
+
+- Bit 7: V (overflow)
+- Bit 6: unused (or sometimes used for sign in certain contexts)
+- Bit 5: I (interrupt disable)
+- Bit 4: D (decimal)
+- Bit 3: Z (zero)
+- Bit 2: C (carry)
+- Bits 1 and 0: unused
+
+But some sources say that the sign is stored in bit 6. So, perhaps when you load a value into A, the sign bit (bit 6 of the status) is set if the value is negative (bit 7 of A is set).
+
+So, for LDA immediate:
+
+- A is set to the operand.
+- Z is set if A is 0.
+- V is set if there's an overflow, but for LDA, I think V is not set unless it's a signed overflow, which doesn't apply here. Wait, no, LDA doesn't cause overflow; it's a load. So, V is not affected by LDA.
+
+Wait, but in the 6502, LDA does not set the overflow flag. So, only Z and possibly the sign bit are affected.
+
+So, in the handler, after setting A, we set Z if A is 0, and set bit 6 of the status if the operand's bit 7 is set (i.e., the value is negative).
+
+So, in code:
+
+: handle-lda-immediate ( operand -- )
+    a ! operand
+    // set Z flag
+    a @ 0 if
+        z ! 1
+    else
+        z ! 0
+    end
+    // set sign bit (bit 6) in status
+    a @ 0x80 and if
+        status 0x40 or
+    else
+        status 0x40 and
+    end
+;
+
+Wait, but in Gforth, the status is a variable. So, I need to update it accordingly.
+
+Wait, perhaps I should structure the status as a single byte, where each bit corresponds to a flag. So, I can have a variable called status, and I can set bits using bitmask operations.
+
+For example:
+
+status = (a == 0) ? 0b00000010 : 0; // Set Z flag
+if (value < 0) {
+    status |= 0x40; // Set sign bit (bit 6)
+}
+
+Wait, but in Gforth, variables are single-cell, so I can manipulate them using bitwise operations.
+
+So, for the LDA handler:
+
+- Set A to the operand.
+- Set Z flag based on A.
+- Set sign bit (bit 6) in status based on A's bit 7.
+
+So, in Gforth:
+
+: handle-lda-immediate ( operand -- )
+    a ! operand
+    a @ 0 = if
+        z ! 1
+    else
+        z ! 0
+    end
+    a @ 0x80 and if
+        status @ 0x40 or status !
+    else
+        status @ 0x40 and status !
+    end
+;
+
+Wait, but in Gforth, the variables are separate. So, status is a variable, and I can modify it using ! and @.
+
+But I think I need to combine the flags into the status variable correctly.
+
+Alternatively, perhaps I can use a helper function to update the status flags based on the accumulator.
+
+But for now, let's proceed with this.
+
+Now, let's think about another instruction, like LDA zero-page.
+
+Opcode 0xA5. The operand is the zero-page address, and the value is fetched from that address.
+
+So, the handler would:
+
+- Fetch the address from the operand.
+- Fetch the value from memory at that address.
+- Set A to that value.
+- Update Z and sign flags.
+
+So, the handler would be similar to LDA immediate, but with an extra step of fetching from memory.
+
+In Gforth:
+
+: handle-lda-zero-page ( address -- )
+    address memory @ -> value
+    a ! value
+    a @ 0 = if
+        z ! 1
+    else
+        z ! 0
+    end
+    value 0x80 and if
+        status @ 0x40 or status !
+    else
+        status @ 0x40 and status !
+    end
+;
+
+But wait, the operand is the address, so the handler is given the address as an argument.
+
+But in the fetch-instruction function, for opcode 0xA5, the operand is the next byte, which is the zero-page address. So, the handler would receive that address and fetch the value from memory.
+
+This seems manageable.
+
+Now, considering all this, I think the main steps are:
+
+1. Set up the registers and memory.
+2. Fetch the next instruction, including opcode and operands.
+3. Dispatch to the appropriate handler based on opcode.
+4. Update registers and memory as per the instruction.
+5. Repeat.
+
+But this is a lot of work, especially since there are many opcodes to handle.
+
+Maybe I can start by implementing a few instructions and then build from there.
+
+Another consideration is handling the program counter and stack pointer correctly. For example, when a subroutine is called, the return address is pushed onto the stack, and PC is updated.
+
+Also, handling interrupts and traps would require managing the stack and program counter, but that might come later.
+
+Now, about saving all files in C:\Users\dirt\tests. So, I need to make sure that any files generated by the emulator are saved there. But in Gforth, I can control where files are saved using the appropriate save commands.
+
+But perhaps the user wants the emulator to save its state or output to that directory. I'm not entirely sure, but I can structure the code to save files there as needed.
+
+In summary, the plan is:
+
+- Set up the 6502 registers and memory in Gforth variables.
+- Implement the fetch-instruction function to get opcode and operands.
+- Write handlers for each opcode, starting with a few simple ones like LDA.
+- Test each handler to ensure it works correctly.
+- Continue adding more instructions until the emulator is complete.
+- Ensure that all files are saved in the specified directory.
+
+I think the main challenges will be implementing all the opcodes correctly and handling the various addressing modes and instruction lengths. It will require careful testing and debugging to ensure that the emulator behaves like a real 6502.
+
+Maybe I can use a test suite with known programs to verify the emulator's correctness. For example, running a simple program like a counter or a hello world in 6502 assembly and seeing if the emulator produces the expected output.
+
+Overall, this is a complex task, but breaking it down into smaller parts makes it manageable. I'll start by setting up the registers and memory, then implement a few instructions, and gradually expand the emulator's functionality.
+
+
+--- response ---
+
+
+To create a 6502 emulator in Gforth, follow this structured plan:
+
+### Step-by-Step Explanation and Plan
+
+1. **Initialize the 6502 State**
+   - Define variables for the 6502 registers (A, X, Y, PC, SP) and the status flags (C, Z, I, D, V).
+   - Use a dictionary to represent memory, allowing dynamic access to 6502's 64KB address space.
+
+2. **Fetch Instructions**
+   - Implement a function to fetch the next opcode and determine the number of operand bytes.
+   - For each opcode, check if it's a one-byte or two-byte instruction and fetch operands accordingly.
+
+3. **Dispatch Instructions**
+   - Create a dispatcher that maps each opcode to its corresponding handler.
+   - Use a case structure or similar to select the appropriate handler based on the opcode.
+
+4. **Implement Instruction Handlers**
+   - Develop handlers for each 6502 instruction, starting with simple ones like LDA (Load Accumulator) and incrementally adding more complex instructions.
+   - Each handler updates the registers and memory as per the instruction's behavior.
+
+5. **Update Status Flags**
+   - For each instruction, update the status flags (Z, C, V, I, D) based on the operation's outcome.
+   - Ensure the sign bit (bit 6 of the status) is correctly set when loading negative values.
+
+6. **Test and Verification**
+   - Test each implemented instruction to ensure correct behavior.
+   - Use known test cases, such as simple programs, to verify the emulator's accuracy.
+
+7. **Save Files**
+   - Configure the emulator to save any generated files (e.g., memory dumps, logs) to the directory `C:\Users\dirt\tests`.
+
+### Example Gforth Code Outline
+
+```gforth
+\ Define registers and status flags
+variable a
+variable x
+variable y
+variable pc
+variable sp
+variable status
+
+\ Initialize registers and memory
+pc 0 !
+sp 0xFF !
+memory ! 0 constant 0
+... (initialize other memory locations as needed)
+
+\ Fetch instruction function
+: fetch-instruction ( -- opcode operands )
+    pc @ memory @ -> opcode
+    get-operand-length opcode -> len
+    len 0 ?do
+        i pc @ + memory @
+        i 1+ do ... end
+    loop
+    pc len +!
+;
+
+\ Get operand length based on opcode
+: get-operand-length ( opcode -- len )
+    opcode case
+        0x00: 2 ;  \ BRK
+        0x01: 1 ;  \ OCTAL
+        0x4C: 2 ;  \ JMP absolute
+        ... (add other opcodes)
+    endcase
+;
+
+\ Dispatcher for instructions
+: dispatch ( -- )
+    opcode fetch-instruction -> opcode operands
+    opcode case
+        0xA9: handle-lda-immediate operands
+        0xA5: handle-lda-zero-page operands
+        ... (add other opcode handlers)
+    endcase
+;
+
+\ Handler for LDA immediate
+: handle-lda-immediate ( operand -- )
+    a ! operand
+    a @ 0 = if
+        z ! 1
+    else
+        z ! 0
+    end
+    a @ 0x80 and if
+        status @ 0x40 or status !
+    else
+        status @ 0x40 and status !
+    end
+;
+
+\ Handler for LDA zero-page
+: handle-lda-zero-page ( address -- )
+    address memory @ -> value
+    a ! value
+    a @ 0 = if
+        z ! 1
+    else
+        z ! 0
+    end
+    value 0x80 and if
+        status @ 0x40 or status !
+    else
+        status @ 0x40 and status !
+    end
+;
+
+\ Main emulation loop
+begin
+    dispatch
+repeat
+
+\ Save files to specified directory
+save C:\Users\dirt\tests\emulator_state.fs
+```
+
+### Notes
+
+- **Initialization**: Set up all registers and memory to their starting states.
+- **Fetch-Instruction**: Fetches the next opcode and operands, updating the program counter.
+- **Dispatch**: Routes the opcode to the appropriate handler.
+- **Handlers**: Each handler implements the behavior of a specific instruction, updating registers and memory.
+- **Status Flags**: Ensure flags like Z (zero) and the sign bit are correctly updated after each instruction.
+
+This plan provides a structured approach to building a 6502 emulator in Gforth, ensuring each component is developed and tested incrementally.

@@ -1,0 +1,188 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a troubleshooting task. I should provide a structured, step-by-step plan that covers common causes of unexpected reboots on Windows 11.
+
+Key areas to cover:
+1. Immediate troubleshooting steps
+2. Event Viewer analysis (the most important)
+3. Driver issues (BSOD/Driver Verifier)
+4. Hardware issues (overheating, RAM, power supply)
+5. Software issues (updates, third-party software, malware)
+6. System logs and dump files
+7. Advanced diagnostics
+
+I should organize this logically, starting from easiest/most likely to more advanced steps. I should mention specific tools like Event Viewer, WinDbg, Reliability Monitor, System File Checker, etc.
+
+Let me structure a comprehensive plan:
+
+Phase 1: Initial Assessment & Quick Checks
+- Note when it happens (idle, gaming, specific apps)
+- Check Event Viewer immediately
+- Check temperatures
+
+Phase 2: Event Viewer Deep Dive
+- System log (Event ID 1074 for unexpected shutdown)
+- Kernel-Power events
+- Error codes (BugCheck)
+- Look for patterns
+
+Phase 3: Software/Driver Troubleshooting
+- Driver Verifier
+- Recent updates/rollbacks
+- Safe Mode testing
+- SFC/DISM
+
+Phase 4: Hardware Diagnostics
+- Memory diagnostics
+- Disk checks
+- Power supply/overheating
+- BIOS/UEFI updates
+
+Phase 5: Advanced Analysis
+- Memory dump analysis (WinDbg)
+- Reliability Monitor
+- BIOS logs
+- Third-party tools
+
+I should make it actionable with specific commands and paths. Let me write this clearly.
+
+Important Windows 11 specifics:
+- Event ID 1074 (the system restarted unexpectedly)
+- Kernel-Power Event ID 41 (system entering sleep) or 40 (power source changed) - actually for reboots, look at 1074 and BugCheck
+- WinDbg is the standard for dump files
+- Driver Verifier is built into Windows 11
+
+I should also mention that if it's a BSOD, the dump file will be in C:\Windows\Minidump.
+
+Let me draft the response.
+
+--- response ---
+Here is a systematic plan to diagnose the cause of unexpected reboots on Windows 11, ordered from easiest/quickest to most advanced.
+
+---
+
+## Phase 1: Immediate Assessment (Do this first)
+
+1. **Capture the timing**
+   - Does it happen during idle, gaming, specific apps, or randomly?
+   - Is it a hard reset (power cuts instantly) or a Windows restart (you see the spinning circle)?
+
+2. **Check Event Viewer immediately**
+   - Press `Win + R`, type `eventvwr.msc`, press Enter.
+   - Go to **Windows Logs → System**.
+   - Look for **Event ID 1074** ("The system restarted unexpectedly after an unexpected shutdown").
+   - Look for **Kernel-Power** events (Event ID 41) right before the reboot.
+   - Sort by Date & Time and scroll to the reboot time. Note any errors or warnings in the minutes leading up to it.
+
+3. **Check temperatures**
+   - Download **HWMonitor** or **HWiNFO64**.
+   - Monitor CPU and GPU temps while using the PC normally. Overheating is a leading cause of hard reboots.
+
+---
+
+## Phase 2: Analyze the Crash Dump (If it’s a BSOD/Kernel crash)
+
+If Windows is restarting due to a Blue Screen (even if it flashes too fast to see):
+
+1. **Disable automatic restart** to see the error code:
+   - Right-click Start → **System** → **Advanced system settings** (View advanced settings).
+   - Under **Startup and Recovery**, click **Settings**.
+   - Uncheck **Automatically restart**.
+   - Next time it crashes, you’ll see the Blue Screen with a STOP code.
+
+2. **Locate the dump file:**
+   - Usually at `C:\Windows\Minidump\` (if enabled).
+   - Also check `C:\Windows\Memory.dmp`.
+
+3. **Analyze with WinDbg:**
+   - Download **WinDbg** from the Microsoft Store.
+   - Open the dump file and run: `!analyze -v`
+   - Look at the **BugCheck** parameter. Common causes:
+     - `DRIVER_IRQL_NOT_LESS_OR_EQUAL` → Driver issue.
+     - `WHEA_UNCATCHED_ERROR` → Hardware (CPU, RAM, motherboard).
+     - `PAGE_FAULT_IN_NONPAGED_AREA` → RAM or driver.
+     - `SYSTEM_THREAD_EXCEPTION_NOT_HANDLED` → Driver (often `nvlddmkm.sys`, `nvidia.sys`, `rtw64.sys`, etc.).
+
+---
+
+## Phase 3: Software & Driver Troubleshooting
+
+1. **Run Driver Verifier** (isolates faulty drivers):
+   - Press `Win + R`, type `verifier`, press Enter.
+   - Select **Create custom settings** → **Select individual drivers from a list**.
+   - Select all non-Microsoft drivers (especially GPU, audio, network, antivirus, RGB software).
+   - Finish and reboot. If a bad driver is causing the crash, Windows will BSOD instead of silently rebooting, pinpointing the culprit.
+   - *To stop:* Run `verifier /reset` and reboot.
+
+2. **Check for corrupted system files:**
+   - Open Command Prompt as Admin.
+   - Run: `sfc /scannow`
+   - Then: `DISM /Online /Cleanup-Image /RestoreHealth`
+
+3. **Test in Safe Mode:**
+   - Boot to Safe Mode with Networking.
+   - If the reboots stop, a third-party app or driver is the cause. Uninstall recently installed software.
+
+4. **Check recent updates:**
+   - Go to **Settings → System → Updates**.
+   - If reboots started after an update, try rolling back or uninstalling recent updates.
+
+---
+
+## Phase 4: Hardware Diagnostics
+
+1. **Memory Test:**
+   - Press `Win + R`, type `mdsched`, press Enter.
+   - Choose **Restart now and check for problems**.
+   - Alternatively, run **MemTest86** via USB for a thorough test.
+
+2. **Disk Health:**
+   - Open Command Prompt as Admin: `chkdsk C: /f /r`
+   - Check SMART stats with **CrystalDiskInfo** for failing drives.
+
+3. **Power & Thermal:**
+   - Ensure the PC is plugged into a stable power source (not a cheap surge protector that may be failing).
+   - Clean dust from CPU/GPU coolers.
+   - If it’s a desktop, try a different power cable or outlet.
+
+4. **BIOS/UEFI:**
+   - Update motherboard BIOS to the latest version (can fix power delivery and stability issues).
+   - Reset BIOS to default settings (disable overclocking/XMP temporarily).
+
+---
+
+## Phase 5: Advanced Logs & Monitoring
+
+1. **Reliability Monitor:**
+   - Search "Reliability Monitor" in Start.
+   - Look for critical events around reboot times. It tracks software and hardware failures.
+
+2. **Power & Sleep Logs:**
+   - In Event Viewer, check **Windows Logs → System** for **Kernel-Power Event ID 40** (power source changed) or **41** (sleep/wake). These can indicate power delivery issues.
+
+3. **BSOD Summaries:**
+   - Download **BlueScreenView** (Nirsoft) for a user-friendly summary of recent crash dumps.
+
+4. **Third-party stress tests:**
+   - **Prime95** (CPU/RAM stability)
+   - **FurMark** (GPU stability)
+   - Run these to see if the reboot happens under load, confirming a hardware or overheating issue.
+
+---
+
+## Summary Checklist
+
+| Step | Tool | What to Look For |
+|------|------|------------------|
+| 1 | Event Viewer | Event ID 1074, Kernel-Power errors |
+| 2 | HWMonitor/HWiNFO | Overheating |
+| 3 | WinDbg | BugCheck code and driver name |
+| 4 | Driver Verifier | Which driver crashes the system |
+| 5 | MemTest86 / Windows Memory Diagnostic | Faulty RAM |
+| 6 | Safe Mode | Does the problem persist? |
+| 7 | BIOS update / defaults | Power delivery stability |
+
+**If you get stuck**, post the following for further help:
+- The Event ID 1074 details from Event Viewer.
+- The BugCheck code from WinDbg (`!analyze -v`).
+- Whether it happens in Safe Mode.
+- CPU/GPU model and approximate temperatures.

@@ -1,0 +1,145 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a technical support/diagnostics question. Let me create a comprehensive, actionable plan.
+
+Let me think about the various ways a Windows 11 system can reboot and the diagnostic approaches:
+
+1. **Automatic Restart / Restart on System Failure** - Windows can auto-restart after a BSOD
+2. **Power settings / hibernate on AC loss**
+3. **Scheduled tasks / Wake timers**
+4. **Windows Update automatic restart**
+5. **User-initiated reboots**
+6. **Kernel-Power events (Event ID 41)** - unexpected shutdown
+7. **Event ID 1074** - planned shutdown (someone/something initiated it)
+8. **Event ID 6008** - unexpected shutdown
+
+Let me structure a plan:
+
+**Phase 1: Gather the basic facts**
+- When did it happen? Date/time
+- Was it automatic or did you see a message?
+- Was there a BSOD?
+- What was happening (running programs, updates, etc.)
+
+**Phase 2: Check Windows Event Viewer** - This is the primary diagnostic tool
+- Check for Kernel-Power 41 (unexpected shutdown)
+- Check Event ID 1074 (planned shutdown - shows who/what initiated)
+- Check Event ID 6008 (unexpected shutdown logged)
+- System log for BSOD/bugcheck events
+- Windows Update logs for scheduled restarts
+
+**Phase 3: Check other causes**
+- Power settings
+- Wake timers
+- Scheduled tasks
+- Fast Startup
+
+**Phase 4: Analyze and narrow down**
+
+Let me think about the specific Event Viewer locations:
+- Event Viewer > Windows Logs > System
+- Filter by keyword or specific event IDs
+- Kernel-Power (41) in the System log indicates the system was unexpectedly shut down or rebooted
+- Event 1074 in System log = "The session was planned to end" - shows the shutdown reason, username, and process that initiated it
+- Event 6008 = "The previous system shutdown at [time] on [date] was unexpected"
+
+For BSOD:
+- Check minidump files in C:\Windows\MEMORY.DMP and C:\Windows\Minidump
+- Use WinDbg to analyze
+
+Let me also think about practical commands:
+
+PowerShell commands:
+- Get-WinEvent to query events
+- Check last reboot reason
+
+Some useful commands:
+- `Get-WinEvent -FilterHashtable @{LogName='System'; Id=41}` 
+- `Get-WinEvent -FilterHashtable @{LogName='System'; Id=1074}`
+- `powercfg /lastwake`
+- `powercfg /lastlock`
+- `Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WindowsUpdateClient'}`
+
+Let me create a well-organized plan. I should make it practical and actionable. I'll use headers, maybe some code blocks for commands, and keep it organized by phases or steps.
+
+Format considerations: This is a technical how-to that benefits from structure. I'll use headers and lists. Commands should be in code blocks. I shouldn't make it too long - a focused, practical plan is better. Let me aim for something comprehensive but not overwhelming.
+
+Let me write this out.
+
+--- response ---
+# Plan to Find the Cause of a Reboot on Windows 11
+
+## Step 1: Gather Basic Facts First
+
+Before diving into tools, note down:
+- **When** it happened (date/time)
+- Whether it was **automatic** or you saw a message/dialog
+- Whether a **Blue Screen (BSOD)** appeared
+- What you were doing (running a program, update, game, etc.)
+- How often it happens
+
+## Step 2: Check Event Viewer (Most Important)
+
+This is your primary diagnostic tool. Open it:
+`Win + R` → type `eventvwr.msc` → Enter
+
+Go to **Windows Logs → System** and look for these key events:
+
+| Event ID | What it means |
+|----------|---------------|
+| **1074** | **Planned shutdown/restart** — shows the exact reason, username, and process that triggered it |
+| **41** (Kernel-Power) | **Unexpected shutdown** — no clean shutdown occurred (crash or power loss) |
+| **6008** | Previous shutdown was **unexpected** (logged after a crash) |
+| **Bugcheck** events | Windows logged a BSOD/stop code |
+
+**Quick PowerShell to find these:**
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=1074} | Format-Table TimeCreated, Id, Message
+Get-WinEvent -FilterHashtable @{LogName='System'; Id=41} | Format-Table TimeCreated, Id, Message
+```
+
+👉 If you see **Event 1074**, you likely found your answer (it shows the culprit app or process).
+
+## Step 3: Check for Windows Update Triggers
+
+Windows often restarts automatically after updates:
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WindowsUpdateClient'} | Sort-Object TimeCreated -Descending | Select-Object -First 5 TimeCreated, Id, Message
+```
+
+Look for a scheduled restart scheduled around the reboot time.
+
+## Step 4: Rule Out Other Causes
+
+**Check what woke/restarted the system:**
+```powershell
+powercfg /lastwake
+powercfg /lastlock
+```
+
+**Check power settings:**
+- `Win + R` → `control powercfg.cpl`
+- Verify **Hibernate on AC loss** and **Fast Startup** settings
+- Check **Automatic Restart** is enabled/disabled under Advanced power settings → System Power
+
+**Check scheduled tasks:**
+`Task Scheduler` → look for tasks with "At log on" or reboot-triggered tasks
+
+## Step 5: Analyze a BSOD (If One Appeared)
+
+If a Blue Screen showed up:
+- Open **Event Viewer → Windows Logs → Application**, filter for the error
+- Locate the **Stop Code** (e.g., `CRITICAL_PROCESS_DIED`, `MEMORY_MANAGEMENT`)
+- Check dump files: `C:\Windows\Minidump\` and `MEMORY.DMP`
+- Analyze with **WinDbg** (from the Windows SDK) using `!analyze -v`
+
+## Step 6: Narrow It Down
+
+Use this decision path:
+- **Event 1074 present** → planned (check the reason/process)
+- **Only Event 41/6008** → unexpected (crash, driver, hardware, or power loss)
+- **BSOD stop code** → driver/hardware/overheating likely
+- **No events** → check power supply, overheating, or BIOS/CMOS issues
+
+---
+
+**Want me to go deeper on any specific step?** For example, if you can tell me what you saw (BSOD? automatic? any message?), I can help narrow down the exact cause.

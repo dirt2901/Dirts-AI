@@ -1,0 +1,155 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested plan:
+
+1.  **Understand the Goal:** The request is to create a comprehensive plan to find the cause of unexpected reboots on Windows 11.
+2.  **Analyze the Problem (Reboots):** Reboots can be caused by software, hardware, thermal issues, power problems, or corruption. A good plan must systematically check all these layers.
+3.  **Structure the Plan:** A logical diagnostic plan moves from the simplest/most likely causes to the most complex/least likely causes.
+
+    *   *Phase 0: Initial Information Gathering (The "Before You Start" Step).* Before touching anything, what data do I need? (When does it happen? Is it random? What state is the system in?)
+    *   *Phase 1: Software/OS Diagnostics (Easiest/Cheapest Checks).* These are non-invasive and fast.
+    *   *Phase 2: Driver/Application Conflicts (System Integrity).* Focus on what is running or interacting with the system.
+    *   *Phase 3: Hardware/Firmware Diagnostics (The Deep Dive).* These require external tools or more advanced checks.
+    *   *Phase 4: Advanced/Last Resort (If all else fails).* Nuclear options (reinstall, professional help).
+
+4.  **Flesh out each Phase (Drafting Content):**
+
+    *   **Phase 0 (Prep):**
+        *   Note down specific symptoms (Blue Screen, instant shutdown, slow degradation).
+        *   Check event logs (Crucial for any Windows issue).
+        *   Check system changes (Did I install new software/hardware recently?).
+    *   **Phase 1 (Software/OS):**
+        *   *Power:* Is the power supply stable? (Check cables, try a different outlet).
+        *   *Heat:* Is it overheating? (Check fans, monitor temps).
+        *   *Integrity:* Run SFC and DISM (Checks core Windows files).
+        *   *Drivers:* Update or roll back drivers.
+    *   **Phase 2 (Conflicts):**
+        *   *Overclocking:* If overclocked, revert to stock settings (Stability test).
+        *   *Apps:* Run in Clean Boot (Isolate third-party software).
+        *   *RAM:* Run MemTest86 (Checks memory health).
+        *   *Storage:* Check drive health (CrystalDiskInfo, SMART data).
+    *   **Phase 3 (Hardware/Firmware):**
+        *   *PSU:* Is the Power Supply Unit failing? (Hard to test without equipment, but important).
+        *   *Motherboard/BIOS:* Update the BIOS/UEFI firmware.
+        *   *Stress Testing:* Use Prime95/FurMark (Force a failure under load).
+    *   **Phase 4 (Final Steps):**
+        *   System restore/reinstall.
+        *   Consult a professional.
+
+5.  **Review and Refine (Adding Professional Tone):** Organize the steps clearly using headings, bullet points, and a logical flow (from simple to complex). Add warnings (e.g., "Be careful when modifying BIOS settings"). (Self-Correction: Ensure the plan emphasizes *testing* after each change, rather than just making changes.)
+
+6.  **Final Output Generation.** (This results in the detailed plan provided in the final answer.)
+
+--- response ---
+This is a serious and frustrating problem, as the cause can range from a simple software conflict to a catastrophic hardware failure.
+
+A successful plan requires a methodical, layered approach, starting with the easiest and most common fixes (software/drivers) and escalating to the most complex (hardware components/firmware).
+
+Here is a comprehensive, four-phase plan to diagnose and resolve unexpected reboots on Windows 11.
+
+---
+
+## 🔍 PHASE 1: Initial Triage & Data Collection (The "What Happened?")
+
+Before making any changes, you must gather forensic data. This phase helps narrow the possibilities (Is it software? Is it heat? Is it load-related?).
+
+### 1. Review System Event Logs (The Most Important Step)
+*   **Where to look:** Windows Event Viewer (`eventvwr.msc`).
+*   **What to look for:** Check the **Windows Logs > System** section, paying special attention to the moments immediately preceding the reboot.
+*   **Key errors to note:** Look for critical errors (Red Exclamation Points) such as `Kernel-Power` (which usually indicates a sudden power loss or crash) or errors related to specific drivers (e.g., networking, storage).
+
+### 2. Determine the Failure Signature
+Ask yourself these questions:
+*   **Is it random, or under specific circumstances?** (e.g., "Only when gaming," or "Only when I'm browsing.")
+*   **Does it display a Blue Screen of Death (BSOD)?** If so, write down the STOP Code (e.g., `DRIVER_IRQL_NOT_LESS_OR_EQUAL`). This code is an immediate diagnosis tool.
+*   **Is it instantaneous, or does it show signs of strain?** (e.g., fans ramp up, lights flash, screen freezes first).
+
+### 3. Check for Recent Changes
+List everything you changed in the last week:
+*   New software installed?
+*   New peripherals plugged in?
+*   Drivers updated?
+*   System settings modified (e.g., power plans, overclocking)?
+
+---
+
+## 🛠️ PHASE 2: Software and System Integrity (The Quick Fixes)
+
+This phase targets Windows instability and driver conflicts.
+
+### 1. Verify Windows Integrity
+Corrupt system files are a common cause of random instability.
+*   **Run SFC:** Open Command Prompt as Administrator and run `sfc /scannow`. This checks and repairs core Windows files.
+*   **Run DISM:** If SFC finds errors it cannot fix, run the Deployment Image Servicing and Management tool: `DISM /Online /Cleanup-Image /RestoreHealth`.
+
+### 2. Isolate Third-Party Conflicts (Clean Boot)
+A background program or anti-virus might be conflicting with Windows.
+*   **Perform a Clean Boot:** Disable all non-Microsoft services and startup programs. This ensures that if the reboot still happens, you know it is NOT a third-party application.
+*   **Test:** If the system remains stable in a clean boot, start reintroducing programs one by one until the reboot returns.
+
+### 3. Update or Roll Back Drivers
+Outdated or faulty drivers are a primary cause of BSODs and reboots.
+*   **GPU/Chipset Drivers:** Go directly to the manufacturer's website (NVIDIA, AMD, Intel) and download the absolute latest drivers for your specific hardware. **Do not rely only on Windows Update.**
+*   **Rollback:** If the reboots started immediately after a specific driver update, use Device Manager to roll that driver back to a previous stable version.
+
+### 4. Check Power Settings
+Sometimes, aggressive power-saving settings can cause system crashes under load.
+*   Ensure your Windows 11 Power Plan is set to **"Balanced"** or **"High Performance"** (especially during testing).
+*   Check BIOS/UEFI settings to ensure power management is not aggressively throttling components.
+
+---
+
+## 🔥 PHASE 3: Hardware Stress and Environment (The Deep Dive)
+
+If the system is stable in Phase 2, the problem is likely related to heat, power, or memory.
+
+### 1. Monitor Thermal Performance (Overheating)
+This is the most common physical cause of unexpected shutdown.
+*   **Tools:** Use monitoring software (e.g., HWMonitor, Core Temp) to watch CPU and GPU temperatures *before* and *during* heavy use.
+*   **Thresholds:** If temperatures exceed 90°C–95°C, the system is shutting down to protect itself.
+*   **Mitigation:** Clean dust from fans/heatsinks, ensure case airflow is good, and re-apply thermal paste if the CPU is old.
+
+### 2. Test System Memory (RAM)
+Failing or unstable RAM causes unpredictable crashes.
+*   **Tool:** Run **MemTest86** (a bootable utility). This is the definitive test for RAM health.
+*   **Process:** Let the test run for at least 4-8 passes. If it detects errors, you have faulty RAM that needs replacement.
+
+### 3. Stress Test Components (CPU/GPU/PSU)
+Force the components to fail to see which one is weak.
+*   **CPU Stress:** Use Prime95 or Cinebench.
+*   **GPU Stress:** Use FurMark.
+*   **Power Supply Test:** This is the hardest to diagnose. Run CPU and GPU under maximum load simultaneously. If the system reboots *instantly* under load, the Power Supply Unit (PSU) may be failing and unable to deliver clean, stable power.
+
+### 4. Check Storage Drive Health
+A failing SSD or HDD can cause system instability.
+*   **Tool:** Use CrystalDiskInfo to check the **SMART** data of your drives.
+*   **Look for:** Warnings regarding "Reallocated Sector Count" or "Current Pending Sector Count." If these are high, the drive needs replacement.
+
+---
+
+## 🚀 PHASE 4: Hardware and Firmware Intervention (The Last Resort)
+
+If all software and component tests pass, the failure is likely at the foundational level.
+
+### 1. BIOS/UEFI Update
+The motherboard firmware often contains stability fixes.
+*   **Action:** Check the motherboard manufacturer's website for the latest BIOS/UEFI version for your specific model. **(Caution: Follow the manufacturer’s instructions precisely for flashing the BIOS, as an interrupted flash can brick the motherboard.)**
+
+### 2. Test the Power Supply Unit (PSU)
+If the system reboots under maximum load, the PSU is the prime suspect.
+*   **Verification:** If possible, swap your current PSU with a known good, high-quality replacement unit. This is often the only way to definitively rule out a faulty power supply.
+
+### 3. Isolate the Motherboard
+If the PSU and components seem fine, the motherboard itself may be failing (capacitors, VRMs, etc.).
+*   **Test:** If you have a spare motherboard and CPU, install them to confirm if the underlying platform is the issue.
+
+---
+
+## 🛑 SUMMARY FLOWCHART
+
+| IF THE PROBLEM IS... | THE LIKELY CAUSE IS... | RECOMMENDED TEST/SOLUTION |
+| :--- | :--- | :--- |
+| **Random, No BSOD, Under Load** | Overheating or Failing PSU | Monitor temps (Phase 3); Test with a known good PSU (Phase 4). |
+| **Random, Brief, No Specific Load** | RAM or Software Conflict | Run MemTest86 (Phase 3); Clean Boot/SFC/DISM (Phase 2). |
+| **During Specific Application Use** | Driver Conflict or OS Corruption | Update all relevant drivers (Phase 2); Roll back/reinstall the offending app. |
+| **Under High, Sustained Load** | CPU/GPU/PSU Stability | Stress test components (Phase 3); Check PSU voltage/power delivery. |
+| **Immediately After Change** | Bad Driver/Software Install | Revert the change or use System Restore (Phase 2). |

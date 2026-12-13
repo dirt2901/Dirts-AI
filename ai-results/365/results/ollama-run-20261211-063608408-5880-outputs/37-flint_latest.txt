@@ -1,0 +1,172 @@
+﻿--- thinking ---
+We need to create a plan to find the cause of random reboots on Windows 11. The user likely wants a systematic troubleshooting approach. We should outline steps: initial checks, hardware diagnostics, software checks, event logs, etc.
+
+We'll structure the answer as a step-by-step plan with clear actions. Possibly include tools like Event Viewer, Reliability Monitor, hardware diagnostics, memtest, etc.
+
+We'll also consider that reboots could be caused by overheating, power supply issues, driver problems, software conflicts, Windows updates, etc.
+
+Plan should be comprehensive but not too technical? Probably technical enough.
+
+We'll write in a helpful, instructive tone. Provide a checklist.
+
+Let's outline:
+
+1. Initial observations: note when reboots happen (during idle, load, sleep/hibernate, etc.), error messages (BSOD codes), frequency.
+
+2. Check Event Viewer for system and application logs around crash time. Look for critical events, bugcheck codes.
+
+3. Use Reliability Monitor (perfmon /rel) to see timeline of events.
+
+4. Check hardware: temperatures, power supply, RAM, etc. Use built-in tools or third-party.
+
+5. Update drivers, especially chipset, graphics, network.
+
+6. Check power settings (sleep, hibernation, min/max processor state).
+
+7. Run memory diagnostics (Windows Memory Diagnostic or MemTest86).
+
+8. Run system file checker (sfc /scannow) and DISM.
+
+9. Check for overheating and cooling issues.
+
+10. Test power supply with multimeter or swap.
+
+11. Check for recent hardware/software changes.
+
+12. Consider malware or background processes.
+
+13. If all else fails, hardware diagnostics.
+
+We'll produce a step-by-step plan with commands and tools.
+
+Let's craft response.
+
+--- response ---
+## Plan to Diagnose Random Reboots on Windows 11
+
+Random reboots can stem from hardware, software, power, or system issues. Follow this systematic plan to isolate the cause.
+
+---
+
+### Step 1: Gather Information
+- **When do reboots occur?**  
+  - During heavy load (gaming, rendering)?  
+  - At idle or during sleep/hibernation?  
+  - After specific actions (updates, installs, wake from sleep)?  
+- **Any error messages or BSOD codes?**  
+  - If yes, note the stop code (e.g., `WHEA_UNCORRECTABLE_ERROR`, `KERNEL_POWER`).  
+- **How long has this been happening?**  
+- **Does it happen on battery or plugged in?** (If laptop)
+
+---
+
+### Step 2: Check Event Viewer
+- Press `Win + X` → **Event Viewer** → **Windows Logs** → **System** and **Application**.
+- Look for **Critical** or **Error** events around the time of reboot.  
+- Note any **Bugcheck** codes in System logs (e.g., `BugcheckCode`).
+- Check **Kernel-Power** event ID 41 – often indicates unexpected shutdown/power loss.
+
+---
+
+### Step 3: Use Reliability Monitor
+- Press `Win + R`, type `perfmon /rel`, and press Enter.
+- View the **Timeline** – it shows system errors, crashes, and unexpected shutdowns.
+- Filter by **Critical** or **Error** to see patterns.
+
+---
+
+### Step 4: Hardware Diagnostics
+
+#### Memory (RAM)
+- Run **Windows Memory Diagnostic**:  
+  `mdsched.exe` → restart and check for errors.  
+- Or use **MemTest86** (bootable USB) for thorough testing.
+
+#### Hard Drive / SSD
+- Check disk health:  
+  `chkdsk /f /r` (may require reboot).  
+- Use manufacturer’s tool (e.g., CrystalDiskInfo) to check SMART status.
+
+#### Power Supply & Battery
+- If laptop, check battery health and whether the issue persists on AC power.  
+- If desktop, ensure PSU is sufficient and not failing – consider testing with a spare PSU.
+
+#### Overheating / Cooling
+- Download and run **HWMonitor** or **Core Temp** to check CPU/GPU temps.  
+- Clean dust from fans/heatsinks.  
+- Verify fan operation and consider repasting if needed.
+
+---
+
+### Step 5: Software & Driver Checks
+
+#### Update Drivers
+- Open **Device Manager** (`devmgmt.msc`) and check for driver updates, especially:  
+  - Chipset  
+  - Graphics  
+  - Network adapters  
+  - Storage controllers  
+
+#### Run System File Checker & DISM
+- Open **Command Prompt as Administrator**:  
+  - `sfc /scannow`  
+  - `DISM /Online /Cleanup-Image /RestoreHealth`  
+
+#### Check Power Settings
+- Go to **Control Panel** → **Power Options** → **Change plan settings** → **Change advanced power settings**.  
+- Ensure **Minimum processor state** is not set too high (e.g., 100%) and **Turn off display** timers are reasonable.  
+- Disable fast startup if it’s enabled (`Power Options` → **Choose what the power buttons do** → **Turn on fast startup**).
+
+#### Uninstall Recent Updates / Software
+- If the issue began after a Windows update, use **Settings → Windows Update → Update history → Uninstall updates**.  
+- Uninstall recently installed third-party software.
+
+---
+
+### Step 6: Check for Overclocking / BIOS Settings
+- Reset BIOS to defaults (clear CMOS if necessary).  
+- Disable XMP/EXPO or any overclock profiles temporarily.
+
+---
+
+### Step 7: Monitor Stability with Stress Tests
+- Run **Prime95** (CPU), **FurMark** (GPU), and **MemTest86** for a few hours to see if reboots occur under load.
+
+---
+
+### Step 8: Network / Peripheral Interference
+- Disconnect unnecessary peripherals (USB devices, external drives).  
+- Test with a different power outlet / surge protector.
+
+---
+
+### Step 9: Advanced Diagnostics
+- If all else fails, run **Windows Hardware Error Architecture** (WHEA) – check for PCI root port errors.  
+- Use **Intel Memory Diagnostics** or **AMD System Monitor** if applicable.
+
+---
+
+### Step 10: Final Steps
+- If hardware issues are suspected (RAM, PSU, overheating), consider professional repair or replacement.  
+- If software/driver related, try clean boot to isolate background processes:  
+  `msconfig` → **Services** → hide Microsoft services → disable all → **Apply** → restart.
+
+---
+
+### Quick Commands Reference
+- Event Viewer: `eventvwr.msc`  
+- Reliability Monitor: `perfmon /rel`  
+- SFC: `sfc /scannow`  
+- DISM: `DISM /Online /Cleanup-Image /RestoreHealth`  
+- Memory Diagnostic: `mdsched.exe`  
+- System File Check: `DISM /Online /Cleanup-Image /CheckHealth`  
+
+---
+
+### After Each Step
+- Reboot and monitor for a few hours/days to see if the issue persists.  
+- Document findings to narrow down the root cause.
+
+---
+
+**Note:** If the problem persists after all software/hardware checks, it may be a hardware failure that requires professional diagnosis or replacement. Always ensure safety when testing power supplies or handling components.

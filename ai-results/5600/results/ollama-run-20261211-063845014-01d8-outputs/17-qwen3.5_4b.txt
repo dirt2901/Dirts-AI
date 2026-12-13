@@ -1,0 +1,185 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested troubleshooting plan:
+
+1.  **Understand the Goal:** The user wants a plan to diagnose and find the cause of unexpected reboots (BSOD, power failures, etc.) on a Windows 11 system.
+
+2.  **Analyze the Problem:**
+    *   **Symptom:** Reboot (crash, forced restart).
+    *   **OS:** Windows 11.
+    *   **Constraint:** Time is limited, frustration can be high. The plan needs to be structured, logical, and prioritized.
+
+3.  **Initial Brainstorming & Categorization:** What could cause a reboot?
+    *   Hardware (RAM, PSU, CPU, Motherboard).
+    *   Software/Drivers (Bad updates, faulty drivers, malware).
+    *   Power settings (Auto-start/hibernate issues).
+    *   Malware.
+    *   Overheating.
+
+4.  **Structure the Plan:** A logical troubleshooting flow is essential. It shouldn't just be a list of tools. It should follow the "Isolate and Verify" methodology.
+    *   **Phase 1: Immediate Assessment (Gather Data)**
+    *   **Phase 2: Hardware Checks (Physical & Power)**
+    *   **Phase 3: Software/Driver Analysis**
+    *   **Phase 4: Deep Forensics (Logs)**
+    *   **Phase 5: Verification & Prevention**
+
+5.  **Drafting the Steps (Iterative Refinement):**
+
+    *   *Phase 1:* How do we know what happened? Check Event Viewer and Blue Screen Dump files. This is the #1 source of truth in Windows. Also, check system stability history (Windows Update diagnostic).
+    *   *Phase 2:* Hardware is tricky without a teardown. But simple checks like dust/heat are good. Power supply issues often cause reboots (especially on laptops or older PCs). RAM tests are crucial (MemTest86).
+    *   *Phase 3:* Drivers are the most common culprit. Update via Windows Update, use Device Manager to uninstall and reinstall. Check for recent changes (apps installed before reboots started).
+    *   *Phase 4:* The "Nuclear Option" if logs don't help. Clean boot to rule out third-party software interference. SFC/DISM repairs.
+    *   *Phase 5:* Once fixed, make it stick.
+
+6.  **Fleshing out the Details (Specific Commands & Tools):**
+    *   *Logs:* Event Viewer (`apps > windows logs > system`), `C:\Windows\Minidump`.
+    *   *Diagnostic Tool:* `WinDbg` or `BlueScreenView`.
+    *   *Files:* `Reliability Monitor` (Reliability history).
+    *   *System Health:* Check `Power Options`, check if "Rapid Startup" is on.
+    *   *Drivers:* `DriverStore`, Device Manager.
+    *   *Hardware:* Windows Memory Diagnostic (`mdsched.exe`), Disk check (`chkdsk`).
+
+7.  **Addressing Windows 11 Specifics:**
+    *   Updates are aggressive in Win11.
+    *   "Windows Startup" settings changed (Fast Boot).
+    *   Integration with telemetry (might crash but less likely to reboot system).
+
+8.  **Formatting for Readability:**
+    *   Use bold headings.
+    *   Create numbered lists.
+    *   Include warnings (back up data!).
+    *   Add a "Priority Order" section so they know what to do first if they are busy.
+
+9.  **Refining the Content (Self-Correction during drafting):**
+    *   *Correction:* Don't suggest MemTest86 immediately; it takes time and might not be available on all systems. Start with built-in Windows Memory Diagnostic.
+    *   *Correction:* Make sure to distinguish between "Random Reboot" (black screen) and "Crash/BSOD" (error message). Both need different approaches, but the plan covers both generally.
+    *   *Emphasis:* Crucial step: **Backup Data**. Before testing hardware or doing deep system changes.
+
+10. **Final Review against User Query:** The user asked for a *plan*, not just a fix. So, the structure should be "Step 1, Step 2..." with clear objectives for each phase.
+
+11. **Final Polish:** Add tone (calm, analytical), include troubleshooting tips for when logs aren't available (crash without error). Ensure links to specific tools are accurate (reliable sources like Microsoft).
+
+**(Self-Correction Note):** Wait, I should mention that "reboot" could mean an actual `shutdown.exe` command being triggered by a script or malware. I need to include checking for scheduled tasks or startup scripts. *Added to Phase 3.*
+
+12. **Final Output Generation** (Proceeding to generate the response based on these structured thoughts).
+
+--- response ---
+Here is a comprehensive, step-by-step troubleshooting plan designed to isolate and find the cause of unexpected reboots on Windows 11. This follows a **"Data First, Then Hardware"** methodology.
+
+### ⚠️ Pre-Flight Checklist (Critical)
+Before starting, ensure you have your critical data backed up. Rebooting loops can indicate hard drive failure or corruption; accessing files may be risky if the system becomes unstable immediately.
+
+---
+
+### Phase 1: Data Collection (Gather Evidence)
+*Goal: Identify exactly what triggered the reboot before changing anything.*
+
+**1. Check Event Viewer (The Official Log)**
+*   **Action:** Search for `Event Viewer` in Start menu.
+*   **Navigate to:** `Windows Logs` > `System`.
+*   **What to look for:**
+    *   **Event ID 41 (System Halted):** Indicates a forced shutdown/timeout, often hardware or kernel panic related.
+    *   **Blue Screen Event ID:** If you get a BSOD, look for the corresponding "BugCheck" entries in the System tab.
+*   **Tip:** Check the timestamp. Match these dates with recent software installations or hardware changes.
+
+**2. Analyze Minidumps (Blue Screen Files)**
+*   **Location:** `C:\Windows\Minidump` folder.
+*   **Action:** Copy one of these `.dmp` files to a secure location. You don't need to analyze the file yourself right now, just know they exist.
+*   **Tool Recommendation:** Download **BlueScreenView** (NirSoft) and run it against your `Minidump` folder to see which specific driver was crashing.
+
+**3. Check Reliability History**
+*   **Action:** Search for "Reliability Monitor" in the Start menu.
+*   **What to look for:** A red line indicates a failure or warning. This helps correlate failures with time (e.g., did it happen more often after Windows Updates?).
+
+---
+
+### Phase 2: System & Software Checks
+*Goal: Rule out software, driver conflicts, and system corruption.*
+
+**1. The "Clean Boot" (Isolate Interference)**
+This checks if a third-party app (like antivirus, RDP clients, or update tools) is causing the crash.
+*   **Action:** Use `msconfig` to perform a Clean Boot.
+    1.  Press `Windows + S`, type `msconfig`.
+    2.  Go to the **Services** tab, check "Hide all Microsoft services," and click **Disable all**.
+    3.  Go to the **Startup** tab (Task Manager) and disable all startup items.
+    4.  Restart PC.
+*   **Test:** Run your system for a week or observe if reboots stop. If stable, one of the disabled services is the cause.
+
+**2. Update Critical Drivers**
+Corrupt network stack or GPU drivers are the #1 cause of Win11 instability.
+*   **Action:** Go to `Settings` > `System` > `Troubleshoot` > `Other device troubleshooters`. Run these for Network and Display Adapter.
+*   **Manual Update:** Visit the manufacturer's website (Dell, HP, Lenovo) and download their latest Windows drivers specifically for Win11 before relying on Device Manager.
+
+**3. Repair System Files**
+Windows itself may be corrupted.
+*   **Run Command:**
+    1.  Search `cmd`, right-click it, select "Run as Administrator".
+    2.  Type: `sfc /scannow`
+    3.  Wait for it to finish. If errors are fixed, reboot.
+*   **Repair Image:** If SFC doesn't help:
+    1.  In the Admin Command Prompt, type:
+    ```cmd
+    DISM /Online /Cleanup-Image /RestoreHealth
+    ```
+
+---
+
+### Phase 3: Hardware & Power Diagnostics
+*Goal: Identify physical components or power supply issues.*
+
+**1. Run Memory Diagnostic**
+RAM faults often cause random reboots that crash immediately, leaving no error code (Black Screen).
+*   **Action:** Search for "Windows Memory Diagnostic". Choose **Restart now**.
+*   **Result:** If errors appear (Memory Corruption detected), you likely have bad RAM sticks. Swap them one by one to identify the faulty stick.
+
+**2. Check Disk Health**
+Bad sectors can cause the OS to hang and reboot.
+*   **Action:** Open File Explorer > This PC, right-click C: > Properties > Tools > "Check" (Run `chkdsk` in admin mode).
+*   **Tool Recommendation:** Download CrystalDiskInfo to check the S.M.A.R.T. status of your drives. Look for "Warning" or "Bad" statuses.
+
+**3. Power Supply & Temperature Checks**
+If your PC is hot or power delivery is fluctuating, it will reboot.
+*   **Action:** Check the center fan speeds in `Performance Monitor` or `HWMonitor` (open HWMonitor as Admin). Look for CPU/GPU temps over 80°C-90°C under load.
+*   **Power Settings:** Go to `Settings` > `System` > `Power & battery`. Ensure "Suspend" is off, and check if you have "Fast Startup" enabled (it can sometimes prevent a proper shutdown from running).
+
+---
+
+### Phase 4: Windows 11 Specific Triggers
+*Goal: Look for common Win11 instability patterns.*
+
+**1. Rapid Boot / Fast Startup Issue**
+This feature keeps the kernel state loaded, which can cause conflicts.
+*   **Action:**
+    1.  Open `powercfg.cpl` via Start Menu (Search powercfgcpl - Advanced).
+    2.  Disable "Fast Startup" in Power Options > Choose what the power buttons do > Change settings currently unavailable > Uncheck "Turn on fast startup".
+    3.  Reboot.
+
+**2. Check for Malware**
+Some bootkits or ransomware trigger shutdowns to hide files.
+*   **Action:** Use a second antivirus suite (like Malwarebytes) to perform a Full System Scan in "Cloud Only" mode if it can't run offline, then reboot.
+
+---
+
+### Phase 5: The "Nuclear Option"
+*If all the above fail and you see no logs or BSOD.*
+
+**1. Reset BIOS/UEFI Settings**
+Hardware initialization issues often cause reboots.
+*   **Action:** Power off, remove the battery (if laptop) or pull the PSU, and reset CMOS jumper. Or use BIOS `Load Optimized Defaults` to revert settings.
+
+**2. System Image Restoration**
+If files are corrupt:
+*   **Action:** Use a Windows Recovery Media drive to enter "Recovery Environment" > `Command Prompt` > Select "Startup Repair".
+
+---
+
+### Summary of Priorities (Do this in Order)
+
+1.  **Backup Data** (Immediate).
+2.  **Event Viewer** (Find the timestamp and code).
+3.  **BlueScreenView** (Analyze the culprit driver).
+4.  **SFC/DISM Scan** (Fix system corruption).
+5.  **Clean Boot** (Rule out App conflicts).
+6.  **RAM/Disk Test** (Check hardware health).
+7.  **BIOS Reset** (Last resort before reinstall).
+
+If you provide the specific **Event ID** or **Mini-Dump details** from Phase 1, I can narrow this plan down to a specific fix for your case.
