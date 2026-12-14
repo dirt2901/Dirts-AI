@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy the clean catalog without the models Ollama already has.
 
-Reads results/ollama-clean-models.csv (written by ollama-clean-models.py) and
-writes results/ollama-dont-have.csv containing only the entries Ollama does
+Reads catalogs/ollama-clean-models.csv (written by ollama-clean-models.py) and
+writes catalogs/ollama-dont-have.csv containing only the entries Ollama does
 not already have. "Already has" means the installed inventory (/api/tags)
 plus anything currently resident (/api/ps); a resident model the inventory
 read missed is still removed. Names compare case-insensitively with ":latest"
@@ -14,7 +14,7 @@ exactly; this is the clean spreadsheet minus the models already in Ollama.
 Usage:
     python3 ollama-dont-have.py
     python3 ollama-dont-have.py --dry-run
-    python3 ollama-dont-have.py --in results/ollama-clean-models.csv --out results/ollama-dont-have.csv
+    python3 ollama-dont-have.py --in catalogs/ollama-clean-models.csv --out catalogs/ollama-dont-have.csv
     python3 ollama-dont-have.py --api http://127.0.0.1:11434
 
 Launchers for each platform:
@@ -131,14 +131,14 @@ def read_rows(path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Copy results/ollama-clean-models.csv to "
-                    "results/ollama-dont-have.csv without the models Ollama "
+        description="Copy catalogs/ollama-clean-models.csv to "
+                    "catalogs/ollama-dont-have.csv without the models Ollama "
                     "already has.")
     parser.add_argument("--in", dest="source",
-                        default=str(Path("results") / "ollama-clean-models.csv"),
+                        default=str(Path("catalogs") / "ollama-clean-models.csv"),
                         help="spreadsheet to filter; relative paths resolve "
                              "next to this script (default: %(default)s).")
-    parser.add_argument("--out", default=str(Path("results") / "ollama-dont-have.csv"),
+    parser.add_argument("--out", default=str(Path("catalogs") / "ollama-dont-have.csv"),
                         help="don't-have copy to write; relative paths resolve "
                              "next to this script (default: %(default)s).")
     parser.add_argument("--api", default="http://127.0.0.1:11434",

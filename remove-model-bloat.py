@@ -7,7 +7,7 @@ for confirmation, and uninstalls the confirmed models.
 
 Each model's size comes from what Ollama itself reports
 (details.parameter_size in /api/tags), then from the catalog spreadsheet
-(results/ollama-models.csv, its parameter_size column). A model whose size is
+(catalogs/ollama-models.csv, its parameter_size column). A model whose size is
 still unknown is kept: guessing from a tag is not a safe reason to delete it,
 so it is listed as kept and left alone.
 
@@ -36,7 +36,7 @@ from pathlib import Path
 from urllib import error, parse, request
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SHEET = Path("results") / "ollama-models.csv"
+SHEET = Path("catalogs") / "ollama-models.csv"
 LIST_CAP = 40
 
 

@@ -190,10 +190,10 @@ def main(argv=None):
 
     print("")
     print("Update finished (%d step(s) ran)." % step)
-    print("  results/ollama-models.csv        catalog pull (when due)")
-    print("  results/ollama-clean-models.csv  without MLX/no-chat")
-    print("  results/ollama-dont-have.csv     minus installed")
-    print("  results/ollama-sorted.csv        by size, running total")
+    print("  catalogs/ollama-models.csv        catalog pull (when due)")
+    print("  catalogs/ollama-clean-models.csv  without MLX/no-chat")
+    print("  catalogs/ollama-dont-have.csv     minus installed")
+    print("  catalogs/ollama-sorted.csv        by size, running total")
     print("  new-models-loaded.txt            verified by the pull step")
     print("  models-that-dont-load.txt        failures from the verify step")
     return 0

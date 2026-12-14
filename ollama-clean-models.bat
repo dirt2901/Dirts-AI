@@ -6,8 +6,8 @@ rem  Windows launcher for ollama-clean-models.py. It finds a Python 3
 rem  interpreter and runs the script from this folder. Flags you pass after the
 rem  file name are forwarded.
 rem
-rem  The script copies results/ollama-models.csv to
-rem  results/ollama-clean-models.csv, leaving out the MLX models and the
+rem  The script copies catalogs/ollama-models.csv to
+rem  catalogs/ollama-clean-models.csv, leaving out the MLX models and the
 rem  models that cannot chat.
 rem  Anything listed in ollama-400-errors.txt or omit-models.txt is left out
 rem  as well.

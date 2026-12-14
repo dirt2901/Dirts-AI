@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy the catalog spreadsheet without the MLX and no-chat models.
 
-Reads results/ollama-models.csv (written by get-ollama-models.py) and writes
-results/ollama-clean-models.csv containing only the rows that are proven
+Reads catalogs/ollama-models.csv (written by get-ollama-models.py) and writes
+catalogs/ollama-clean-models.csv containing only the rows that are proven
 standard, chat-capable models:
 
     mlx = no   and   chat = yes
@@ -29,7 +29,7 @@ Usage:
     python3 ollama-clean-models.py
     python3 ollama-clean-models.py --dry-run
     python3 ollama-clean-models.py --keep-unknown
-    python3 ollama-clean-models.py --in results/ollama-models.csv --out results/ollama-clean-models.csv
+    python3 ollama-clean-models.py --in catalogs/ollama-models.csv --out catalogs/ollama-clean-models.csv
 
 Launchers for each platform:
     ollama-clean-models.bat / .sh / .mac
@@ -160,14 +160,14 @@ def read_omitted(path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Copy results/ollama-models.csv to "
-                    "results/ollama-clean-models.csv without the MLX models "
+        description="Copy catalogs/ollama-models.csv to "
+                    "catalogs/ollama-clean-models.csv without the MLX models "
                     "and the models that cannot chat.")
     parser.add_argument("--in", dest="source",
-                        default=str(Path("results") / "ollama-models.csv"),
+                        default=str(Path("catalogs") / "ollama-models.csv"),
                         help="spreadsheet to filter; relative paths resolve "
                              "next to this script (default: %(default)s).")
-    parser.add_argument("--out", default=str(Path("results") / "ollama-clean-models.csv"),
+    parser.add_argument("--out", default=str(Path("catalogs") / "ollama-clean-models.csv"),
                         help="clean copy to write; relative paths resolve next "
                              "to this script (default: %(default)s).")
     parser.add_argument("--keep-unknown", action="store_true",

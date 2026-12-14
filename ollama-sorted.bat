@@ -6,8 +6,8 @@ rem  Windows launcher for ollama-sorted.py. It finds a Python 3 interpreter
 rem  and runs the script from this folder. Flags you pass after the file name
 rem  are forwarded.
 rem
-rem  The script copies results/ollama-dont-have.csv to
-rem  results/ollama-sorted.csv sorted by size, smallest first, with a
+rem  The script copies catalogs/ollama-dont-have.csv to
+rem  catalogs/ollama-sorted.csv sorted by size, smallest first, with a
 rem  running_total_gb column tallying the size so far.
 rem
 rem  Examples:

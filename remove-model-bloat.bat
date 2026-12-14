@@ -8,7 +8,7 @@ rem  file name are forwarded.
 rem
 rem  The script asks for a parameter boundary (7b = 7 billion, 500m = million),
 rem  lists the installed models larger than it, and removes them after you
-rem  confirm. Size comes from Ollama, then from results/ollama-models.csv; a
+rem  confirm. Size comes from Ollama, then from catalogs/ollama-models.csv; a
 rem  model whose size is unknown is kept.
 rem
 rem  Examples:

@@ -5,8 +5,8 @@
 #  Linux launcher for ollama-clean-models.py. Runs the script from this folder
 #  with a Python 3 interpreter; flags after the file name are forwarded.
 #
-#  The script copies results/ollama-models.csv to
-#  results/ollama-clean-models.csv, leaving out the MLX models and the
+#  The script copies catalogs/ollama-models.csv to
+#  catalogs/ollama-clean-models.csv, leaving out the MLX models and the
 #  models that cannot chat.
 #  Anything listed in ollama-400-errors.txt or omit-models.txt is left out
 #  as well.

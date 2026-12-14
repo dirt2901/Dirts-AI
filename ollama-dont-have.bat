@@ -6,8 +6,8 @@ rem  Windows launcher for ollama-dont-have.py. It finds a Python 3 interpreter
 rem  and runs the script from this folder. Flags you pass after the file name
 rem  are forwarded.
 rem
-rem  The script copies results/ollama-clean-models.csv to
-rem  results/ollama-dont-have.csv, removing every model Ollama already has
+rem  The script copies catalogs/ollama-clean-models.csv to
+rem  catalogs/ollama-dont-have.csv, removing every model Ollama already has
 rem  (installed or currently loaded).
 rem
 rem  Examples:

@@ -5,8 +5,8 @@
 #  Linux launcher for ollama-dont-have.py. Runs the script from this folder
 #  with a Python 3 interpreter; flags after the file name are forwarded.
 #
-#  The script copies results/ollama-clean-models.csv to
-#  results/ollama-dont-have.csv, removing every model Ollama already has
+#  The script copies catalogs/ollama-clean-models.csv to
+#  catalogs/ollama-dont-have.csv, removing every model Ollama already has
 #  (installed or currently loaded).
 #
 #  Examples:

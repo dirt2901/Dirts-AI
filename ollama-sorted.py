@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy the don't-have spreadsheet sorted by size, with a running total.
 
-Reads results/ollama-dont-have.csv (written by ollama-dont-have.py) and writes
-results/ollama-sorted.csv sorted by size_gb ascending, smallest first. One
+Reads catalogs/ollama-dont-have.csv (written by ollama-dont-have.py) and writes
+catalogs/ollama-sorted.csv sorted by size_gb ascending, smallest first. One
 extra column, running_total_gb, is appended: after each row it holds the total
 download size of that model and every smaller model above it, so the rows that
 fit a budget can be read straight off the sheet.
@@ -15,7 +15,7 @@ running_total_gb column its values are recomputed in place.
 Usage:
     python3 ollama-sorted.py
     python3 ollama-sorted.py --dry-run
-    python3 ollama-sorted.py --in results/ollama-dont-have.csv --out results/ollama-sorted.csv
+    python3 ollama-sorted.py --in catalogs/ollama-dont-have.csv --out catalogs/ollama-sorted.csv
 
 Launchers for each platform:
     ollama-sorted.bat / .sh / .mac
@@ -99,14 +99,14 @@ def sorted_rows(rows):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Copy results/ollama-dont-have.csv to "
-                    "results/ollama-sorted.csv sorted by size with a running "
+        description="Copy catalogs/ollama-dont-have.csv to "
+                    "catalogs/ollama-sorted.csv sorted by size with a running "
                     "total column.")
     parser.add_argument("--in", dest="source",
-                        default=str(Path("results") / "ollama-dont-have.csv"),
+                        default=str(Path("catalogs") / "ollama-dont-have.csv"),
                         help="spreadsheet to sort; relative paths resolve next "
                              "to this script (default: %(default)s).")
-    parser.add_argument("--out", default=str(Path("results") / "ollama-sorted.csv"),
+    parser.add_argument("--out", default=str(Path("catalogs") / "ollama-sorted.csv"),
                         help="sorted copy to write; relative paths resolve next "
                              "to this script (default: %(default)s).")
     parser.add_argument("--dry-run", action="store_true",

@@ -9,7 +9,7 @@ passes its load check) and appends each new name to:
 
 A model's parameter size comes from Ollama's own inventory
 (details.parameter_size in /api/tags) when the server is reachable, then from
-the catalog spreadsheet (results/ollama-models.csv), then from the model name
+the catalog spreadsheet (catalogs/ollama-models.csv), then from the model name
 itself (e.g. "qwen3:8b"). A model whose size cannot be determined goes to the
 large list only, with a warning - guessing a tier from a name fragment is not
 safe. Names already in a list are not added again (":latest" is ignored when
@@ -265,7 +265,7 @@ def main(argv=None):
     parser.add_argument("--large", default="models-large.txt", help="every model")
     parser.add_argument("--small", default="models-small.txt", help="models < 17B")
     parser.add_argument("--tiny", default="models-tiny.txt", help="models < 10B")
-    parser.add_argument("--sizes", default=str(Path("results") / "ollama-models.csv"),
+    parser.add_argument("--sizes", default=str(Path("catalogs") / "ollama-models.csv"),
                         help="catalog spreadsheet used when Ollama reports no "
                              "parameter size (default: %(default)s).")
     parser.add_argument("--api", default="http://127.0.0.1:11434",

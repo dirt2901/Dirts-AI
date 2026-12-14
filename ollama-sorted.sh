@@ -5,8 +5,8 @@
 #  Linux launcher for ollama-sorted.py. Runs the script from this folder with
 #  a Python 3 interpreter; flags after the file name are forwarded.
 #
-#  The script copies results/ollama-dont-have.csv to
-#  results/ollama-sorted.csv sorted by size, smallest first, with a
+#  The script copies catalogs/ollama-dont-have.csv to
+#  catalogs/ollama-sorted.csv sorted by size, smallest first, with a
 #  running_total_gb column tallying the size so far.
 #
 #  Examples:

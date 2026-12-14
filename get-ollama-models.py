@@ -35,7 +35,7 @@ Usage:
     python3 get-ollama-models.py
     python3 get-ollama-models.py --limit 5            # quick look
     python3 get-ollama-models.py --workers 4
-    python3 get-ollama-models.py --out results/ollama-models.csv
+    python3 get-ollama-models.py --out catalogs/ollama-models.csv
 
 Launchers for each platform:
     get-ollama-models.bat / .sh / .mac
@@ -461,7 +461,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="List every Ollama library model with its size and parameter "
                     "size, testing each one for MLX and chat support.")
-    parser.add_argument("--out", default=str(Path("results") / "ollama-models.csv"),
+    parser.add_argument("--out", default=str(Path("catalogs") / "ollama-models.csv"),
                         help="spreadsheet to write; relative paths resolve next "
                              "to this script (default: %(default)s).")
     parser.add_argument("--last-pull", default="last-ollama-pull.txt",
