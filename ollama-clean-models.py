@@ -18,6 +18,10 @@ well, so a model that slipped through a catalog flag cannot come back into the
 clean spreadsheet. Use --errors to point at another file, or --errors "" to
 skip that filter.
 
+Models listed in omit-models.txt (written by remove-low-scoring-models.py, the
+ones that graded below the threshold) are left out too. Use --omit to point at
+another file, or --omit "" to skip that filter.
+
 The header, column order, row order and cell values of kept rows are preserved
 exactly; this is the input spreadsheet minus the excluded rows.
 
@@ -82,18 +86,24 @@ def read_rows(path):
     return fieldnames, rows
 
 
-def filter_rows(rows, keep_unknown=False, errors=None):
+def filter_rows(rows, keep_unknown=False, errors=None, omitted=None):
     """Split rows into (kept, removed_mlx, removed_no_chat, removed_unknown,
-    removed_400)."""
+    removed_400, removed_omitted)."""
     errors = errors or set()
+    omitted = omitted or set()
     kept = []
     removed_mlx = 0
     removed_no_chat = 0
     removed_unknown = 0
     removed_400 = 0
+    removed_omitted = 0
     for row in rows:
-        if normalized(row.get("model")) in errors:
+        key = normalized(row.get("model"))
+        if key in errors:
             removed_400 += 1
+            continue
+        if key in omitted:
+            removed_omitted += 1
             continue
         mlx = flag_state(row.get("mlx"))
         chat = flag_state(row.get("chat"))
@@ -107,7 +117,8 @@ def filter_rows(rows, keep_unknown=False, errors=None):
             removed_unknown += 1
             continue
         kept.append(row)
-    return kept, removed_mlx, removed_no_chat, removed_unknown, removed_400
+    return (kept, removed_mlx, removed_no_chat, removed_unknown, removed_400,
+            removed_omitted)
 
 
 def normalized(name):
@@ -119,8 +130,8 @@ def normalized(name):
     return text[:-len(":latest")] if text.endswith(":latest") else text
 
 
-def read_errors(path):
-    """Normalized names from the HTTP 400 record; empty when absent/disabled."""
+def read_name_list(path, what):
+    """Normalized names from a list file ('#' comments); empty when absent."""
     if path is None:
         return set()
     try:
@@ -135,6 +146,16 @@ def read_errors(path):
         if name:
             names.add(normalized(name))
     return names
+
+
+def read_errors(path):
+    """Normalized names from the HTTP 400 record; empty when absent/disabled."""
+    return read_name_list(path, "HTTP 400 record")
+
+
+def read_omitted(path):
+    """Normalized names from omit-models.txt; empty when absent/disabled."""
+    return read_name_list(path, "omit list")
 
 
 def main(argv=None):
@@ -157,6 +178,12 @@ def main(argv=None):
                              "clean copy; relative paths resolve next to this "
                              "script (default: %(default)s). Pass an empty "
                              "value to disable.")
+    parser.add_argument("--omit", default="omit-models.txt",
+                        help="models below the grading threshold (written by "
+                             "remove-low-scoring-models.py), kept out of the "
+                             "clean copy; relative paths resolve next to this "
+                             "script (default: %(default)s). Pass an empty "
+                             "value to disable.")
     parser.add_argument("--dry-run", action="store_true",
                         help="Report what would be removed, write nothing.")
     args = parser.parse_args(argv)
@@ -172,6 +199,11 @@ def main(argv=None):
         errors_path = Path(args.errors)
         if not errors_path.is_absolute():
             errors_path = SCRIPT_DIR / errors_path
+    omit_path = None
+    if args.omit.strip():
+        omit_path = Path(args.omit)
+        if not omit_path.is_absolute():
+            omit_path = SCRIPT_DIR / omit_path
     if source.resolve() == out.resolve():
         print("error: --in and --out are the same file (%s); refusing to "
               "overwrite the input" % source, file=sys.stderr)
@@ -180,12 +212,14 @@ def main(argv=None):
     try:
         fieldnames, rows = read_rows(source)
         errors = read_errors(errors_path)
+        omitted = read_omitted(omit_path)
     except CleanError as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 1
 
-    kept, removed_mlx, removed_no_chat, removed_unknown, removed_400 = filter_rows(
-        rows, keep_unknown=args.keep_unknown, errors=errors)
+    (kept, removed_mlx, removed_no_chat, removed_unknown, removed_400,
+     removed_omitted) = filter_rows(rows, keep_unknown=args.keep_unknown,
+                                    errors=errors, omitted=omitted)
 
     if not args.dry_run:
         try:
@@ -209,6 +243,9 @@ def main(argv=None):
     if errors_path is not None:
         print("Removed (HTTP 400): %d (from %s)"
               % (removed_400, errors_path.name))
+    if omit_path is not None:
+        print("Removed (omitted): %d (from %s)"
+              % (removed_omitted, omit_path.name))
     if not args.dry_run:
         print("Written to       : %s" % out)
     return 0

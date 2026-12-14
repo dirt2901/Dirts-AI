@@ -9,6 +9,8 @@ rem
 rem  The script copies results/ollama-models.csv to
 rem  results/ollama-clean-models.csv, leaving out the MLX models and the
 rem  models that cannot chat.
+rem  Anything listed in ollama-400-errors.txt or omit-models.txt is left out
+rem  as well.
 rem
 rem  Examples:
 rem    ollama-clean-models.bat
