@@ -1,0 +1,142 @@
+Steps for a new project (worktree + branch in Dirts-AI)
+=======================================================
+
+Layout this follows
+-------------------
+  GitHub default branch : main            (leave it alone)
+  C:\Users\dirt\Git-Uploads        -> main    (the clone, on the default branch)
+  C:\Users\dirt\projects\ai-tester -> ai-tester   (the toolbox project)
+  C:\Users\dirt\projects\AI-Eval   -> AI-Eval
+  C:\Users\dirt\projects\results   -> results
+  C:\Users\dirt\projects\<NewName> -> <NewName>   (what these steps create)
+
+Every folder is its own worktree on its own branch. A folder may publish only
+the branch it is checked out on (the pre-push hook enforces this), so the new
+project needs its own branch and its own folder.
+
+IMPORTANT - changed 2026-12-11. C:\Users\dirt\Git-Uploads now holds "main",
+which has only 26 files. The toolbox files (scripts, launchers, docs - 63
+files) live on the "ai-tester" branch. So name the base branch explicitly as
+"ai-tester" (step 2). Letting a new project start from whatever Git-Uploads
+happens to be on gives you "main" and 26 files instead of the toolbox.
+
+
+1. Pick the name
+----------------
+  Use one name for both the branch and the folder, e.g. "MyProject".
+  Folder: C:\Users\dirt\projects\MyProject
+  Branch: MyProject
+
+  Avoid: main (GitHub default), ai-tester, AI-Eval, results (already used and
+  each already has its own folder).
+
+
+2. Create the branch and its folder in one command
+--------------------------------------------------
+  Run from anywhere (it points at the repo explicitly). Base it on ai-tester so
+  it starts with the toolbox files:
+
+    git -C C:\Users\dirt\Git-Uploads worktree add C:\Users\dirt\projects\MyProject -b MyProject ai-tester
+
+  * "-b MyProject" creates the branch.
+  * The trailing "ai-tester" is the base branch - this is what gives you the
+    toolbox. Leave it off and you inherit whatever Git-Uploads is on, which is
+    currently "main" (26 files).
+  * To start from a different base, name that instead of ai-tester.
+  * If the branch already exists, leave "-b MyProject" off:
+      git -C C:\Users\dirt\Git-Uploads worktree add C:\Users\dirt\projects\MyProject MyProject
+
+
+3. Set the folder so a bare "git push" means "this branch"
+-----------------------------------------------------------
+    cd C:\Users\dirt\projects\MyProject
+    git config --worktree push.default current
+
+  (Git-Uploads, ai-tester and AI-Eval already have this. "results" does not,
+  and each new folder needs it once.)
+
+
+4. Publish the branch the first time
+------------------------------------
+    git push -u origin MyProject
+
+  The push is allowed because MyProject is the branch this folder is on, and
+  "-u" makes origin/MyProject its upstream. From then on a bare "git push"
+  from this folder publishes MyProject only.
+
+
+5. Check it before you start working
+------------------------------------
+    git worktree list
+        -> C:/Users/dirt/Git-Uploads         ... [main]
+        -> C:/Users/dirt/projects/AI-Eval    ... [AI-Eval]
+        -> C:/Users/dirt/projects/ai-tester  ... [ai-tester]
+        -> C:/Users/dirt/projects/MyProject  ... [MyProject]
+    git status -sb
+        -> ## MyProject...origin/MyProject
+
+  Working on an existing branch is done by the folder that holds it. Never
+  check the same branch out in two folders; Git refuses it anyway.
+
+
+6. Day-to-day
+-------------
+    cd C:\Users\dirt\projects\MyProject
+    git add -A
+    git commit -m "..."
+    git push
+
+  Each folder publishes its own branch. "git push --all", "--mirror" and an
+  explicit other branch are refused by the pre-push hook.
+  A one-off deliberate exception: GIT_ALLOW_ANY_BRANCH=1 git push origin main
+
+
+7. When the project is finished or parked
+-----------------------------------------
+  Commit or stash first (removal refuses to delete uncommitted work), then:
+
+    git worktree remove C:\Users\dirt\projects\MyProject
+    git worktree prune
+
+  The branch stays (local and on GitHub). Delete the folder and the branch
+  only when you no longer need the work:
+    git -C C:\Users\dirt\Git-Uploads branch -d MyProject
+    git push origin --delete MyProject      (GIT_ALLOW_ANY_BRANCH=1 needed)
+
+
+Common mistakes
+---------------
+  * The new project has 26 files instead of 63 -> it was based on "main". Remove
+    it and re-create it with "ai-tester" as the base (step 2).
+  * "fatal: 'MyProject' is already checked out at ..." -> that branch lives in
+    another folder. Work there, or remove that worktree first.
+  * push refused: "this folder publishes only X" -> you are on branch X but
+    pushed another ref. Push the current branch.
+  * push refused from a detached HEAD -> check the branch out: git switch MyProject
+  * bare "git push" says "no upstream" -> run "git push -u origin MyProject".
+  * GitHub front page still shows old files -> that is "main" (the default
+    branch); the project lives on its own branch. This is intentional.
+  * If this toolbox (C:\Users\dirt\tests) is the source, copy the changed files
+    into the project folder before committing there.
+
+
+Quick version
+-------------
+    git -C C:\Users\dirt\Git-Uploads worktree add C:\Users\dirt\projects\MyProject -b MyProject ai-tester
+    cd C:\Users\dirt\projects\MyProject
+    git config --worktree push.default current
+    git push -u origin MyProject
+    git worktree list
+
+
+Checked end to end on 2026-12-11 with a throwaway branch and folder: the
+worktree was created from ai-tester (63 files), push.default applied, the
+pre-push hook allowed the new branch from its own folder and refused ai-tester
+from it, then the worktree and branch were removed cleanly.
+
+Re-checked 2026-12-11 after Git-Uploads moved to "main": a worktree based on
+ai-tester still gives 63 files, one based on main gives 26, so the base branch
+is now named explicitly in step 2. Worktree creation, the file counts and
+push.default were re-tested; removal and pruning were re-tested too. The push
+half above (hook allowing the new branch, refusing others) was NOT re-run this
+time - publishing is the owner's action, not the Chief's.

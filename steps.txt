@@ -1,0 +1,462 @@
+================================================================
+ OLLAMA + GPU on Windows - AMD RADEON and INTEL ARC
+ SETUP AND TROUBLESHOOTING STEPS
+================================================================
+
+VERIFIED ON:
+  2026-12-09 - AMD Radeon 780M (gfx1103), AMD platform, Windows 11,
+               Ollama 0.40.21.
+
+INTEL BRANCH:
+  Researched 2026-12-09 from Ollama docs and field reports.
+  NOT yet verified on a real Intel machine. Treat the Intel
+  sections as "likely correct, confirm on first run".
+  Everything outside Step 3 applies to both vendors.
+
+PURPOSE
+Ollama can silently run 100% on the CPU even when a GPU is sitting
+right there. Everything looks "installed" and nothing errors until
+you load a big model and get HTTP 500.
+
+These steps work out what Ollama is really using, and fix it.
+The fix is NOT the same for AMD and Intel - see Step 3.
+
+Run every command in a NORMAL PowerShell window (not Administrator).
+Nothing here needs elevation - all settings are per-user.
+
+----------------------------------------------------------------
+ STEP 1 - SEE WHAT OLLAMA IS ACTUALLY USING
+----------------------------------------------------------------
+
+    ollama ps
+
+Look at the PROCESSOR column:
+
+    100% GPU          good, it is using the GPU
+    100% CPU          bad, it is NOT using the GPU
+    35%/65% CPU/GPU   partly offloaded, model is too big for VRAM
+    (empty table)     nothing loaded - run a model first, then retry
+
+Quick way to load something small first:
+
+    ollama run qwen2.5-coder:0.5b "say ok"
+
+----------------------------------------------------------------
+ STEP 2 - READ THE SERVER LOG (this is the real evidence)
+----------------------------------------------------------------
+
+    $log = "$env:LOCALAPPDATA\Ollama\server.log"
+    Select-String -Path $log -Pattern 'dropping|inference compute|Vulkan|ROCm' |
+        Select-Object -Last 10 | ForEach-Object { $_.Line }
+
+If the current log is short and has no startup lines, check the
+rotated ones too:
+
+    Get-ChildItem "$env:LOCALAPPDATA\Ollama" -Filter server*.log |
+        Sort-Object LastWriteTime -Descending | Select-Object Name, Length, LastWriteTime
+
+Decode the lines:
+
+  "inference compute ... library=cpu"
+      -> RUNNING ON CPU. This is the problem. Go to Step 3.
+
+  "inference compute ... library=Vulkan ... type=iGPU"
+      -> Already on the GPU. Nothing to do.
+
+  "dropping integrated GPU; to enable, set OLLAMA_IGPU_ENABLE=1"
+      -> Your GPU is integrated. Happens on AMD (Radeon 780M/680M)
+         AND on Intel (Iris Xe, Arc 130T/140T). Same message, same
+         fix, different companion settings. See Step 3.
+
+  "dropping ROCm device - no rocblas support for gfx target ...
+   gfx_target=gfx1103"
+      -> AMD ONLY. Normal and harmless on most Radeons. ROCm simply
+         has no kernels for that chip. Vulkan is the backend that
+         works. You do NOT need to fix this line.
+         Intel machines will never show this.
+
+  "ggml_vulkan: device lost on Vulkan0"
+      -> GPU crashed mid-load. On Intel this is a KNOWN bug, not a
+         setup mistake. See Step 7.
+
+  "amdgpu is not supported" / "no compatible GPUs were discovered"
+      -> Backend has no target for your card. Force Vulkan (Step 3c).
+
+----------------------------------------------------------------
+ STEP 3 - ENABLE THE GPU  (THE VENDOR SPLIT IS HERE)
+----------------------------------------------------------------
+
+First work out whether you have an INTEGRATED or DISCRETE GPU:
+
+    Get-CimInstance Win32_VideoController |
+        Select-Object Name, DriverVersion, AdapterRAM | Format-List
+
+    Integrated = "Radeon 780M", "Radeon Graphics", "Intel(R) Arc(TM)
+                 Graphics", "Intel(R) Iris(R) Xe Graphics"
+    Discrete   = "Radeon RX 7900 XTX", "Intel Arc A770 / B580", etc.
+
+A mini-PC or laptop with no graphics card slot is integrated.
+
+---------- 3-AMD.  AMD RADEON --------------
+
+ 3a. INTEGRATED AMD (Ryzen 780M, 680M, 760M, Ryzen AI 300/400,
+     Strix Halo, or any "Radeon Graphics" that is part of the CPU)
+
+        setx OLLAMA_IGPU_ENABLE 1
+
+     This is the single most common fix and the one verified here.
+     Vulkan is already on by default; you usually need nothing else.
+
+ 3b. DISCRETE AMD that IS on Ollama's Windows ROCm list
+     (RX 7600, 7600 XT, 7700 XT, 7800 XT, 7900 GRE, 7900 XT,
+      7900 XTX, Radeon PRO W7500-W7900)
+
+        Usually nothing to do. ROCm handles it, provided the AMD
+        driver is ROCm 7 / HIP 7 capable. Confirm in Step 2.
+
+ 3c. DISCRETE AMD NOT on that list
+     (RX 6000 series incl. 6750 GRE, RX 9000 series, older cards)
+
+        Do NOT set OLLAMA_IGPU_ENABLE on a discrete-only machine.
+        Vulkan is enabled by default in current Ollama builds.
+        If it is not being used, force it on:
+
+        setx OLLAMA_VULKAN 1
+
+ 3d. MIXED AMD: integrated + discrete Radeon
+
+        A bad iGPU can get picked or confuse things. Point Vulkan
+        at the discrete card only:
+
+        setx GGML_VK_VISIBLE_DEVICES 0
+
+        Use the index shown in the log's device list. 0 is normally
+        the first/discrete card, but check the log rather than guess.
+
+---------- 3-INTEL.  INTEL ARC / IRIS XE --------------
+
+Intel has NO ROCm equivalent. Vulkan is the only Ollama backend for
+Intel, so Intel always needs the Vulkan route.
+
+ 3e. INTEGRATED INTEL (Arc 130T/140T on Core Ultra, Iris Xe on
+     older chips, "Intel(R) Arc(TM) Graphics" in Device Manager)
+
+        setx OLLAMA_VULKAN 1
+        setx OLLAMA_IGPU_ENABLE 1
+
+     BOTH are usually needed on Intel. On AMD, OLLAMA_VULKAN is
+     already on by default; on Intel set it explicitly.
+
+     *** WARNING - READ THIS BEFORE YOU ENABLE IT ***
+     Turning on an Intel integrated GPU is itself a known cause of
+     HTTP 500 on Ollama 0.40.x:
+         ggml_vulkan: device lost on Vulkan0
+         exit status 0xe06d7363
+     reported on Arc 130V (Lunar Lake). It worked on 0.34.4 and
+     broke across 0.40.x. If the Brix starts 500-ing AFTER you set
+     these, that is this bug - not your setup. See Step 7.
+
+     If it does crash, the safe fallback is to stay on CPU:
+         [Environment]::SetEnvironmentVariable('OLLAMA_IGPU_ENABLE',$null,'User')
+         [Environment]::SetEnvironmentVariable('OLLAMA_VULKAN',$null,'User')
+
+ 3f. DISCRETE INTEL ARC (A770, A750, A380, B580, B570)
+
+        Nothing special. Vulkan picks it up; do NOT set
+        OLLAMA_IGPU_ENABLE on a discrete-only machine.
+        Verify in Step 2 that library=Vulkan appears.
+
+ 3g. MIXED INTEL: integrated Arc + discrete Arc card
+
+        Same as AMD: pin the discrete card.
+
+        setx GGML_VK_VISIBLE_DEVICES 0
+
+        Check the log's device numbering first.
+
+ 3h. THE INTEL NPU IS NOT USED BY OLLAMA
+
+     Core Ultra chips ship an "Intel AI Boost" NPU (13-48 TOPS).
+     Ollama does not use it. Its backends are CUDA, ROCm and Vulkan.
+     No environment variable turns the NPU on.
+
+     If the NPU is genuinely what you want, that is a different tool
+     (OpenArc / OpenVINO) - see Appendix B. Do not buy a Core Ultra
+     *for* Ollama expecting NPU acceleration.
+
+----------------------------------------------------------------
+ STEP 4 - RESTART PROPERLY (the step everyone skips)
+----------------------------------------------------------------
+
+setx only affects processes started AFTER it runs. The running
+Ollama keeps its old environment until it is restarted.
+
+   1. Tray icon (bottom right) -> right-click Ollama -> Quit
+
+   2. Confirm it is really gone:
+
+        Get-Process ollama* -ErrorAction SilentlyContinue
+
+      If anything is still listed:
+
+        Get-Process ollama* | Stop-Process
+
+   3. Relaunch Ollama from the Start menu.
+
+   4. If Step 5 still shows CPU, sign out and back in (or reboot).
+      Explorer can hand a stale environment block to relaunched apps.
+      This fixes it every time.
+
+Faster alternative that always picks up the new value: in a NEW
+PowerShell window, run
+
+        ollama serve
+
+----------------------------------------------------------------
+ STEP 5 - VERIFY IT TOOK
+----------------------------------------------------------------
+
+Four independent checks. Do all four, not just one.
+
+ 1. The variables exist:
+
+        [Environment]::GetEnvironmentVariable('OLLAMA_IGPU_ENABLE','User')
+        [Environment]::GetEnvironmentVariable('OLLAMA_VULKAN','User')
+
+    Should print 1 (or blank if you never set that one).
+
+ 2. Ollama really restarted (start time must be AFTER you ran setx):
+
+        Get-Process ollama* | Select-Object ProcessName, StartTime
+
+ 3. The log now shows the GPU:
+
+        $log = "$env:LOCALAPPDATA\Ollama\server.log"
+        Select-String -Path $log -Pattern 'inference compute' |
+            Select-Object -Last 2 | ForEach-Object { $_.Line }
+
+    WANT (AMD):    library=Vulkan ... description="AMD Radeon ..."
+    WANT (Intel):  library=Vulkan ... description="Intel(R) Arc(TM) ..."
+    BAD:           library=cpu
+    Also: the "dropping integrated GPU" line should be GONE.
+
+ 4. Live confirmation while a model is loaded:
+
+        ollama run qwen2.5-coder:0.5b "say ok"
+        ollama ps
+
+    WANT:  100% GPU
+
+----------------------------------------------------------------
+ STEP 6 - MEASURE IT (is it actually faster?)
+----------------------------------------------------------------
+
+    ollama run qwen2.5-coder:0.5b "Write a Python function that reverses a string. Include a docstring and two example calls. Keep it under 15 lines." --verbose
+
+Read the timing block:
+
+    eval rate             = DECODE speed (tokens/sec). Higher is better.
+                            This is what the GPU improves.
+    prompt eval rate      = PREFILL speed (tokens/sec). How fast it reads
+                            your prompt. Integrated GPUs are often WORSE
+                            at this than the CPU.
+
+RECORDED RESULT - AMD Radeon 780M only (2026-12-09),
+qwen2.5-coder:0.5b:
+
+    decode     132.08 tok/s (222 tokens)   vs ~103 tok/s on CPU  (~+28%)
+    prefill     31.47 tok/s
+    context    32768  (auto-sized, was 4096 on CPU)
+
+No equivalent Intel measurement has been taken. Expect the same
+SHAPE of result - decode up, prefill down, context much larger -
+because both are integrated GPUs sharing system RAM. The numbers
+will differ.
+
+WHAT TO EXPECT (both vendors, integrated GPUs)
+  - Short prompts: faster, clearly better.
+  - Decode: faster, roughly 20-30% on small models, more on bigger
+    ones because CPU memory bandwidth is the bottleneck there.
+  - Long prompts (big code files, long docs): may feel SLOWER than
+    CPU. That is prefill, not a broken setup.
+  - Context window grows a lot, which usually matters more than the
+    speed gain.
+
+To get a CPU baseline for comparison, remove the variables (Step 8),
+restart, and run the same command again.
+
+----------------------------------------------------------------
+ STEP 7 - IF IT STILL DOES NOT WORK
+----------------------------------------------------------------
+
+SYMPTOM: ollama ps still says 100% CPU
+  - Ollama was not restarted. Redo Step 4.
+  - Variable set at User scope but Ollama runs as another account
+    or a service -> set it at Machine scope in an Administrator shell.
+  - Intel: you set OLLAMA_IGPU_ENABLE but not OLLAMA_VULKAN.
+    Set both (Step 3e).
+  - Check the log for "dropping integrated GPU" - if it is still
+    there, the process is still the old one.
+
+SYMPTOM: HTTP 500 on /api/chat
+  - Look at the line paired with it in server.log:
+      "ggml_backend_cpu_buffer_type_alloc_buffer"
+          -> model did not fit in memory. Use a smaller model.
+      "llama runner terminated ... ROCm error"
+          -> AMD ROCm backend crashed. Switch to Vulkan (Step 3c).
+      "ggml_vulkan: device lost on Vulkan0" or exit 0xe06d7363
+          -> INTEL KNOWN BUG on 0.40.x integrated GPUs. Not your
+             fault. Options, in order:
+               1. Go back to CPU (Step 8) - guaranteed to work.
+               2. Try LLAMA_ARG_MMPROJ_OFFLOAD=0 (helps vision models
+                  only; did not fix gemma4 in the report).
+               3. Try a different Ollama version.
+      "model failed to load"
+          -> out of memory or a corrupt download. Re-pull the model.
+  - A model that is too big for your RAM will ALWAYS 500 eventually.
+    This is the #1 cause on mini-PCs. Check what you actually have:
+
+        ollama list
+        Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+
+    A barebone mini-PC with only 16 GB fitted will fail on exactly
+    the models a 64 GB machine runs fine - on ANY vendor.
+
+SYMPTOM: gibberish output
+  - Known issue with some multi-GPU splits. Force one device
+    (Step 3d / 3g).
+
+SYMPTOM: very slow after switching to the GPU
+  - That is prefill (Step 6), not a fault. Keep large prompts on the
+    CPU path, or accept it.
+
+SYMPTOM: nothing helps
+  - Get detailed discovery output for a bug report:
+
+        $env:OLLAMA_DEBUG=1
+        ollama serve
+
+    The startup block lists every device found and why each was kept
+    or dropped.
+
+----------------------------------------------------------------
+ STEP 8 - HOW TO UNDO
+----------------------------------------------------------------
+
+Remove the variable (cleaner than setting it to 0):
+
+    [Environment]::SetEnvironmentVariable('OLLAMA_IGPU_ENABLE', $null, 'User')
+
+The other variables, same pattern:
+
+    [Environment]::SetEnvironmentVariable('OLLAMA_VULKAN', $null, 'User')
+    [Environment]::SetEnvironmentVariable('GGML_VK_VISIBLE_DEVICES', $null, 'User')
+
+Then restart Ollama (Step 4).
+
+----------------------------------------------------------------
+ STEP 9 - FIND OUT WHAT HARDWARE YOU HAVE
+----------------------------------------------------------------
+
+    Get-CimInstance Win32_VideoController |
+        Select-Object Name, DriverVersion, AdapterRAM | Format-List
+
+    Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors
+
+    Get-CimInstance Win32_ComputerSystem | Select-Object TotalPhysicalMemory
+
+    ollama --version
+
+Notes:
+  - AdapterRAM is often a small nominal figure on integrated GPUs
+    (about 4 GB on the 780M) while the GPU can really address most of
+    system RAM. The log's "total=..." is the honest number.
+  - AMD: if the log names a "gfx" target (gfx1103, gfx1100, gfx1201)
+    that is your chip's architecture. It decides ROCm support.
+  - INTEL: there is no gfx target and no ROCm. Look only for
+    library=Vulkan. If the Intel GPU never appears in the log at
+    all, the Intel graphics driver is the suspect - update it from
+    Intel's site, not Windows Update.
+
+----------------------------------------------------------------
+ APPENDIX A - WHICH GPUs WORK WHICH WAY ON WINDOWS
+----------------------------------------------------------------
+
+AMD - ROCm (native, usually fastest):
+    RX 7600, 7600 XT, 7700 XT, 7800 XT, 7900 GRE, 7900 XT,
+    7900 XTX, plus Radeon PRO W7500 / W7600 / W7700 / W7800 / W7900.
+
+AMD - VULKAN (the reliable fallback, works on almost everything):
+    Everything else, including RX 6000 series, RX 9000 series, and
+    all integrated Radeon graphics.
+
+AMD - NOT SUPPORTED:
+    The HSA_OVERRIDE_GFX_VERSION trick is a Linux-only workaround.
+    It does not work on Windows. Ignore guides that suggest it.
+
+INTEL - VULKAN ONLY:
+    Every Intel GPU goes through Vulkan. Integrated Arc/Iris Xe needs
+    BOTH OLLAMA_VULKAN=1 and OLLAMA_IGPU_ENABLE=1. Discrete Arc
+    (A-series, B-series) needs neither and works out of the box.
+    Integrated Intel on 0.40.x has a real crash risk (Step 3e).
+
+INTEL - NPU:
+    Not used by Ollama, on any version. Different tool required.
+
+----------------------------------------------------------------
+ APPENDIX B - WHEN A DIFFERENT SERVER IS ACTUALLY WORTH IT
+----------------------------------------------------------------
+
+You usually do NOT need one. Ollama failing on a GPU is almost
+always a backend selection problem, which is what these steps fix.
+
+AMD, on Windows:
+    Lemonade      AMD-tuned, built for Ryzen AI / Radeon, and exposes
+                  Ollama-compatible APIs. Best AMD-native alternative.
+    KoboldCpp     One portable .exe, Vulkan, no install. Good for
+                  scripting. Serves on port 5001, different API.
+    LM Studio     Most mature Vulkan build, nice GUI. Closed source,
+                  GUI-first, awkward for headless batch jobs.
+    vLLM / SGLang DO NOT BOTHER on Windows. No Windows support, and
+                  no support for integrated AMD graphics.
+
+INTEL, on Windows:
+    OpenArc       OpenVINO-based. The ONLY option here that uses the
+                  Intel NPU. Supports GPU / CPU / NPU per model.
+                  Source build via uv; pre-converted OpenVINO models;
+                  serves on port 8000. Smaller project, no Ollama
+                  API compatibility.
+    LM Studio     Same Vulkan route as Ollama, nicer GUI.
+    IPEX-LLM      DO NOT USE. Archived January 2026, read-only, no
+                  fixes, known security issues. Old guides still
+                  recommend it - ignore them.
+    llama.cpp SYCL  Slower than Vulkan and effectively unsupported.
+
+ONE BIG WARNING
+If you have working scripts against the Ollama API (/api/chat,
+/api/tags, /api/ps, /api/delete), switching server breaks them.
+Add a second server alongside rather than replacing Ollama.
+
+----------------------------------------------------------------
+ QUICK RECAP - the lines that matter
+----------------------------------------------------------------
+
+    ollama ps                                        # 100% CPU or 100% GPU?
+    $log="$env:LOCALAPPDATA\Ollama\server.log"       # what does the log say?
+    Select-String -Path $log -Pattern 'inference compute'
+
+    # AMD INTEGRATED
+    setx OLLAMA_IGPU_ENABLE 1
+
+    # INTEL INTEGRATED  (both, and expect a crash risk on 0.40.x)
+    setx OLLAMA_VULKAN 1
+    setx OLLAMA_IGPU_ENABLE 1
+
+    # quit Ollama from tray, confirm it died, relaunch
+    ollama ps                                        # expect 100% GPU
+
+BEFORE YOU BLAME THE GPU, CHECK THE RAM
+    The most common 500 on a mini-PC is a model bigger than the
+    memory you actually installed. Check Step 7 first.
+
+================================================================

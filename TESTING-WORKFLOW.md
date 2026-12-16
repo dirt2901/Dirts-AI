@@ -1,0 +1,313 @@
+# Testing and grading workflow
+
+The scripts in `C:\Users\dirt\tests` that keep the Ollama benchmark effort moving:
+
+1. **update-test** - build `tested-matrix.csv`: what models and what prompts have been tested so far
+2. **make-tests** - read that spreadsheet and generate **run-new-tests**, a script holding only the
+   tests that have *not* been done yet
+3. **run-new-tests** - run those missing tests through the normal benchmark runner
+4. *(grade the new runs with `evaluate-results.py` in the AI-Eval worktree)*
+5. **update-grades** - fold the new grades into `grading.txt`
+6. **remove-omits** - add weak models to `omit-models.txt`, prune the tier lists, optionally uninstall
+
+```
+  update-test.py  ──►  catalogs\tested-matrix.csv
+                              │
+  make-tests.py   ──► run-new-tests.py  ──►  benchmark runner  ──►  new run folders
+          (reads matrix)                                             │
+                                                                     ▼
+  update-grades.py ──► grading.txt          (after grading: evaluate-results.py)
+                              │
+  remove-omits.bat ──► omit-models.txt, models-*.txt pruned, optional uninstall
+          │
+          └───────────────►  update-test.py  (cycle starts again)
+```
+
+## The files
+
+| File | Role |
+| --- | --- |
+| `update-test.py` + `.bat` / `.sh` / `.mac` | Builds `catalogs\tested-matrix.csv` from the run folders |
+| `make-tests.py` + `.bat` / `.sh` / `.mac` | Reads the matrix, writes `run-new-tests.py` + its launchers |
+| `run-new-tests.py` + `.bat` / `.sh` / `.mac` | **Generated.** Runs only the untested (model, prompt) pairs |
+| `update-grades.py` + `.bat` / `.sh` / `.mac` | Refreshes `grading.txt` and appends the UPDATE LOG |
+| `remove-low-scoring-models.py` + `remove-omits.bat` / `.sh` / `.mac` | The omit list, tier-list prune, optional uninstall |
+| `catalogs\tested-matrix.csv` | **Output of update-test.** One row per model, one column per prompt |
+| `grading.txt` | Local copy of the ranking; the canonical one is in `projects\results\` |
+| `omit-models.txt` | Cumulative blocklist of models below the score threshold |
+| `models-large.txt`, `models-small.txt`, `models-tiny.txt` | Tier lists used by the benchmark launchers |
+
+The grading data itself lives in the results worktree:
+`C:\Users\dirt\projects\results\ai-results\<machine>\...\ollama-run-*-outputs\`.
+The grading tool (`evaluate-results.py`) lives in the AI-Eval worktree at
+`C:\Users\dirt\projects\AI-Eval`.
+
+Platform launchers: `.bat` on Windows, `.sh` on Linux, `.mac` on macOS (`bash remove-omits.mac`).
+Every `.py` script can also be run directly with Python 3.7+.
+
+## Before you start
+
+- **Python 3.7+** on PATH (the launchers find `py -3` / `python3` / `python`).
+- **Ollama running** on `http://127.0.0.1:11434` - needed by `make-tests` (installed models),
+  `run-new-tests` (the benchmark), and `remove-omits` (uninstall).
+- `C:\Users\dirt\tests` is **not a git repository**. The files that belong in version control
+  (`grading.txt`, `eval-grades.csv`, run folders) live in `C:\Users\dirt\projects\results\`.
+
+---
+
+## 1. update-test - what has been tested so far
+
+```powershell
+cd C:\Users\dirt\tests
+update-test.bat
+```
+
+Linux/macOS: `./update-test.sh` · `bash update-test.mac`
+
+Scans every `*-outputs` run folder under `C:\Users\dirt\projects\results\ai-results` and rewrites
+`C:\Users\dirt\tests\catalogs\tested-matrix.csv`.
+
+```
+model, 17+25, 200w-caching, reboot-plan, hypervisors, gforth-c89, gforth-6502, unknown-prompt, runs, prompts, avg
+bonsai-2:27b, 100.0, 100.0, 99.5, 99.5, tested, tested, tested, 7, 7, 99.5
+```
+
+| Cell | Meaning |
+| --- | --- |
+| a number | that model's average score on that prompt across every run it appears in |
+| `tested` | the model ran on that prompt but produced no scored answer (ungradable, or a run never graded - e.g. the deferred gforth runs) |
+| blank | never tested on that prompt |
+
+- Prompt labels come from each run's `prompt.txt`. Runs with no `prompt.txt` go in `unknown-prompt`.
+- `runs` = number of run folders the model appears in (counted by full run path, so the same run id
+  on two machines counts as two runs).
+- `prompts` = number of prompt columns with a non-blank cell. `avg` = average over all scored answers.
+
+Options: `--root <ai-results>` to scan another tree, `--out <csv>` to write elsewhere,
+`--dry-run` to report without writing.
+
+Example output:
+
+```
+runs scanned : 36
+models       : 485
+prompt cols  : 17+25, 200w-caching, reboot-plan, hypervisors, gforth-c89, gforth-6502, unknown-prompt
+written      : C:\Users\dirt\tests\catalogs\tested-matrix.csv
+```
+
+## 2. make-tests - turn the spreadsheet into a to-do list
+
+```powershell
+make-tests.bat
+```
+
+Linux/macOS: `./make-tests.sh` · `bash make-tests.mac`
+
+Reads `catalogs\tested-matrix.csv`, works out the missing tests, and writes **`run-new-tests.py`**
+(plus `run-new-tests.bat` / `.sh` / `.mac`) into `C:\Users\dirt\tests`.
+
+What it considers:
+
+- **Active prompts** = matrix columns where at least one model has a numeric score. That skips
+  `gforth-c89`, `gforth-6502` (deferred) and `unknown-prompt` automatically.
+- **Candidate models** = every model in `/api/tags` (installed) minus anything in
+  `omit-models.txt`. Removed models are never re-tested.
+- **Missing test** = a blank cell, or an installed model not in the matrix at all. A cell reading
+  `tested` counts as tested.
+
+```
+spreadsheet : C:\Users\dirt\tests\catalogs\tested-matrix.csv (485 model rows)
+active prompts: 17+25, 200w-caching, reboot-plan, hypervisors
+skipped cols: gforth-c89, gforth-6502, unknown-prompt  (no numeric score any model - deferred/unknown)
+candidate models: 242 installed (omit-models excluded)
+not tested   : 4 group(s), 523 model test(s)
+  17+25          172 model(s)
+  200w-caching   157 model(s)
+  reboot-plan     10 model(s)
+  hypervisors    184 model(s)
+written      : C:\Users\dirt\tests\run-new-tests.py
+```
+
+Options: `--matrix <csv>`, `--runs-root <ai-results>`, `--api <url>`, `--omit <file>`,
+`--out <script>`, `--dry-run`.
+
+Re-run `make-tests` after every grading batch - it overwrites `run-new-tests.py` with a fresh plan.
+Do not edit `run-new-tests.py` by hand; edit the inputs and regenerate.
+
+## 3. run-new-tests - run the missing tests
+
+```powershell
+run-new-tests.bat --dry-run      # show the plan
+run-new-tests.bat                # asks [y/N] before starting
+run-new-tests.bat --yes          # no confirmation
+run-new-tests.bat --only 17+25   # one prompt group only
+```
+
+Linux/macOS: `./run-new-tests.sh` · `bash run-new-tests.mac`
+
+It runs each prompt group through the normal benchmark runner, only for the models that are missing:
+
+- **Windows:** `powershell -File enter-prompt-models-spreadsheet-safe.ps1 -Prompt "..." -Model "a,b,..." -Yes`
+- **Linux/macOS:** `python ollama-bench.py --prompt "..." --model "a,b,..." --yes`
+
+Each group is one runner invocation. Output lands where the runner always puts it (`results\`).
+Other options: `--api <url>`, `--mode {chat,generate}`, `--num-ctx N`.
+
+If nothing is missing, it prints *"Nothing to run: every active prompt is already tested..."* and exits 0.
+
+## 4. Grade the new runs
+
+After `run-new-tests` has produced new run folders, grade them with the evaluator in the AI-Eval
+worktree (`C:\Users\dirt\projects\AI-Eval\evaluate-results.py`):
+
+```
+evaluate-results.py                    # list untested runs; pick one by number
+evaluate-results.py 3                  # write the blind eval-input.md pack + eval-key.csv
+evaluate-results.py --run <folder> --review      # step through proposals one model at a time
+evaluate-results.py --run <folder> --accept-all  # or accept every proposal
+evaluate-results.py --run <folder> --check --report
+```
+
+Each graded folder ends up with `eval-grades.csv` and `eval-report.md`. Runs whose prompt matches
+`eval-skip.txt` (the gforth/compiler work) are deferred and never offered by the picker.
+Full detail: `C:\Users\dirt\projects\AI-Eval\docs\evaluate-results.md`.
+
+## 5. update-grades - fold the new grades into grading.txt
+
+```powershell
+cd C:\Users\dirt\tests
+update-grades.bat
+update-grades.bat --dry-run
+```
+
+Linux/macOS: `./update-grades.sh` · `bash update-grades.mac`
+
+Reads every `eval-grades.csv` under `ai-results`, recomputes the ranking in
+`C:\Users\dirt\projects\results\grading.txt`, and **appends an `UPDATE LOG` entry** for each run not
+already logged. Earlier log lines are kept verbatim; running it again adds nothing.
+
+```
+grading.txt  : C:\Users\dirt\projects\results\grading.txt
+runs found   : 34 (34 already logged, 0 new)
+models       : 327 scored, 158 unscored
+grading.txt already up to date
+```
+
+A new run appends one line under `UPDATE LOG`:
+
+```
+ADDED 20261215-1542 5600/results/ollama-run-20261210-162906548-973c-outputs models=142 correct=78 incorrect=62 ungradable=2 avg=60.5
+```
+
+`grading.txt` has three sections: the full worst-to-best ranking, the same limited to models with
+3+ scored answers, and `NO SCORE AT ALL` for models that never produced a usable answer. Below the
+ranking is the append-only `UPDATE LOG`.
+
+Options: `--root <ai-results>`, `--out <grading.txt>`, `--dry-run`.
+
+`remove-omits` keeps a copy of `grading.txt` in `C:\Users\dirt\tests\` and **syncs it from the
+results worktree** whenever the worktree copy is newer (or the local one is missing), so the folder
+can be moved to another machine and still work.
+
+## 6. remove-omits - below-threshold models
+
+```powershell
+cd C:\Users\dirt\tests
+remove-omits.bat
+```
+
+Linux/macOS: `./remove-omits.sh` · `bash remove-omits.mac`  (runs `remove-low-scoring-models.py`)
+
+1. Syncs `grading.txt` from the results worktree if needed.
+2. Merges every model scoring **below 70** (`--threshold`) into `omit-models.txt` - the file is
+   **cumulative**: earlier names are never dropped, only added to. Edit the file by hand to un-list one.
+3. Deletes those names from `models-large.txt`, `models-small.txt`, `models-tiny.txt` (deletions only).
+4. Then asks what to remove:
+
+```
+What should I remove?
+  [Enter]  nothing - write omit-models.txt only
+  low      - every model scoring below 70 (asks y/N)
+  all      - the same plus every model with no usable answer
+>
+```
+
+- **Enter** - write the list, remove nothing
+- **low** - list the installed models below 70, ask `[y/N]`, uninstall them with `/api/delete`
+- **all** - same, plus every installed model that never produced a usable answer
+- anything else / EOF - *"Nothing done."*
+
+Each uninstall is verified against `/api/tags`. Ungraded models only join `omit-models.txt` when an
+`all` removal is actually confirmed. When stdin is not a terminal (piped, scripted) the prompt is
+skipped and nothing is removed.
+
+Non-interactive flags (for deliberate scripted use):
+
+| Flag | Effect |
+| --- | --- |
+| `--remove` | uninstall the listed models (still asks y/N unless `--yes`) |
+| `--yes` | skip the confirmation prompt |
+| `--include-ungraded` | also include never-answered models in the list |
+| `--threshold N` | score below which a model is omitted (default 70) |
+| `--dry-run` | write the list, never remove (default behaviour) |
+| `--no-prune` | leave the tier lists untouched |
+| `--no-sync` | do not refresh the local `grading.txt` copy |
+| `--interactive` | force the question even when stdin is not a terminal |
+| `--grading`, `--out`, `--api`, `--allow-remote` | paths and endpoint overrides |
+
+Nothing reads a model from disk here: `remove-omits` only uninstalls via Ollama's HTTP API, and
+`ollama-clean-models.py` already drops `omit-models.txt` entries (`--omit`) when building the clean
+catalog, so omitted models are not offered for download again.
+
+## One full cycle
+
+```powershell
+# Windows
+cd C:\Users\dirt\tests
+update-test.bat                      # refresh tested-matrix.csv
+make-tests.bat                       # regenerate run-new-tests from it
+run-new-tests.bat --dry-run          # inspect the plan
+run-new-tests.bat                    # run it (asks y/N)
+#   ... grade the new run folders with evaluate-results.py in AI-Eval ...
+update-grades.bat                    # fold new grades into grading.txt
+remove-omits.bat                     # update omit list, prune tier lists, optionally uninstall
+```
+
+```bash
+# Linux / macOS
+cd ~/tests
+./update-test.sh; ./make-tests.sh; ./run-new-tests.sh --dry-run
+#   ... run, grade, then:
+./update-grades.sh; ./remove-omits.sh
+```
+
+## Rules and gotchas
+
+- **Do not hand-edit the generated files.** `tested-matrix.csv` is rewritten by `update-test`, and
+  `run-new-tests.py` + its launchers are overwritten by `make-tests`. Change the inputs instead.
+- **`run-new-tests.py` is a snapshot of the plan at generation time.** After new runs are graded,
+  re-run `make-tests` to get the next batch.
+- **A fresh machine** needs `remove-omits`'s `tests` folder contents plus, for `run-new-tests`,
+  the benchmark runner files (`ollama-bench.py`, `enter-prompt-models-spreadsheet-safe.ps1`,
+  `models-*.txt`) that are already in `tests`.
+- **The deferred gforth prompts never appear in the plan** - they have no numeric scores, so they
+  are not "active" columns. Grading a new prompt type into the matrix activates it automatically.
+- **`grading.txt` lives in the results worktree** and is committed on the `results` branch; the copy
+  in `C:\Users\dirt\tests\` is synced by `remove-omits`. `update-grades` always writes the worktree
+  copy (unless `--out` says otherwise).
+- **`omit-models.txt` only grows** by design; to test a model again, delete its line.
+- **`remove-omits` running on a machine with no installed models** will say *"Nothing to remove: all
+  N listed model(s) are already uninstalled."* - that is expected, not an error.
+- The launchers `.bat` pause only when started by double-click; `NO_PAUSE=1` skips that for scripts.
+
+## Quick troubleshooting
+
+| Symptom | Cause / fix |
+| --- | --- |
+| `make-tests: spreadsheet not found` | run `update-test` first; it writes `catalogs\tested-matrix.csv` |
+| `make-tests: /api/tags` error | Ollama is not running at `http://127.0.0.1:11434` |
+| `run-new-tests` prints "Nothing to run" | every active prompt is already tested for every installed model |
+| `grading.txt not found` | run `update-grades` first, or pass `--grading <path>` |
+| `remove-omits` says *already uninstalled* | expected - the listed models were removed earlier |
+| a model is still offered for download | check it is not listed in `omit-models.txt` and re-run `remove-omits` |
+| `console window closed instantly` | the tool paused only on double-click; run it from a terminal |
