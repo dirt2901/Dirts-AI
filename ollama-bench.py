@@ -45,6 +45,7 @@ HEADER = [
     "wall_s", "prompt_eval_count", "prompt_eval_rate", "eval_count",
     "eval_rate", "size_gib", "vram_gib", "processor", "context_length",
     "parameter_size", "quantization", "response_chars", "thinking_chars",
+    "total_chars", "chars_per_second",
     "resident_after", "output_path", "notes",
 ]
 
@@ -565,7 +566,8 @@ def main(argv=None) -> int:
                     "size_gib": "", "vram_gib": "", "processor": "",
                     "context_length": "", "parameter_size": "",
                     "quantization": "", "response_chars": "",
-                    "thinking_chars": "", "resident_after": "",
+                    "thinking_chars": "", "total_chars": "",
+                    "chars_per_second": "", "resident_after": "",
                     "output_path": "", "notes": "model not installed",
                 })
             except RunError as exc:
@@ -678,6 +680,19 @@ def main(argv=None) -> int:
                 status = "error"
                 error_text = "metrics rejected: %s" % exc
 
+        # Total characters produced and the character rate over the server's
+        # whole request time. Divided by the stored total_s so the sheet's
+        # own numbers reproduce the rate; blank when there is no total_s.
+        total_chars = response_chars + thinking_chars
+        chars_per_second = ""
+        if total_s and status == "ok":
+            try:
+                seconds = float(total_s)
+            except ValueError:
+                seconds = 0.0
+            if seconds > 0:
+                chars_per_second = fmt_num(total_chars / seconds)
+
         note = ""
         if status != "ok":
             note = error_text
@@ -716,6 +731,7 @@ def main(argv=None) -> int:
                 "parameter_size": protect_cell(param_size),
                 "quantization": protect_cell(quant),
                 "response_chars": response_chars, "thinking_chars": thinking_chars,
+                "total_chars": total_chars, "chars_per_second": chars_per_second,
                 "resident_after": resident_value,
                 "output_path": protect_cell(output_path),
                 "notes": protect_cell(note),

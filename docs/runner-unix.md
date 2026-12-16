@@ -28,7 +28,7 @@ working directory, so a launcher and a manual call behave the same.
 
 ## Reading the file, in order
 
-1. **`HEADER`** — the 27 column names, in order. Rows are written by looking each
+1. **`HEADER`** — the 29 column names, in order. Rows are written by looking each
    name up in this list, so a column cannot silently shift; a row missing a field
    is an internal error, not a malformed CSV.
 2. **`_NoRedirect` / `OPENER`** — one HTTP opener for the whole run, built with an

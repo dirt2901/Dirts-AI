@@ -27,7 +27,7 @@ Three platforms, one contract:
 | Linux | `.sh` | `ollama-bench.py` (Python 3.7+) |
 | macOS | `.mac` | `ollama-bench.py` (Python 3.7+) |
 
-Both runners read the same list files, write the same 27 CSV columns, use the same
+Both runners read the same list files, write the same 29 CSV columns, use the same
 file names and the same exit codes. Step-by-step explanations of every file are in
 [`docs/README.md`](docs/README.md).
 
@@ -339,11 +339,14 @@ verified, a row did not reach the CSV, or the run stopped before starting
 - `prompt_eval_count`, `prompt_eval_rate`, `eval_count`, `eval_rate`
 - `size_gib`, `vram_gib`, `processor`, `context_length`
 - `parameter_size`, `quantization`
-- `response_chars`, `thinking_chars`, `resident_after`, `output_path`, `notes`
+- `response_chars`, `thinking_chars`, `total_chars`, `chars_per_second`, `resident_after`, `output_path`, `notes`
 
 `status` is `ok` or `error` for a run, `not_installed` when the name was absent
 from `/api/tags`. `request_mode` is `Chat` or `Generate`. Durations are converted
 to seconds from the response's nanosecond fields; rates stay in tokens/second.
+`total_chars` is `response_chars + thinking_chars`, and `chars_per_second` is
+`total_chars / total_s` (both empty on a `not_installed` row; the rate is empty
+whenever `total_s` is empty or zero).
 `resident_after` is `no`, `yes`, or `unknown` — `unknown` means `/api/ps` could
 not be read, or its answer was not a valid list of named entries, so the unload is
 not proven; both `yes` and `unknown` stop the run and force exit 1. Rows with

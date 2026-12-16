@@ -4,7 +4,7 @@ Four artifacts, all inside the `results/` subfolder next to the runner (created 
 
 | File | Contents |
 | --- | --- |
-| `results/ollama-run-<runid>.csv` | one row per model reached, 27 columns |
+| `results/ollama-run-<runid>.csv` | one row per model reached, 29 columns |
 | `results/ollama-run-<runid>.done` | completion or stop marker, counters, endpoint, prompt length + fingerprint |
 | `results/ollama-run-<runid>-failed.txt` | one line per problem: failed run, still-resident model, unverified unload, row not written, not-installed name |
 | `results/ollama-run-<runid>-outputs/` | `prompt.txt` (the prompt), and `<index>-<model>.txt` per model: thinking text and answer, kept separate |
@@ -93,7 +93,7 @@ A failed row shows the server's error instead of a line of empty measurements:
 The error is flattened to one line and truncated at 110 characters; the full text
 stays in the CSV `notes` column and the `-failed.txt` list.
 
-## The 27 CSV columns
+## The 29 CSV columns
 
 | Column | Meaning | Source |
 | --- | --- | --- |
@@ -121,6 +121,8 @@ stays in the CSV `notes` column and the `-failed.txt` list.
 | `quantization` | e.g. `Q4_K_M` | `/api/ps` `details` |
 | `response_chars` | answer length | reply text |
 | `thinking_chars` | thinking length, kept separate | reply text |
+| `total_chars` | `response_chars` + `thinking_chars` | computed from the two above |
+| `chars_per_second` | `total_chars` / `total_s`; blank when `total_s` is empty (errors, not installed) | computed from the two columns |
 | `resident_after` | `no`, `yes`, `unknown` after the unload attempt | `/api/ps` polling |
 | `output_path` | where the reply text was saved; **blank when no reply file exists** | generated |
 | `notes` | error text, `metrics rejected: …`, unload problems | run outcome |

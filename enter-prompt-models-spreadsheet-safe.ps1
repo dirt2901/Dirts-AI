@@ -607,6 +607,7 @@ foreach ($item in $plan) {
                 prompt_eval_count = ''; prompt_eval_rate = ''; eval_count = ''; eval_rate = ''
                 size_gib = ''; vram_gib = ''; processor = ''; context_length = ''
                 parameter_size = ''; quantization = ''; response_chars = ''; thinking_chars = ''
+                total_chars = ''; chars_per_second = ''
                 resident_after = ''; output_path = ''; notes = 'model not installed'
             })
         } catch {
@@ -728,6 +729,18 @@ foreach ($item in $plan) {
         }
     }
 
+    # Total characters produced and the character rate over the server's whole
+    # request time. Divided by the stored total_s so the sheet's own numbers
+    # reproduce the rate; blank when there is no total_s.
+    $totalChars = [long]$responseChars + [long]$thinkingChars
+    $charsPerSecond = ''
+    if ($status -eq 'ok' -and $totalS -ne '') {
+        $totalSeconds = [double]$totalS
+        if ($totalSeconds -gt 0) {
+            $charsPerSecond = Format-Num ($totalChars / $totalSeconds) '0.00'
+        }
+    }
+
     $note = ''
     if ($status -ne 'ok') { $note = $errorText }
     if ($replyError) { $note = ($note + ' ' + $replyError).Trim() }
@@ -762,6 +775,7 @@ foreach ($item in $plan) {
             context_length = $contextLength; parameter_size = (Protect-Cell $paramSize)
             quantization = (Protect-Cell $quant)
             response_chars = $responseChars; thinking_chars = $thinkingChars
+            total_chars = $totalChars; chars_per_second = $charsPerSecond
             resident_after = $residentValue; output_path = (Protect-Cell $outputPath); notes = (Protect-Cell $note)
         })
     } catch {
