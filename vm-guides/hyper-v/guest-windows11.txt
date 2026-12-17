@@ -1,210 +1,261 @@
 WINDOWS 11 GUEST ON HYPER-V - STEP BY STEP
 ==========================================
-Host: Windows 11 Pro 26H2, Ryzen 9 7940HS 8C/16T, 91.8 GB RAM, 2.1 TB free on C:
-Guest: Windows 11 x64
-Time: about 20 minutes, mostly Windows setup.
+REVISED 2026-12-16 - this now documents the configuration that actually installed
+Windows 11 on this machine to a logged-in desktop with no errors.
 
-PREREQUISITES
--------------
-  1. Hyper-V enabled and the machine rebooted. Run enable-hyperv.bat, then reboot.
-     Verify:
-         Get-VM
-     An empty table means the service is running correctly.
-  2. The ISO in place:  C:\ISOs\Win11_24H2_x64.iso
-     Download the x64 ISO, not Arm64. See where-to-put-isos.txt.
-  3. A Windows 11 licence. Hyper-V does not include one, and a VM needs its own.
+Host: Windows 11 Pro 26H2 (build 26300), Ryzen 9 7940HS 8C/16T, 91.8 GB RAM,
+      2.1 TB free on C:, Radeon 780M (no discrete GPU).
+Guest: Windows 11 x64.
+Run PowerShell commands in an ADMIN PowerShell ("Run as administrator") - Hyper-V
+cmdlets refuse a normal shell with "You do not have the required permission".
 
 
---------------------------------------------------------------------
-ROUTE A - BY HAND IN HYPER-V MANAGER (recommended the first time)
---------------------------------------------------------------------
+THE WORKING CONFIGURATION AT A GLANCE
+-------------------------------------
+  VM name              Win11
+  Disk                 C:\VMs\Win11\Win11.vhdx, 80 GB (disk at C:\VMs\Win11)
+  Generation           2
+  vCPUs                4
+  Memory               8 GB startup, dynamic 4 GB - 16 GB
+  Secure Boot          On, template MicrosoftWindows
+  vTPM                 Enabled (Set-VMKeyProtector then Enable-VMTPM, in that order)
+  Boot order           DVD first, hard disk second - set explicitly with
+                       Set-VMFirmware -BootOrder $dvd, $hd
+  Automatic checkpoints  Disabled (Set-VM ... -AutomaticCheckpointsEnabled $false)
+  Network during install  NONE: 0 adapters (Remove-VMNetworkAdapter after New-VM)
+  Install ISO          C:\ISOs\Win11_Silent_x64.iso (see ISO REQUIREMENTS below)
+  After install        Checkpoint-VM -CheckpointName "Clean install", then
+                       Set-VMDvdDrive -Path $null to detach the ISO, then
+                       Add-VMNetworkAdapter -Name Ethernet -SwitchName "Default Switch"
 
-STEP 1  Open Hyper-V Manager
-        Start menu > "Hyper-V Manager". The left pane lists this machine.
+  Why those details matter (all learned the hard way on this machine):
+  - New-VM WITHOUT -SwitchName still creates one UNCONNECTED adapter. If you want
+    zero network hardware, run Remove-VMNetworkAdapter -VMName Win11 afterwards.
+  - -FirstBootDevice did not reliably reorder the firmware list. -BootOrder
+    $dvd, $hd did; verify with (Get-VMFirmware -VMName Win11).BootOrder.
+  - Set-VMKeyProtector must run before Enable-VMTPM or the vTPM enable fails.
 
-STEP 2  New > Virtual Machine
-        This opens the New Virtual Machine wizard. Click Next.
 
-STEP 3  Name and location
-        Name: Win11
-        Tick "Store the virtual machine in a different location" and use
-        C:\VMs\Win11 - keeps VM files away from the default ProgramData path and
-        away from this git repo.
-        Next.
+ISO REQUIREMENTS
+----------------
+  Put the ISO in C:\ISOs (see where-to-put-isos.txt). It must be the x64 image.
 
-STEP 4  Generation
-        Choose Generation 2. This is not optional for Windows 11: Gen 2 gives you
-        UEFI, Secure Boot and a vTPM, which are exactly the three things Setup checks.
-        Next.
+  Secure Boot is On, so the ISO's UEFI boot loader must be validly signed. A bad
+  copy fails with "Boot loader failed" the moment the firmware tries the DVD.
+  Quick check on a mounted ISO:
+      Get-AuthenticodeSignature -FilePath "<dvd>:\efi\boot\bootx64.efi"
+  Status must be Valid and the signer "CN=Microsoft Windows, O=Microsoft
+  Corporation...". A real example of the failure: an earlier
+  Windows11_Client_x64_en-us_26300_9457.iso on this machine had an UNSIGNED
+  bootx64.efi (Status=UnknownError, no signer) and failed every boot despite
+  looking like a complete 8.4 GB volume. Re-download or rebuild; do not debug
+  the VM for this.
 
-STEP 5  Memory
-        Startup memory: 8192 MB.
-        Leave "Use Dynamic Memory" ticked. Next.
-
-STEP 6  Networking
-        Connection: **Not Connected**.
-        The guest is deliberately created with no network. It installs fully offline
-        and cannot reach your LAN, the internet or Tailscale. You enable networking
-        after the install - see the section at the bottom of this file.
-        Do not pick Default Switch here, and do not create an External switch.
-
-STEP 7  Virtual hard disk
-        Name: Win11.vhdx
-        Location: C:\VMs\Win11
-        Size: 80 GB (64 is the minimum; 80 leaves room for updates). The file only
-        grows as used, so 80 GB does not cost 80 GB today. Next.
-
-STEP 8  Installation options
-        "Install an operating system from a bootable CD/DVD-ROM"
-        Image file: C:\ISOs\Win11_24H2_x64.iso
-        Next > Finish.
-
-STEP 9  THE STEP EVERYONE MISSES - enable the vTPM
-        Right-click the VM > Settings > Security.
-          - Tick "Enable Secure Boot", template "Microsoft Windows"
-          - Tick "Enable Trusted Platform Module"
-        Without the TPM, Windows Setup stops at "This PC can't run Windows 11"
-        and offers no useful detail. This is the number one first-VM failure.
-
-STEP 10 Start and install
-        Right-click the VM > Connect. Then Start (green button).
-        When "Press any key to boot from CD or DVD" appears, press a key
-        immediately. If you miss it, use Action > Ctrl+Alt+Delete or restart the VM.
-
-STEP 11 Windows Setup
-        Language > Install now > "I don't have a product key" (if you plan to activate
-        later) > Windows 11 Pro > Custom install > select the single 80 GB disk.
-        The disk is unallocated; Setup partitions it. Let it.
-
-        OFFLINE OOBE - this is the one thing that changes without a network:
-        Setup stops at "Let's connect you to a network" and recent builds have removed
-        the "I don't have internet" link. Get past it with a local account:
-            Shift + F10                 (command prompt appears in Setup)
-            start ms-cxh:localonly
-        Fill in the local account form, continue, finish Setup. You can attach a
-        Microsoft account later if you want one.
-
-STEP 12 First boot
-        Setup reboots a few times. The VM window may briefly show "no boot device"
-        between phases - that is normal for Gen 2.
-
-STEP 13 Integration services
-        Nothing to install. Windows guests get the Hyper-V integration services from
-        Windows Update. Check in the guest: Device Manager should show no unknown
-        devices after the first update round.
-
-STEP 14 Enhanced Session Mode (optional, recommended)
-        In the VM window toolbar, click "Enhanced Session".
-        This switches to RDP-based redirection: clipboard, audio, drive sharing,
-        resizable window, better mouse. It requires the guest to have networking
-        and a reachable login, so do it after Windows is set up.
-        Toolbar > Enhanced Session > ask for credentials > connect.
-
-STEP 15 Verify it is actually good
-        In the guest: Task Manager > Performance. 8 GB and 4 vCPUs should be
-        visible, and the CPU graph should respond instantly to load.
-        If the desktop feels sluggish that is the no-GPU limitation on this machine,
-        not a misconfiguration - there is no discrete GPU to pass through.
+  Two kinds of working media:
+  - Standard official Windows 11 media: boots, but the DVD asks "Press any key to
+    boot from CD or DVD" within a few seconds. In a VMConnect window hold the
+    spacebar while clicking Start (or tap a key immediately when the prompt
+    appears); miss it and the VM drops to the UEFI shell / boot failure.
+  - Custom media built as an ISO with the noprompt EFI image, e.g. the working
+    Win11_Silent_x64.iso on this machine: built with oscdimg
+      -bootdata:2#p0,e,b<src>\boot\etfsboot.com#pEF,e,b<src>\efi\microsoft\boot\efisys_noprompt.bin
+    so there is NO key prompt - click Start and Setup loads straight away.
+    (Built from the silent install volume that was prepared as D:; verify the
+    boot file signature is Valid before relying on it.)
 
 
 --------------------------------------------------------------------
-ROUTE B - POWERSHELL, ONCE YOU KNOW WHAT YOU ARE DOING
+ROUTE A - POWERSHELL: THE CONFIGURATION THAT WORKED
 --------------------------------------------------------------------
 
-  Run in an ADMIN PowerShell. Adjust the ISO name and paths:
+STEP 1  Create the folder and the VM
+        Open an ADMIN PowerShell:
 
-    # NOTE: no -SwitchName. No switch means no network adapter, which is the
-    # deliberate default. Add one later (see ENABLING NETWORKING below).
-    New-VM -Name Win11 `
-      -Generation 2 `
-      -MemoryStartupBytes 8GB `
-      -NewVHDPath C:\VMs\Win11\Win11.vhdx `
-      -NewVHDSizeBytes 80GB
+    New-Item -ItemType Directory -Path C:\VMs\Win11 -Force | Out-Null
+    New-VM -Name Win11 -Generation 2 -MemoryStartupBytes 8GB `
+      -NewVHDPath C:\VMs\Win11\Win11.vhdx -NewVHDSizeBytes 80GB
 
-    Set-VM -Name Win11 -ProcessorCount 4
+        Note: no -SwitchName. Even so, New-VM creates an unconnected adapter;
+        the next line removes it so the guest has NO network hardware at all.
+
+    Remove-VMNetworkAdapter -VMName Win11
+
+STEP 2  CPU, memory and checkpoint policy
+
+    Set-VM -Name Win11 -ProcessorCount 4 -AutomaticCheckpointsEnabled $false
     Set-VMMemory -VMName Win11 -DynamicMemoryEnabled $true `
       -MinimumBytes 4GB -StartupBytes 8GB -MaximumBytes 16GB
+
+STEP 3  Secure Boot and the vTPM
+        Order matters: the key protector first, then the TPM.
 
     Set-VMFirmware -VMName Win11 -EnableSecureBoot On `
       -SecureBootTemplate MicrosoftWindows
     Set-VMKeyProtector -VMName Win11 -NewLocalKeyProtector
     Enable-VMTPM -VMName Win11
 
-    Add-VMDvdDrive -VMName Win11 -Path C:\ISOs\Win11_24H2_x64.iso
+STEP 4  Attach the ISO and put the DVD first in the boot order
+
+    Add-VMDvdDrive -VMName Win11 -Path C:\ISOs\Win11_Silent_x64.iso
     $dvd = Get-VMDvdDrive -VMName Win11
-    Set-VMFirmware -VMName Win11 -FirstBootDevice $dvd
+    $hd  = Get-VMHardDiskDrive -VMName Win11
+    Set-VMFirmware -VMName Win11 -BootOrder $dvd, $hd
+
+STEP 5  Verify BEFORE starting (VM is still Off)
+
+    $vm = Get-VM -Name Win11
+    $fw = Get-VMFirmware -VMName Win11
+    "State=$($vm.State) Gen=$($vm.Generation) CPUs=$($vm.ProcessorCount) AutoChk=$($vm.AutomaticCheckpointsEnabled)"
+    "SecureBoot=$($fw.SecureBoot) Template=$($fw.SecureBootTemplate)"
+    "TPM=$((Get-VMSecurity -VMName Win11).TpmEnabled)"
+    "DVD=$((Get-VMDvdDrive -VMName Win11).Path)"
+    "NICs=$(@(Get-VMNetworkAdapter -VMName Win11 -ErrorAction SilentlyContinue).Count)  (0 = offline)"
+    "AutoCheckpoints: $((Get-VM -Name Win11).AutomaticCheckpointsEnabled)"
+
+        Expected: State=Off, Gen=2, CPUs=4, SecureBoot=On MicrosoftWindows,
+        TPM=True, AutoCheckpoints=False, NICs=0, DVD = your ISO.
+
+STEP 6  Start it and connect
 
     Start-VM -Name Win11
     vmconnect.exe localhost Win11
 
-  The three lines that matter are the Secure Boot template, the key protector and
-  Enable-VMTPM. Without the key protector, Enable-VMTPM fails - the vTPM is
-  encrypted with it.
+        With the noprompt ISO, Setup loads with no key press. With standard
+        official media, hold spacebar while clicking Start (see ISO REQUIREMENTS).
+
+STEP 7  Install Windows 11
+        Follow Setup to the desktop. The working install on this machine used
+        Win11_Silent_x64.iso, had ZERO network adapters the whole time, and
+        finished with no errors at a logged-in desktop.
+
+        If you are using STANDARD retail media instead, see the OOBE section
+        below - current media requires a network at OOBE, or you will sit on
+        "Let's connect you to a network".
+
+STEP 8  After the install: checkpoint, detach the ISO
+        In an ADMIN PowerShell, with the guest at the desktop:
+
+    Checkpoint-VM -Name Win11 -CheckpointName "Clean install"
+    Start-Sleep -Seconds 2
+    Get-VMCheckpoint -VMName Win11 | Select-Object Name, CheckpointType, CreationTime
+
+    Set-VMDvdDrive -VMName Win11 -Path $null
+    (Get-VMDvdDrive -VMName Win11).Path        # should print nothing (empty)
+
+        Checkpoint-VM works on the running VM and captures the desktop state
+        ("Clean install", Standard, Saved). Set-VMDvdDrive -Path $null works
+        while the VM is running; check the path afterwards.
+
+STEP 9  Enable networking, when you want it
+        The VM was installed offline. Turning networking on is one hot-add
+        command, no reboot needed:
+
+    Add-VMNetworkAdapter -VMName Win11 -Name Ethernet -SwitchName "Default Switch"
+    Start-Sleep -Seconds 3
+    Get-VMNetworkAdapter -VMName Win11 | Select-Object Name, SwitchName, Status, IPAddresses
+
+        The guest picks up a NAT address on the Default Switch (in the worked
+        example 172.22.142.180 - an address in 172.22.0.0/16 is normal).
+        Turn it off again, reversibly:
+
+    Disconnect-VMNetworkAdapter -VMName Win11          # keeps adapter, no link
+
+        or remove it entirely:
+    Remove-VMNetworkAdapter -VMName Win11 -Name Ethernet
+
+        The "Clean install" checkpoint was taken BEFORE the adapter was added,
+        so restoring it returns the clean, offline guest.
 
 
 --------------------------------------------------------------------
-ENABLING NETWORKING - AFTER THE GUEST IS INSTALLED
+OOBE - WHAT HAPPENS WITH STANDARD MEDIA
 --------------------------------------------------------------------
-  The VM you just built has no network adapter. Everything below is a deliberate
-  choice you make, not something that was on by default.
+  The working install above used custom silent media that handles OOBE itself
+  (its install.wim/boot.wim were modified for it; there is no autounattend.xml
+  at the media root). The guest went to the desktop logged in, offline.
 
-  Check the current state:
-
-      Get-VMNetworkAdapter -VMName Win11 | Select-Object Name,SwitchName,Status
-
-  Nothing returned, or an empty SwitchName, means the guest is offline. Inside the
-  guest, `ipconfig` shows loopback only. That is correct.
-
-  Turn networking on (NAT - guest reaches out, your LAN cannot reach in):
-
-      Add-VMNetworkAdapter -VMName Win11 -Name Ethernet -SwitchName "Default Switch"
-
-  If an adapter already exists and is merely disconnected:
-
-      Connect-VMNetworkAdapter -VMName Win11 -SwitchName "Default Switch"
-
-  Turn it back off, reversibly:
-
-      Disconnect-VMNetworkAdapter -VMName Win11
-
-  Or remove it for good:
-
-      Remove-VMNetworkAdapter -VMName Win11 -Name Ethernet
-
-  In the GUI: Settings > Network Adapter > Virtual switch: "Default Switch" to
-  enable, "Not connected" to disable. If the VM has no Network Adapter device at
-  all, Settings > Add Hardware > Network Adapter.
-
-  After enabling, in the guest: Windows Update, then activation. Offline installs
-  cannot activate during Setup, so expect "Windows is not activated" until you do.
-
-  Recommended order: install fully offline -> take a checkpoint of that clean
-  offline state -> enable networking -> update and activate -> take a second
-  checkpoint. Now you can return to either state at will.
+  With STANDARD retail Windows 11 media (24H2 / 25H2 / 26H2) expect this:
+  - Offline, Setup stops at "Let's connect you to a network". There is no
+    "I don't have internet" choice on current builds.
+  - The old shortcuts are REMOVED on current builds (as of Dec 2026):
+        OOBE\BYPASSNRO          - gone / not found
+        start ms-cxh:localonly  - removed or ignored; runs nothing useful
+    Microsoft announced these removals in late-2025 Insider builds and they have
+    propagated into release media. Do not plan around them.
+  - Two real ways through:
+      a) Attach networking at the OOBE screen (hot-add works while running):
+             Add-VMNetworkAdapter -VMName Win11 -Name Ethernet -SwitchName "Default Switch"
+         The network screen then shows Ethernet and enables Next. At the
+         Microsoft-account sign-in page, on Windows 11 Pro click
+         "Sign-in options" > "Domain join instead" to create a local account.
+         Finish, then disconnect networking again if you want it off.
+      b) Use a prepared install image/answer file that handles OOBE (the route
+         used for this machine's working Win11_Silent_x64.iso).
 
 
-TROUBLESHOOTING
----------------
-  "This PC can't run Windows 11"
-      vTPM or Secure Boot is off. Settings > Security. Both must be ticked.
-      Do not use the LabConfig registry bypass on a machine you care about.
-
-  Boots to a UEFI shell or "no bootable device"
-      The ISO is not attached, or the boot order points at the disk. Check
-      Get-VMDvdDrive -VMName Win11. Press a key at the boot prompt.
-
-  VM starts but setup cannot see a disk
-      The VHDX was never attached. Settings > SCSI Controller > Hard Drive.
-
-  Very slow desktop, no 3D
-      Expected. No GPU is available to guests on this machine.
-
-  Cannot copy/paste between host and guest
-      Use Enhanced Session Mode, not basic connection.
+--------------------------------------------------------------------
+ROUTE B - GUI NOTES (Hyper-V Manager)
+--------------------------------------------------------------------
+  The PowerShell route above is authoritative. If you prefer the wizard:
+  - New > Virtual Machine > Generation 2 > 8192 MB, Dynamic Memory on.
+  - Configure Networking: "Not Connected". The wizard still creates an adapter;
+    after Finish, Settings > Network Adapter > Remove to have none.
+  - Disk 80 GB. Installation options: bootable CD/DVD-ROM -> your ISO.
+  - After Finish, BEFORE starting: Settings > Security > tick "Enable Secure
+    Boot" (Microsoft Windows template) and "Enable Trusted Platform Module".
+  - Settings > Checkpoints > untick "Enable automatic checkpoints".
+  - Settings > Firmware: make sure DVD Drive is above Hard Drive.
+  - Start > Connect. With standard media hold spacebar while clicking Start.
 
 
+--------------------------------------------------------------------
+TROUBLESHOOTING (all of these were actually hit on this machine)
+--------------------------------------------------------------------
+  Get-VM says "You do not have the required permission"
+      You are in a normal PowerShell. Use an admin one.
+
+  "Boot loader failed" after the DVD attempt
+      Secure Boot rejected the ISO's boot loader. Check the mounted ISO with
+      Get-AuthenticodeSignature on \efi\boot\bootx64.efi - it must be Valid and
+      signed by Microsoft Windows. An unsigned/corrupt bootx64.efi on a fake-
+      looking complete ISO was the cause here. Use verified signed media.
+
+  Drops to UEFI shell or "no bootable device" with nothing on screen
+      The "Press any key" prompt timed out (standard media), or the DVD is not
+      first in boot order. Check:
+          (Get-VMDvdDrive -VMName Win11).Path
+          (Get-VMFirmware -VMName Win11).BootOrder
+      Re-apply Set-VMFirmware -VMName Win11 -BootOrder $dvd, $hd. With standard
+      media, hold spacebar in VMConnect as you click Start.
+
+  "This PC can't run Windows 11" in Setup
+      vTPM or Secure Boot is off. Re-run Set-VMKeyProtector -NewLocalKeyProtector
+      then Enable-VMTPM while the VM is Off. Do not use Registry bypasses.
+
+  Setup cannot see a disk
+      The VHDX is not attached: Get-VMHardDiskDrive -VMName Win11.
+
+  OOBE stuck on "Let's connect you to a network"
+      Expected for offline standard media - see the OOBE section above.
+
+  VMConnect window appears then closes, or "Remote connection failed"
+      If a script launched VMConnect, the window dies with the parent shell
+      when that shell ends. Open Hyper-V Manager yourself, or start VMConnect
+      from your own admin terminal: vmconnect.exe localhost Win11.
+
+  Desktop is sluggish / no 3D
+      Expected: Radeon 780M is the only GPU and there is no GPU passthrough or
+      GPU-P for it on this machine. The guest is CPU-only.
+
+  Copy/paste between host and guest does not work
+      Use Enhanced Session Mode (VMConnect toolbar; RDP-based), not the basic
+      console. It needs the guest network stack and a reachable login.
+
+
+--------------------------------------------------------------------
 UNINSTALL
----------
+--------------------------------------------------------------------
+  In an admin PowerShell:
     Stop-VM -Name Win11 -TurnOff
     Remove-VM -Name Win11 -Force
     Remove-Item C:\VMs\Win11 -Recurse -Force
