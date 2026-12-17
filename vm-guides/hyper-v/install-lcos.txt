@@ -1,0 +1,173 @@
+LCOS ON HYPER-V - INSTALL NOTES
+===============================
+Written 2026-12-16 after a successful install of LCOS 1.0.2 on this machine.
+
+Host : Windows 11 Pro 26H2 (build 26300), Ryzen 9 7940HS 8C/16T, 91.8 GB RAM,
+       Radeon 780M (no discrete GPU), Hyper-V enabled.
+Guest: LCOS 1.0.2 - the Lunduke Computer Operating System. Devuan-based
+       (Debian without systemd), Xfce desktop, custom kernel 7.2.15-lunduke.
+Result: installed to C:\VMs\Linux\Linux.vhdx; checkpoint "Clean install" taken;
+       ISO detached; VM shut down. 7.07 GB on disk.
+
+
+WORKING VM CONFIGURATION
+------------------------
+  VM name                Linux
+  Disk                   C:\VMs\Linux\Linux.vhdx, 80 GB (dynamic)
+  Generation             2
+  vCPUs                  4
+  Memory                 8 GB startup, dynamic 2 GB min / 16 GB max
+  Secure Boot            OFF   (LCOS kernel is unsigned - see below)
+  Secure Boot template   MicrosoftUEFICertificateAuthority (irrelevant while off)
+  Automatic checkpoints  Disabled
+  Boot ISO               C:\ISOs\lcos-102.iso (DVD first, disk second)
+  Network                1 adapter, "Network Adapter", attached to "Default Switch"
+                         from creation (New-VM ... -SwitchName 'Default Switch')
+  vTPM                   not enabled (not needed for Linux)
+
+
+THE THREE THINGS THAT MATTER (all were hit on this machine)
+-----------------------------------------------------------
+1. VERIFY THE ISO HASH BEFORE BOOTING.
+
+   The copy originally in C:\ISOs was corrupt: same size as the official asset
+   (1,557,233,664 bytes, 1.45 GB) but different bytes. Its /live/vmlinuz
+   (17,253,376 bytes) contained garbage - no "HdrS" bzImage header at 0x202 and no
+   "Linux version" string. GRUB failed with:
+
+       error: invalid magic number.
+       error: you need to load the kernel first.
+
+   That message means the kernel file is not a valid kernel image - check the ISO,
+   not the VM.
+
+   Official release (GitHub BryanLunduke/LCOS, release 1.0.2):
+       https://github.com/BryanLunduke/LCOS/releases/download/1.0.2/lcos-102.iso
+       size   1,557,233,664 bytes
+       SHA256 85eb81b2b4eafb7654cfc4648e0dbf9cae69454ca16f8cfce318c060616699c2
+   The corrupt local copy hashed to d7f7dab8...36ee. It was replaced with a fresh
+   download that matched the published digest.
+
+   Check yours (PowerShell):
+       (Get-FileHash C:\ISOs\lcos-102.iso -Algorithm SHA256).Hash.ToLower()
+
+2. SECURE BOOT MUST BE OFF.
+
+   The LCOS FAQ says so, and the failure is visible: with Secure Boot On
+   (template MicrosoftUEFICertificateAuthority - the Debian shim and GRUB are
+   validly signed) the boot stops with:
+
+       Bad shim signature
+       you need to load the kernel first
+
+   because the LCOS kernel itself is not signed for Secure Boot. Fix while the VM
+   is off or on (applies at next boot):
+
+       Set-VMFirmware -VMName Linux -EnableSecureBoot Off
+
+3. LIVE SESSION DETAILS (from the ISO's GRUB config).
+
+   GRUB menu entries:
+       Live system (amd64)              <- default
+       LCOS (safe graphics)
+       Live system (amd64 fail-safe mode)
+   Live session login baked into grub.cfg: username "lcos", password "live",
+   hostname "LCOS". The owner ran the LCOS installer from the live session; it
+   installed to the 80 GB virtual disk.
+
+
+COMMANDS USED TO BUILD THE VM (elevated PowerShell)
+--------------------------------------------------
+    New-Item -ItemType Directory -Path C:\VMs\Linux -Force | Out-Null
+    New-VM -Name Linux -Generation 2 -MemoryStartupBytes 8GB `
+      -NewVHDPath C:\VMs\Linux\Linux.vhdx -NewVHDSizeBytes 80GB `
+      -SwitchName 'Default Switch'
+    Set-VM -Name Linux -ProcessorCount 4 -AutomaticCheckpointsEnabled $false
+    Set-VMMemory -VMName Linux -DynamicMemoryEnabled $true `
+      -MinimumBytes 2GB -StartupBytes 8GB -MaximumBytes 16GB
+    Set-VMFirmware -VMName Linux -EnableSecureBoot Off
+    Add-VMDvdDrive -VMName Linux -Path C:\ISOs\lcos-102.iso
+    $dvd = Get-VMDvdDrive -VMName Linux
+    $hd  = Get-VMHardDiskDrive -VMName Linux
+    Set-VMFirmware -VMName Linux -BootOrder $dvd, $hd
+    Start-VM -Name Linux
+    vmconnect.exe localhost Linux
+
+
+AFTER THE INSTALL (already done on this VM)
+-------------------------------------------
+    Checkpoint-VM -Name Linux -CheckpointName "Clean install"
+    Set-VMDvdDrive -VMName Linux -Path $null
+
+  Checkpoint "Clean install" was taken while the VM was running (Standard, Saved;
+  Created 2026-12-16 20:55:48) - it captures the installed desktop state. The ISO
+  was then detached online; verify with:
+
+      (Get-VMDvdDrive -VMName Linux).Path        # prints nothing when detached
+
+  Set-VMDvdDrive -Path $null works on a running VM, but a Get right after the call
+  can still show the old path for a moment - re-read after a second before
+  concluding it failed.
+
+  The VM was then shut down gracefully (Stop-VM without -TurnOff).
+
+
+CURRENT STATE (verified 2026-12-16 20:55)
+-----------------------------------------
+  State            Off
+  Generation       2, 4 vCPU, AutomaticCheckpoints False
+  Secure Boot      Off
+  DVD path         empty (detached)
+  NIC              "Network Adapter" -> Default Switch (was NAT 172.22.x.x while running)
+  Checkpoints      1: "Clean install", Standard, Saved, 2026-12-16 20:55:48
+  Disk             C:\VMs\Linux\Linux.vhdx, 7.07 GB on disk of 80 GB virtual
+
+
+DAY-TO-DAY
+----------
+  Start:      Start-VM -Name Linux ; vmconnect.exe localhost Linux
+  Checkpoint: Checkpoint-VM -Name Linux -CheckpointName "<name>"
+              Get-VMCheckpoint -VMName Linux
+  Restore:    Restore-VMCheckpoint -VMName Linux -Name "Clean install" -Confirm:$false
+  Stop:       Stop-VM -Name Linux            (graceful request via integration services)
+  Network off: Disconnect-VMNetworkAdapter -VMName Linux     (reversible)
+  Network on:  Connect-VMNetworkAdapter -VMName Linux -SwitchName "Default Switch"
+
+  The Default Switch is NAT (172.22.0.0/16). Guests can reach out; your LAN and
+  Tailscale cannot reach in until you use a different switch or port forwarding.
+
+
+TROUBLESHOOTING QUICK LIST
+--------------------------
+  "invalid magic number" + "you need to load the kernel first"
+      Corrupt or truncated ISO (verify SHA-256) - or you are booting a file that is
+      not a kernel. Re-download and re-check the hash before retrying.
+
+  "Bad shim signature" + "you need to load the kernel first"
+      Secure Boot is On with unsigned kernel. Set-VMFirmware -VMName Linux
+      -EnableSecureBoot Off.
+
+  Boots to UEFI shell / nothing
+      DVD is not first in boot order, or the ISO is not attached:
+          (Get-VMDvdDrive -VMName Linux).Path
+          (Get-VMFirmware -VMName Linux).BootOrder
+      Re-apply Set-VMFirmware -VMName Linux -BootOrder $dvd, $hd.
+
+  VMConnect window closes immediately after a script launches it
+      Launch VMConnect from your own admin terminal: vmconnect.exe localhost Linux
+
+  PS cmdlets denied - "You do not have the required permission"
+      Use an elevated PowerShell.
+
+  No network in guest
+      Check the adapter is on a switch:
+          Get-VMNetworkAdapter -VMName Linux | Select Name,SwitchName,IPAddresses
+      Default Switch NAT will hand out 172.22.x.x once the guest is up.
+
+
+UNINSTALL
+---------
+    Stop-VM -Name Linux -TurnOff
+    Remove-VM -Name Linux -Force
+    Remove-Item C:\VMs\Linux -Recurse -Force
+    # keep C:\ISOs\lcos-102.iso if you may reinstall; the checkpoint goes with the VM.
