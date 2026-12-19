@@ -89,7 +89,10 @@
         failed), or RUN STOPPED EARLY. The console and the .done marker print the
         same line, and a failed row shows the server's error, not empty timings.
       * Exit 0 therefore means: every model reached, every row written, every
-        unload verified. Anything else exits 1 and says which.
+        unload verified, and the .done marker written. Anything else exits 1 and
+        says which. If the results folder vanishes during a run it is recreated
+        for the .done and failed-list writes; a marker that still cannot be
+        written is reported plainly (no unhandled exception) and exits 1.
 
 .PARAMETER Prompt
     The prompt. If omitted you are asked for it.
@@ -585,8 +588,16 @@ $stopReason = ''
 
 function Add-Failure([string]$text) {
     # The failed list is a convenience; a write error there must not end the run.
-    try { Add-Content -LiteralPath $failedFile -Value $text }
-    catch { Write-Warning "Could not append to $failedFile : $($_.Exception.Message)" }
+    # If the results folder vanished during the run, recreate it first so the
+    # note still lands beside the other run files.
+    try {
+        if (-not (Test-Path -LiteralPath $resultsDir)) {
+            New-Item -ItemType Directory -Path $resultsDir -Force -ErrorAction Stop | Out-Null
+        }
+        Add-Content -LiteralPath $failedFile -Value $text
+    } catch {
+        Write-Warning "Could not append to $failedFile : $($_.Exception.Message)"
+    }
 }
 
 foreach ($item in $plan) {
@@ -855,7 +866,21 @@ if ($stopped) { $summary += "Stop reason: $stopReason" }
 if ($LogPrompt) { $summary += "Prompt: $Prompt" }
 # BOM-free UTF-8: the headline must be byte-identical to the console line, and
 # Set-Content -Encoding UTF8 writes a BOM on Windows PowerShell 5.1.
-[IO.File]::WriteAllLines($doneFile, $summary, (New-Object Text.UTF8Encoding($false)))
+# The .done marker is the proof the run finished. If the results folder vanished
+# during the run, recreate it; if the marker still cannot be written, say so
+# plainly and exit 1 rather than crashing with an unhandled exception.
+$doneWritten = $true
+$doneError = ''
+try {
+    if (-not (Test-Path -LiteralPath $resultsDir)) {
+        New-Item -ItemType Directory -Path $resultsDir -Force -ErrorAction Stop | Out-Null
+    }
+    [IO.File]::WriteAllLines($doneFile, $summary, (New-Object Text.UTF8Encoding($false)))
+} catch {
+    $doneWritten = $false
+    $doneError = $_.Exception.Message
+    Write-Warning "Could not write the done marker $doneFile : $doneError"
+}
 
 Write-Host ''
 Write-Host $headline
@@ -863,7 +888,8 @@ Write-Host "Run         : $runId"
 Write-Host "Mode        : $Mode"
 Write-Host "Endpoint    : $Api"
 Write-Host "Spreadsheet : $csvFile"
-Write-Host "Done marker : $doneFile"
+if ($doneWritten) { Write-Host "Done marker : $doneFile" }
+else { Write-Host "Done marker : NOT WRITTEN ($doneError)" }
 Write-Host "Reached     : $index of $($plan.Count)"
 Write-Host "Rows written: $rowsWritten"
 Write-Host "Succeeded   : $succeeded"
@@ -877,7 +903,7 @@ if (-not $LogPrompt) { Write-Host "Prompt text : saved in $(Join-Path $outDir 'p
 if (Test-Path -LiteralPath $failedFile) { Write-Host "Failed list : $failedFile" }
 
 # 1 = anything other than a complete, verified run: an inference error, a model
-# still resident, an unverifiable unload, a row that did not reach the CSV, or a
-# run cut short for one of those reasons.
-if ($problems -gt 0 -or $stopped) { exit 1 }
+# still resident, an unverifiable unload, a row that did not reach the CSV, a
+# .done marker that could not be written, or a run cut short for one of those reasons.
+if ($problems -gt 0 -or $stopped -or -not $doneWritten) { exit 1 }
 exit 0

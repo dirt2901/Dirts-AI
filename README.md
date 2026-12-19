@@ -332,10 +332,14 @@ model that stayed loaded for the next one.
   after that is aborted, recorded as a normal `error` row with `notes: The operation has
   timed out`, and the run continues with the next model.
 
-Exit codes: `0` every model reached, every row written, every unload verified;
-`1` anything else — a run failed, a model stayed resident, an unload could not be
-verified, a row did not reach the CSV, or the run stopped before starting
-(endpoint refused, inventory unreadable).
+Exit codes: `0` every model reached, every row written, every unload verified,
+and the `.done` marker written; `1` anything else — a run failed, a model stayed
+resident, an unload could not be verified, a row did not reach the CSV, the
+`.done` marker could not be written, or the run stopped before starting
+(endpoint refused, inventory unreadable). If the `results/` folder disappears
+during a run, the runner recreates it before writing `.done` (and the failed
+list); if the marker still cannot be written, the console prints
+`Done marker : NOT WRITTEN (...)` and the runner exits 1 instead of throwing.
 
 ## CSV columns
 

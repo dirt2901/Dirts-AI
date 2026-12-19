@@ -116,9 +116,10 @@ a command.
 
 ## 9. The verdict and the exit code mean what they say
 
-`0` only when every model was reached, every row was written and every unload was
-verified. `1` for any failure or early stop, including refusals before the first
-request.
+`0` only when every model was reached, every row was written, every unload was
+verified and the `.done` marker was written. `1` for any failure or early stop,
+including refusals before the first request, and a `.done` write that still fails
+after the runner tries to recreate the results folder.
 
 Reaching every model is not the same as every model succeeding, so there are
 **three** verdicts, not two:

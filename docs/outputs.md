@@ -158,13 +158,16 @@ Rules that keep the numbers honest:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | every model reached, every row written, every unload verified |
-| `1` | anything else: a failed run, a still-resident model, an unverified unload, a row that did not reach the CSV, an early stop, or a refusal before starting (bad endpoint, unreadable inventory, no prompt) |
+| `0` | every model reached, every row written, every unload verified, and the `.done` marker written |
+| `1` | anything else: a failed run, a still-resident model, an unverified unload, a row that did not reach the CSV, a `.done` marker that could not be written, an early stop, or a refusal before starting (bad endpoint, unreadable inventory, no prompt) |
 | `2` | usage error from the Python runner's argument parser |
 | `130` | interrupted with Ctrl-C (Python runner); partial results on disk, no `.done` |
 
 A skipped `not_installed` name is **not** a failure and does not change the exit
-code.
+code. If the `results/` folder disappears during a run, the runner recreates it
+before writing `.done` and the failed list. If the marker still cannot be
+written, the console prints `Done marker : NOT WRITTEN (...)` and the runner
+exits 1 cleanly instead of throwing an unhandled error.
 
 ## Reading the results
 

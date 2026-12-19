@@ -373,8 +373,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="ollama-bench.py",
         description="Run one prompt across a list of local Ollama models, one at "
                     "a time, and write one verified CSV row per model.",
-        epilog="Exit 0 only when every model was reached, every row was written "
-               "and every unload was verified; 1 otherwise; 2 for a usage error.")
+        epilog="Exit 0 only when every model was reached, every row was written, "
+               "every unload was verified and the .done marker was written; 1 "
+               "otherwise; 2 for a usage error.")
     parser.add_argument("--prompt", help="Prompt text. Asked for on stdin when omitted.")
     parser.add_argument("--model", action="append", metavar="NAMES",
                         help="Comma/space separated model names. Wins over "
@@ -535,6 +536,12 @@ def main(argv=None) -> int:
 
     def add_failure(text: str) -> None:
         # The failed list is a convenience; a write error there must not end the run.
+        # If the results folder vanished during the run, recreate it first so the
+        # note still lands beside the other run files.
+        try:
+            results_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
         try:
             with failed_file.open("a", encoding="utf-8") as handle:
                 handle.write(text + "\n")
@@ -805,7 +812,17 @@ def main(argv=None) -> int:
         summary.append("Stop reason: %s" % stop_reason)
     if args.log_prompt:
         summary.append("Prompt: %s" % prompt)
-    done_file.write_text("\n".join(summary) + "\n", encoding="utf-8")
+    # The .done marker is the proof the run finished. If the results folder vanished
+    # during the run, recreate it; if the marker still cannot be written, say so
+    # plainly and return 1 rather than crashing with a traceback.
+    done_error = ""
+    try:
+        results_dir.mkdir(parents=True, exist_ok=True)
+        done_file.write_text("\n".join(summary) + "\n", encoding="utf-8")
+    except OSError as exc:
+        done_error = str(exc)
+        print("warning: could not write the done marker %s : %s" % (done_file, exc),
+              file=sys.stderr)
 
     print("")
     print(headline)
@@ -813,7 +830,10 @@ def main(argv=None) -> int:
     print("Mode        : %s" % mode)
     print("Endpoint    : %s" % api)
     print("Spreadsheet : %s" % csv_file)
-    print("Done marker : %s" % done_file)
+    if done_error:
+        print("Done marker : NOT WRITTEN (%s)" % done_error)
+    else:
+        print("Done marker : %s" % done_file)
     print("Reached     : %d of %d" % (index, len(plan)))
     print("Rows written: %d" % rows_written)
     print("Succeeded   : %d" % succeeded)
@@ -832,8 +852,9 @@ def main(argv=None) -> int:
 
     # 1 = anything other than a complete, verified run: an inference error, a
     # model still resident, an unverifiable unload, a row that did not reach the
-    # CSV, or a run cut short for one of those reasons.
-    return 1 if (problems > 0 or stopped) else 0
+    # CSV, a .done marker that could not be written, or a run cut short for one of
+    # those reasons.
+    return 1 if (problems > 0 or stopped or done_error) else 0
 
 
 if __name__ == "__main__":
