@@ -1,0 +1,83 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This could be an unexpected reboot/crash. Let me provide a clear, actionable troubleshooting plan.
+
+Let me think about the main causes of unexpected reboots on Windows 11:
+1. System crashes (BSOD / bugchecks)
+2. Windows Update reboots
+3. Power issues (PSU, overheating)
+4. Driver issues
+5. Fast Startup issues
+6. Application crashes forcing reboot
+7. Malware
+
+The diagnostic approach:
+- Event Viewer - check System log for Event ID 41 (Kernel-Power - unexpected shutdown), Event ID 6008 (unexpected shutdown), Event ID 1001 (BugCheck), Event ID 1074 (planned shutdown initiated by process)
+- Reliability Monitor
+- Minidump files analysis
+- Windows Memory Diagnostic / BlueScreenView / WinDbg
+- Check for Windows Update history
+- Check temperature / hardware
+- SFC / DISM
+- Check power settings
+
+Let me structure this as a clear plan. I'll be concise but thorough since this is a technical troubleshooting task that benefits from structure.
+
+Let me write a good plan.
+
+--- response ---
+# Plan to Diagnose an Unexpected Reboot on Windows 11
+
+## 1. Confirm what kind of reboot it was
+First, determine whether it was a crash, a planned shutdown, or a power loss. This decides which tools matter.
+
+- **Sudden/no warning + you had to hold the power button** → likely crash or power/hardware issue.
+- **Clean shutdown with a message** → likely Windows Update or an app/software trigger.
+
+## 2. Check Event Viewer (start here)
+Open **Event Viewer** (`eventvwr.msc`) → **Windows Logs** → **System**. Filter by these Event IDs:
+
+| Event ID | Source | Meaning |
+|----------|--------|---------|
+| **41** | Kernel-Power | System rebooted without cleanly shutting down (crash/power loss) |
+| **6008** | EventLog | Previous shutdown was unexpected |
+| **1001** | BugCheck | Blue screen / crash dump occurred |
+| **1074** | User32 | Planned shutdown/restart — shows *which process* initiated it |
+| **4101 / 1074** | WindowsUpdateClient | Windows Update forced the restart |
+
+The **1074** entry is the fastest way to tell "planned" from "unexpected." The **1001** entry gives the bugcheck code for crashes.
+
+## 3. Analyze crash dumps (if Event 1001 / BugCheck appears)
+- Minidumps are in `C:\Windows\Minidump\`. Full dump in `C:\Windows\MEMORY.DMP`.
+- Enable dumps first if off: **Settings → System → For developers → Memory (Advanced)** or `sysdm.cpl → Advanced → Startup and Recovery`.
+- Analyze with **WinDbg** (`!analyze -v`) or the free **BlueScreenView** tool for a quick readable summary of the faulting driver.
+
+## 4. Use Reliability Monitor for a timeline
+Type **"View reliability history"** in the Start menu. It shows crashes, app failures, and warnings on a per-day timeline, often pointing directly to the app or driver tied to the reboot.
+
+## 5. Rule out Windows Update
+- **Settings → Windows Update → Update history**.
+- Check **Event Viewer → System** for **WindowsUpdateClient** entries.
+- If reboots correlate with update installs, that's your cause.
+
+## 6. Investigate hardware if no software cause is found
+Event 41 with no BugCheck usually points to power/thermal/hardware:
+- **Temperature/overheating**: monitor with HWiNFO or Core Temp.
+- **Power supply**: reboots under load often indicate a failing/insufficient PSU.
+- **RAM**: run **Windows Memory Diagnostic** (`mdsched.exe`) or **MemTest86** for several passes.
+- **Check the power cable/outlet/UPS** and any recent hardware changes.
+
+## 7. Check for driver and system file problems
+- **Device Manager** → look for devices with a yellow warning.
+- Update GPU/chipset drivers from the manufacturer (not just Windows Update).
+- Run **`sfc /scannow`** and **`DISM /Online /Cleanup-Image /RestoreHealth`** in an elevated Command Prompt to repair corrupted system files.
+
+## 8. Reproduce and narrow it down
+- Note any pattern: under load (gaming/rendering) vs. idle, after a specific app, or at a fixed time.
+- Temporarily disable **Fast Startup** (`powercfg.cpl → Choose what the power buttons do → Change settings that are currently unavailable`) to rule out related issues.
+- Boot into **clean boot** (`msconfig` → disable third-party services) to isolate software conflicts.
+
+---
+
+**Recommended order:** Event Viewer (steps 2–3) first — it usually identifies the cause within minutes. Only move to hardware testing (step 6) if the logs show Event 41 with no bugcheck, which is the classic signature of a power or thermal fault.
+
+If you can share the Event ID or bugcheck code you find, that will point to the specific next step.

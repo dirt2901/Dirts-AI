@@ -1,0 +1,252 @@
+﻿--- thinking ---
+We need to respond with a plan to find cause of a reboot on Windows 11. Should include steps: check Event Viewer, reliability monitor, dump files, BSOD, hardware, drivers, updates, power settings, BIOS, memory test, etc. Provide a structured plan, maybe flowchart, timeline, tools, commands. Also include preventive steps and documentation. Provide in a clear format.
+
+--- response ---
+Below is a **step‑by‑step investigation plan** you can follow (or give to a support technician) to discover why a Windows 11 machine is rebooting unexpectedly.  
+It is organized as a **four‑phase workflow** – Preparation → Data Collection → Analysis → Remediation & Verification – and includes the most common software‑ and hardware‑related triggers, the tools you’ll need, the exact commands/queries to run, and a simple “evidence‑log” template to keep everything documented.
+
+---
+
+## 1️⃣ PREPARATION (Day 0)
+
+| Action | Why it matters | How to do it |
+|--------|----------------|--------------|
+| **Create a restore point & full system backup** | Guarantees you can roll‑back if a fix makes things worse. | `SystemPropertiesProtection` → “Create”. Use Windows Backup, a third‑party image tool, or a snapshot on the SSD. |
+| **Gather admin credentials** | Most logs and diagnostics need admin rights. | Log in as a local admin or a domain admin with “Log on as a service” rights. |
+| **Set up a dedicated folder for logs** | Keeps evidence together and avoids accidental deletion. | `C:\RebootInvestigation\<date>` |
+| **Enable “Write‑Ahead Logging” for crash dumps** (if not already) | Ensures a memory dump is saved when the system crashes. | 1. Open **Control Panel → System → Advanced system settings → Startup and Recovery**.<br>2. Check **Write debugging information** → **Small memory dump (256 KB)** or **Kernel memory dump**.<br>3. Verify dump folder is `%SystemRoot%\Minidump` (or `%SystemRoot%\MEMORY.DMP`). |
+| **Disable automatic restarts on system failure (temporarily)** | Allows you to see the BSOD message instead of a silent reboot. | Same “Startup and Recovery” dialog → uncheck **Automatically restart**. Remember to re‑enable after testing. |
+| **Synchronize system clock** | Timestamps in logs must line up. | `w32tm /resync` (run as admin). |
+
+---
+
+## 2️⃣ DATA COLLECTION (Day 1‑2)
+
+Collect everything that can give you a clue about what happened before, during, and after the reboot.
+
+### 2.1 Event Viewer (System & Application logs)
+
+| Command | What to capture | Export location |
+|---------|----------------|-----------------|
+| `wevtutil qe System /q:"*[System[TimeCreated[timediff(@SystemTime) <= 86400000]]] and *[System[Level=1 or Level=2]]" /f:text > C:\RebootInvestigation\System_Errors.txt` | All **critical (Level 1) and error (Level 2)** events from the last 24 h. | `System_Errors.txt` |
+| `wevtutil qe Application /q:"*[System[TimeCreated[timediff(@SystemTime) <= 86400000]]] and *[System[Level=1 or Level=2]]" /f:text > C:\RebootInvestigation\App_Errors.txt` | Same for Application log. | `App_Errors.txt` |
+| `wevttool qe Microsoft-Windows-Winlogon/Operational /q:"*[System[TimeCreated[timediff(@SystemTime) <= 86400000]]]" /f:text > C:\RebootInvestigation\Winlogon.txt` | Logon‑related events (possible user‑initiated shutdown). | `Winlogon.txt` |
+
+**Key Event IDs to watch for**
+
+| ID | Source | Typical meaning |
+|----|--------|-----------------|
+| 41 | Kernel‑Power | Unexpected loss of power (most common for sudden reboot). |
+| 1074 | USER32 | System shutdown/restart initiated by a process or user. |
+| 6008 | EventLog | Unexpected shutdown. |
+| 1001 | BugCheck | Windows crash dump (BSOD). |
+| 55 | Ntfs | File system corruption – could trigger a reboot after a write failure. |
+| 12‑16 | DriverFrameworks‑UserMode | Driver load/unload failures. |
+| 2004‑2006 | Power‑Transition | Power‑policy changes (sleep/hibernate). |
+| 19‑23 | Service Control Manager | Service crash/stop that may cause a reboot (e.g., Windows Update). |
+
+### 2.2 Reliability Monitor (GUI)
+
+1. Open **Control Panel → Security and Maintenance → Reliability Monitor**.  
+2. Locate the day/time of the reboot – a red “Critical Event” will show the exact cause (e.g., “Windows has recovered from a serious error”).  
+3. Export the chart: **File → Save As…** → `Reliability_yyyyMMdd.png`.
+
+### 2.3 Crash Dumps
+
+| Command | What it does |
+|---------|--------------|
+| `dir %SystemRoot%\Minidump` | List all mini‑dumps (one per crash). |
+| `copy %SystemRoot%\Minidump\*.dmp C:\RebootInvestigation\Dumps\` | Copy them for analysis. |
+| `copy %SystemRoot%\MEMORY.DMP C:\RebootInvestigation\Dumps\` (if you chose a full kernel dump). |  |
+
+**Analyze the dump** (you can use the free **Windows Debugger (WinDbg)** or **Microsoft DebugDiag**)
+
+```bat
+:: Install WinDbg (part of Windows SDK) if not present
+:: Open dump
+windbg -y srv*C:\Symbols*https://msdl.microsoft.com/download/symbols -z C:\RebootInvestigation\Dumps\xxxxxx.dmp
+```
+
+Inside WinDbg run:
+
+```text
+!analyze -v
+lmtn
+!sysinfo machineid
+!process 0 0
+```
+
+Copy the entire output to `DumpAnalysis.txt`.
+
+### 2.4 Power‑Related Data
+
+| Tool | Command | Capture |
+|------|---------|---------|
+| Powercfg | `powercfg /energy /output C:\RebootInvestigation\Power_EnergyReport.html` | 60‑second energy diagnostics (look for “Critical” warnings). |
+| Powercfg | `powercfg /batteryreport /output C:\RebootInvestigation\BatteryReport.html` (if a laptop) | Battery health and sudden‑drop events. |
+| Powercfg | `powercfg /lastwake > C:\RebootInvestigation\LastWake.txt` | What caused the most recent wake‑up (could be a scheduled task). |
+| Powercfg | `powercfg -devicequery wake_armed > C:\RebootInvestigation\WakeDevices.txt` | Devices allowed to wake the PC. |
+
+### 2.5 Driver & Firmware Inventory
+
+```bat
+:: Driver list with dates
+driverquery /fo csv /v > C:\RebootInvestigation\Drivers.csv
+
+:: List all installed updates (including optional drivers)
+wmic qfe list brief /format:csv > C:\RebootInvestigation\Updates.csv
+
+:: BIOS/UEFI version
+wmic bios get SMBIOSBIOSVersion,Manufacturer,SerialNumber > C:\RebootInvestigation\BIOS.txt
+```
+
+### 2.6 Hardware Stress Tests (run **only after** you have a stable backup)
+
+| Test | Tool | Command |
+|------|------|---------|
+| Memory | **MemTest86** (bootable) or Windows Memory Diagnostic | `mdsched.exe` → “Restart now and check for problems”. |
+| CPU / GPU | **Prime95** (Small FFTs) or **AIDA64** stress test | Run for at least 30 min, watch temps (`HWMonitor`). |
+| Disk | **chkdsk** and **CrystalDiskInfo** | `chkdsk C: /f /r` (schedule at reboot). |
+| Power supply | **OCCT Power Supply Test** (if a desktop) | Run for 10 min, monitor voltage swings. |
+
+Save any logs produced in `C:\RebootInvestigation\StressTests\`.
+
+### 2.7 Scheduled Tasks & Software Triggers
+
+```bat
+schtasks /query /fo csv /v > C:\RebootInvestigation\ScheduledTasks.csv
+```
+
+Search for tasks that run **near the reboot timestamp** (e.g., Windows Update, Antivirus scans, third‑party auto‑updaters).
+
+### 2.8 Third‑Party Monitoring (optional but helpful)
+
+- **Process Monitor (ProcMon)** – capture a short 5‑minute trace around a manual “restart” to see which process is calling `ExitWindowsEx`.  
+- **WhoCrashed** – a GUI front‑end that parses dump files and points to the likely driver.
+
+---
+
+## 3️⃣ ANALYSIS (Day 3)
+
+### 3.1 Correlate timestamps
+
+1. Open the **Evidence Log** (template below).  
+2. Fill in the exact time of each reboot (taken from the Event Viewer – ID 41, 6008, or the Reliability Monitor).  
+3. Align those timestamps with:  
+
+   - **Crash‑dump timestamps** (`!analyze -v` output).  
+   - **Powercfg /lastwake** output.  
+   - **Scheduled tasks** that started within ±5 min.  
+   - **Device wake events** (USB, network).  
+
+If multiple sources point to the same moment, you have a strong lead.
+
+### 3.2 Decision tree for the most common causes
+
+```
+┌─────────────────────┐
+│ Event ID 41 (Kernel‑Power) ? ──► Yes → Check Power Supply / UPS / Battery
+│                               │
+│                               └─► No  → Continue
+└─────────────────────┘
+          |
+          v
+┌─────────────────────┐
+│ Dump contains BugCheck ? ──► Yes → Identify BugCheck code (e.g., 0x9F, 0x7E, 0x50) → Map to driver/fault
+│                               │
+│                               └─► No  → Look at Event ID 1074 (user‑initiated) or 6008 (unexpected shutdown)
+└─────────────────────┘
+          |
+          v
+┌─────────────────────┐
+│ Recent driver update? (driverquery/updates) ──► Yes → Roll back driver via Device Manager or WU
+│                                                └─► No → Check BIOS/UEFI update
+└─────────────────────┘
+          |
+          v
+┌─────────────────────┐
+│ Hardware stress test failures? ──► Yes → Replace faulty component (RAM, PSU, HDD/SSD)
+│                                    └─► No → Continue
+└─────────────────────┘
+          |
+          v
+┌─────────────────────┐
+│ Power settings (sleep/fast‑startup) mis‑configured? ──► Yes → Reset to defaults
+│                                                      └─► No → Review third‑party software (antivirus, backup)
+└─────────────────────┘
+```
+
+### 3.3 Common “gotchas” on Windows 11
+
+| Symptom | Typical root cause | Quick test |
+|---------|-------------------|------------|
+| Reboot after **Windows Update** | Update installs a new driver that crashes on load. | Look at `C:\Windows\SoftwareDistribution\ReportingEvents.log` and at Event ID 19‑23 from `Service Control Manager`. |
+| Reboot after **sleep → wake** | Fast Startup or Modern Standby bug, especially on older BIOS. | Disable **Fast Startup** (`powercfg /h off`) and test. |
+| Reboot when **USB device plugged/unplugged** | Faulty USB controller driver (often Intel or Realtek). | Disable “Allow the computer to turn off this device to save power” for USB hubs in Device Manager. |
+| Reboot under **high load** | Overheating/PSU sag. | Monitor temps with HWMonitor; run stress test with power consumption logged (OCCT). |
+| Random reboot at **exact same minute each day** | Scheduled task (e.g., backup software) calling `shutdown /r`. | Check `ScheduledTasks.csv` for tasks with that trigger. |
+
+### 3.4 Documentation – Evidence Log template
+
+Create a simple CSV or Markdown file (`InvestigationLog.md`). Example:
+
+```markdown
+# Reboot Investigation Log – Machine XYZ (Serial #12345)
+
+| # | Date & Time (UTC) | Triggered Event(s) | Dump File | BugCheck Code | Driver(s) implicated | Power Event | Scheduled Task | Action Taken | Result |
+|---|-------------------|--------------------|-----------|---------------|----------------------|-------------|----------------|--------------|--------|
+| 1 | 2026‑12‑12 03:14 | Kernel‑Power (41), Dump 20261212-0314.dmp | Yes | 0x9F (DRIVER_POWER_STATE_FAILURE) | `rtkvuhci.sys` (Realtek USB) | `powercfg /lastwake` → USB0 | Rolled back driver to 6.2.1.0 | No reboot for 48 h |
+| 2 | 2026‑12‑14 22:57 | Event 1074 (User32) – “restart” initiated by `svchost.exe` (Windows Update) | No | N/A | N/A | N/A | Windows Update installed KB5030219 | Reboot stopped after uninstall |
+```
+
+Fill each row as you progress. This log is invaluable when you need to hand‑off the case or create a change‑request.
+
+---
+
+## 4️⃣ REMEDIATION & VERIFICATION (Day 4‑5)
+
+| Step | How to perform | Validation |
+|------|----------------|------------|
+| **Rollback suspect driver** | Device Manager → right‑click → **Properties → Driver → Roll Back Driver** or install an earlier version manually. | Re‑run stress test for 1 h; monitor Event Viewer for new ID 41. |
+| **Apply BIOS/UEFI firmware update** | Download from OEM, flash via Windows Update or vendor utility (e.g., Dell Command Update). | Verify BIOS version in `wmic bios get SMBIOSBIOSVersion`. |
+| **Disable problematic power feature** | `powercfg -h off` (disables Fast Startup) <br>or change Sleep settings in **Settings → System → Power & battery**. | Reproduce sleep/wake cycle 5×, ensure no reboot. |
+| **Uninstall/reconfigure third‑party software** (e.g., backup agent, antivirus) | `appwiz.cpl` → uninstall → reboot. Re‑install with latest version or disable automatic restart. | Check Event Viewer for absence of ID 1074 from that process. |
+| **Replace failing hardware** | Swap RAM module, PSU, or SSD based on stress test logs. | Run the same stress test on the new component; confirm stability for 24 h. |
+| **Set up continuous monitoring** | Deploy **Windows Event Forwarding** or a simple PowerShell script that emails you if Event ID 41 occurs. | Verify that the script runs and logs a test event. |
+
+**Final verification checklist**
+
+- [ ] No new Kernel‑Power (41) or Unexpected Shutdown (6008) events in the last 48 h.  
+- [ ] Reliability Monitor shows “No critical events” for the same period.  
+- [ ] No new dump files created.  
+- [ ] System runs a 2‑hour CPU+GPU stress test with temps < 85 °C and no reboot.  
+- [ ] Battery/Power report shows no sudden‑drop incidents (if laptop).  
+
+If any item fails, return to **Phase 2** and dig deeper.
+
+---
+
+## 5️⃣ QUICK‑REFERENCE ONE‑PAGE CHEAT SHEET
+
+| Goal | Command / Tool | Output file (example) |
+|------|----------------|-----------------------|
+| Export recent critical system events | `wevtutil qe System /q:"*[System[Level=1 or Level=2]] and *[System[TimeCreated[timediff(@SystemTime) <= 86400000]]]" /f:text > C:\RebootInvestigation\System_Errors.txt` | `System_Errors.txt` |
+| Get last wake source | `powercfg /lastwake > C:\RebootInvestigation\LastWake.txt` | `LastWake.txt` |
+| Generate energy report | `powercfg /energy /output C:\RebootInvestigation\Power_EnergyReport.html` | `Power_EnergyReport.html` |
+| List drivers with dates | `driverquery /fo csv /v > C:\RebootInvestigation\Drivers.csv` | `Drivers.csv` |
+| Capture all scheduled tasks | `schtasks /query /fo csv /v > C:\RebootInvestigation\ScheduledTasks.csv` | `ScheduledTasks.csv` |
+| Run WinDbg on dump | `windbg -y srv*C:\Symbols*https://msdl.microsoft.com/download/symbols -z C:\RebootInvestigation\Dumps\xxxxx.dmp` → `!analyze -v` | `DumpAnalysis.txt` |
+| Create reliability chart | Open **Reliability Monitor**, **File → Save As** | `Reliability_20261212.png` |
+| Produce BIOS report | `wmic bios get SMBIOSBIOSVersion,Manufacturer,SerialNumber > C:\RebootInvestigation\BIOS.txt` | `BIOS.txt` |
+
+---
+
+### TL;DR
+
+1. **Secure the system** (backup, enable dumps, stop auto‑restart).  
+2. **Harvest logs** (Event Viewer, Reliability Monitor, dump files, power reports, driver list, scheduled tasks).  
+3. **Correlate timestamps** and run a **decision‑tree analysis** focusing first on Kernel‑Power (41) → dump → driver → hardware → power‑policy.  
+4. **Apply the targeted fix** (driver roll‑back, BIOS update, PSU swap, power‑setting tweak, software re‑config).  
+5. **Validate** with stress tests and a 48‑hour monitoring window, then document everything.
+
+Follow this plan systematically and you’ll be able to pinpoint the reboot cause on a Windows 11 PC in a matter of hours, not days. Good luck! 🚀
