@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pull and load the smallest don't-have models that fit a size budget.
 
-Reads results/ollama-sorted.csv (smallest first, with a running total) and
+Reads catalogs/ollama-sorted.csv (smallest first, with a running total) and
 asks how many gigabytes to spend:
 
     Download size in GB [1G]:
@@ -412,7 +412,7 @@ def main(argv=None):
                              "size prompt (1G when omitted). Accepts 1, 1.5, "
                              "500m, 2tb.")
     parser.add_argument("--in", dest="source",
-                        default=str(Path("results") / "ollama-sorted.csv"),
+                        default=str(Path("catalogs") / "ollama-sorted.csv"),
                         help="sorted spreadsheet to take models from; relative "
                              "paths resolve next to this script "
                              "(default: %(default)s).")
