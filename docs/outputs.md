@@ -93,6 +93,10 @@ A failed row shows the server's error instead of a line of empty measurements:
 The error is flattened to one line and truncated at 110 characters; the full text
 stays in the CSV `notes` column and the `-failed.txt` list.
 
+A model that is still generating after **3 hours** is stopped by the request timeout and
+recorded as an error row (`status=error`, `notes: The operation has timed out`), so one
+runaway model cannot block the rest of the batch.
+
 ## The 29 CSV columns
 
 | Column | Meaning | Source |

@@ -596,8 +596,9 @@ def main(argv=None) -> int:
         response = None
         error_text = ""
         try:
+            # 3-hour ceiling: a runaway generation becomes an error row, not a hang.
             response = http_json(request_uri, method="POST", body=body,
-                                 timeout=86400)
+                                 timeout=10800)
         except RunError as exc:
             error_text = str(exc)
         wall = time.monotonic() - started

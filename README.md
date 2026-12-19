@@ -327,6 +327,11 @@ model that stayed loaded for the next one.
   `resident_after = yes` or `unknown`, and the `.done` file names the model that
   caused the stop.
 
+- **A single request is capped at 3 hours.** `-TimeoutSec` defaults to `10800` in the
+  PowerShell runner and `ollama-bench.py` uses `timeout=10800`. A model still generating
+  after that is aborted, recorded as a normal `error` row with `notes: The operation has
+  timed out`, and the run continues with the next model.
+
 Exit codes: `0` every model reached, every row written, every unload verified;
 `1` anything else — a run failed, a model stayed resident, an unload could not be
 verified, a row did not reach the CSV, or the run stopped before starting

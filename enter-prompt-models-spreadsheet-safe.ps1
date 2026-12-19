@@ -148,6 +148,7 @@ param(
     [string[]]$Model,
     [string]$ListFile,
     [int]$NumCtx = 0,
+    [int]$TimeoutSec = 10800,
     [string]$Api = 'http://127.0.0.1:11434',
     [ValidateSet('Chat', 'Generate')][string]$Mode = 'Chat',
     [switch]$AllowRemote,
@@ -638,8 +639,10 @@ foreach ($item in $plan) {
     $response = $null
     $errorText = ''
     try {
+        # 3-hour ceiling: a runaway generation is recorded as an error row instead
+        # of blocking the whole batch forever.
         $response = Invoke-RestMethod -Method Post -Uri $requestUri -Body $json `
-            -ContentType 'application/json' -TimeoutSec 86400 -MaximumRedirection 0
+            -ContentType 'application/json' -TimeoutSec $TimeoutSec -MaximumRedirection 0
     } catch {
         $errorText = Get-RequestErrorText $_
     }
