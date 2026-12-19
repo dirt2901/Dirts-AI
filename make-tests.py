@@ -19,6 +19,12 @@ Which models:
     every installed model from /api/tags except those in omit-models.txt - models that were
     removed from storage are never re-tested.
 
+Prompt texts for the active prompt labels are built in (and can be extended in
+catalogs/prompt-texts.csv), so this script works on another machine without the results
+tree. If a local results/ folder exists next to this script, prompt.txt files found there
+are used as well. The spreadsheet catalogs/tested-matrix.csv is the snapshot of what has
+already been tested - refresh it from the main machine after grading.
+
 Usage:
     python3 make-tests.py
     python3 make-tests.py --dry-run
@@ -38,8 +44,23 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_MATRIX = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
 DEFAULT_OMIT = SCRIPT_DIR / "omit-models.txt"
 DEFAULT_OUT = SCRIPT_DIR / "run-new-tests.py"
-DEFAULT_RUNS = Path(r"C:\Users\dirt\projects\results\ai-results")
+# Local results folder next to this script, when present (portable: no absolute paths).
+DEFAULT_RUNS = SCRIPT_DIR / "results"
 DEFAULT_API = "http://127.0.0.1:11434"
+
+# Exact prompt texts for the known prompt labels. The matrix only stores short column
+# labels, so the portable copy carries the texts here instead of needing a results tree.
+KNOWN_PROMPTS = {
+    "17+25": "What is 17 + 25? Reply with only the integer.",
+    "200w-caching": "write about 200 words on caching",
+    "reboot-plan": "make a plan to find the cause of a reboot on windows 11",
+    "hypervisors": (
+        "make a list of hypervisors that run under Windows 11, Linux and Mac that describes "
+        "how to install them as well as the pros and cons and save this in a text file called "
+        "vm.txt"
+    ),
+}
+PROMPT_TEXTS_FILE = SCRIPT_DIR / "catalogs" / "prompt-texts.csv"
 
 
 def prompt_label(text):
@@ -60,7 +81,19 @@ def prompt_label(text):
 
 
 def prompt_texts(runs_root):
-    """Most common exact prompt.txt text for each known label."""
+    """Exact prompt text for each known label, without needing the results tree.
+
+    Priority: bundled KNOWN_PROMPTS, then catalogs/prompt-texts.csv (label,prompt rows),
+    then any prompt.txt files under runs_root (local results/ when present).
+    """
+    texts = dict(KNOWN_PROMPTS)
+    if PROMPT_TEXTS_FILE.is_file():
+        with PROMPT_TEXTS_FILE.open(encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                label = (row.get("label") or "").strip()
+                text = " ".join((row.get("prompt") or "").split())
+                if label and text:
+                    texts[label] = text
     found = defaultdict(Counter)
     if runs_root.is_dir():
         for path in runs_root.rglob("prompt.txt"):
@@ -68,13 +101,26 @@ def prompt_texts(runs_root):
             label = prompt_label(raw)
             if label:
                 found[label][raw] += 1
-    return {label: counter.most_common(1)[0][0] for label, counter in found.items()}
+    for label, counter in found.items():
+        texts[label] = counter.most_common(1)[0][0]
+    return texts
 
 
 def installed_models(api):
     with urllib.request.urlopen(api.rstrip("/") + "/api/tags", timeout=15) as response:
         payload = json.loads(response.read().decode("utf-8"))
     return [m.get("name") for m in payload.get("models", []) if m.get("name")]
+
+
+def has_chat_template(api, model):
+    """False for base/text models whose template is just '{{ .Prompt }}' (or empty)."""
+    payload = json.dumps({"model": model}).encode("utf-8")
+    request = urllib.request.Request(api.rstrip("/") + "/api/show", data=payload,
+                                     headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    template = (data.get("template") or "").strip()
+    return template not in ("", "{{ .Prompt }}")
 
 
 def read_omitted(path):
@@ -117,6 +163,17 @@ def build_plan(matrix_path, runs_root, api, omit_path):
     omitted = read_omitted(omit_path)
     candidates = [m for m in installed if m not in omitted]
 
+    # Base/text models have no chat template and generate without stopping on a chat prompt.
+    chat_candidates = []
+    for model in candidates:
+        try:
+            if has_chat_template(api, model):
+                chat_candidates.append(model)
+        except Exception:
+            chat_candidates.append(model)
+    non_chat = len(candidates) - len(chat_candidates)
+    candidates = chat_candidates
+
     tested_cells = set()
     known_models = set()
     for row in rows:
@@ -134,7 +191,7 @@ def build_plan(matrix_path, runs_root, api, omit_path):
         missing = [m for m in candidates if (m, col) not in tested_cells]
         if text and missing:
             plan.append({"label": col, "prompt": text, "models": missing})
-    return plan, active, skipped_cols, len(candidates), len(rows), len(known_models), texts
+    return plan, active, skipped_cols, len(candidates), len(rows), len(known_models), texts, non_chat
 
 
 LAUNCHER_HEAD = '''"""Generated by make-tests.py on {stamp} from tested-matrix.csv.
@@ -149,10 +206,12 @@ Usage:
     python3 run-new-tests.py --dry-run   # show the plan, run nothing
     python3 run-new-tests.py --yes       # no confirmation
     python3 run-new-tests.py --only 17+25
+    python3 run-new-tests.py --exclude-csv <results.csv> --exclude model1,model2
 
 Re-run make-tests.py after new tests land to regenerate this file; it is overwritten.
 """
 import argparse
+import csv
 import subprocess
 import sys
 from pathlib import Path
@@ -191,13 +250,33 @@ def main(argv=None):
                                      description="Run the benchmark tests not yet done.")
     parser.add_argument("--dry-run", action="store_true", help="show the plan; run nothing")
     parser.add_argument("--yes", action="store_true", help="do not ask for confirmation")
-    parser.add_argument("--only", default="", help="run just one prompt group by label")
+    parser.add_argument("--only", default="", help="run only these prompt groups (comma-separated labels)")
+    parser.add_argument("--exclude", default="",
+                        help="comma-separated model names to drop from the plan")
+    parser.add_argument("--exclude-csv", default="",
+                        help="drop models already listed in this results CSV")
     parser.add_argument("--api", default="", help="Ollama base URL for the runner")
     parser.add_argument("--mode", default="chat", choices=["chat", "generate"])
     parser.add_argument("--num-ctx", type=int, default=0)
     args = parser.parse_args(argv)
 
-    groups = [g for g in PLAN if not args.only or g["label"] == args.only]
+    excluded = set()
+    for name in args.exclude.split(","):
+        if name.strip():
+            excluded.add(name.strip())
+    if args.exclude_csv:
+        with open(args.exclude_csv, encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                name = (row.get("model") or "").strip()
+                if name:
+                    excluded.add(name)
+    wanted = [x.strip() for x in args.only.split(",") if x.strip()]
+    groups = []
+    for group in PLAN:
+        if wanted and group["label"] not in wanted:
+            continue
+        models = [m for m in group["models"] if m not in excluded]
+        groups.append({{"label": group["label"], "prompt": group["prompt"], "models": models}})
     total = sum(len(g["models"]) for g in groups)
     if not groups or not total:
         print("Nothing to run: every active prompt is already tested for every candidate model.")
@@ -319,11 +398,11 @@ def main(argv=None):
 
     matrix_path = Path(args.matrix).expanduser()
     if not matrix_path.is_file():
-        print("make-tests: spreadsheet not found: %s (run update-test first)" % matrix_path,
+        print("make-tests: spreadsheet not found: %s (copy catalogs/tested-matrix.csv from the main machine or run update-test.py)" % matrix_path,
               file=sys.stderr)
         return 1
     try:
-        plan, active, skipped_cols, candidates, n_rows, n_known, texts = build_plan(
+        plan, active, skipped_cols, candidates, n_rows, n_known, texts, non_chat = build_plan(
             matrix_path, Path(args.runs_root), args.api, Path(args.omit).expanduser())
     except Exception as problem:  # noqa: BLE001 - report network/CSV problems plainly
         print("make-tests: %s" % problem, file=sys.stderr)
@@ -335,11 +414,17 @@ def main(argv=None):
     print("active prompts: %s" % ", ".join(active))
     if skipped_cols:
         print("skipped cols: %s  (no numeric score any model - deferred/unknown)" % ", ".join(skipped_cols))
-    print("candidate models: %d installed (omit-models excluded)" % candidates)
+    print("candidate models: %d installed (omit-models excluded; %d non-chat texts models skipped)"
+          % (candidates, non_chat))
     print("not tested   : %d group(s), %d model test(s)"
           % (len(plan), sum(len(g["models"]) for g in plan)))
     for group in plan:
         print("  %-14s %3d model(s)" % (group["label"], len(group["models"])))
+    missing_texts = [c for c in active if not (texts.get(c) or "").strip()]
+    if missing_texts:
+        print("warning: no prompt text for active prompt column(s): %s"
+              " - add label,prompt rows to catalogs/prompt-texts.csv" % ", ".join(missing_texts),
+              file=sys.stderr)
     if not plan:
         print("Nothing missing: every active prompt is tested for every candidate model.")
     if args.dry_run:

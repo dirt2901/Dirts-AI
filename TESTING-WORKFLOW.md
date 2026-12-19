@@ -111,7 +111,9 @@ What it considers:
 - **Active prompts** = matrix columns where at least one model has a numeric score. That skips
   `gforth-c89`, `gforth-6502` (deferred) and `unknown-prompt` automatically.
 - **Candidate models** = every model in `/api/tags` (installed) minus anything in
-  `omit-models.txt`. Removed models are never re-tested.
+  `omit-models.txt`. Removed models are never re-tested. **Base/text models are skipped too**: a
+  model whose `/api/show` template is empty or just `{{ .Prompt }}` has no chat template, so it
+  generates without stopping on a chat prompt and is left out of the plan.
 - **Missing test** = a blank cell, or an installed model not in the matrix at all. A cell reading
   `tested` counts as tested.
 
@@ -151,7 +153,13 @@ It runs each prompt group through the normal benchmark runner, only for the mode
 - **Linux/macOS:** `python ollama-bench.py --prompt "..." --model "a,b,..." --yes`
 
 Each group is one runner invocation. Output lands where the runner always puts it (`results\`).
-Other options: `--api <url>`, `--mode {chat,generate}`, `--num-ctx N`.
+Other options: `--api <url>`, `--mode {chat,generate}`, `--num-ctx N`, and for resuming an
+interrupted batch `--exclude name1,name2` / `--exclude-csv <results.csv>` (drop models already done).
+
+A single model request is stopped after **3 hours** (`-TimeoutSec 10800` on Windows,
+`timeout=10800` in `ollama-bench.py`). A model that keeps generating past that is recorded as
+an `error` row with `notes: The operation has timed out`, and the batch moves on to the next
+model instead of blocking.
 
 If nothing is missing, it prints *"Nothing to run: every active prompt is already tested..."* and exits 0.
 
@@ -287,6 +295,9 @@ cd ~/tests
   `run-new-tests.py` + its launchers are overwritten by `make-tests`. Change the inputs instead.
 - **`run-new-tests.py` is a snapshot of the plan at generation time.** After new runs are graded,
   re-run `make-tests` to get the next batch.
+- **A single request has a 3-hour ceiling.** A model still generating after 3 hours becomes an
+  `error` row (`notes: The operation has timed out`) and the run continues; it does not hang the
+  batch.
 - **A fresh machine** needs `remove-omits`'s `tests` folder contents plus, for `run-new-tests`,
   the benchmark runner files (`ollama-bench.py`, `enter-prompt-models-spreadsheet-safe.ps1`,
   `models-*.txt`) that are already in `tests`.
@@ -311,3 +322,17 @@ cd ~/tests
 | `remove-omits` says *already uninstalled* | expected - the listed models were removed earlier |
 | a model is still offered for download | check it is not listed in `omit-models.txt` and re-run `remove-omits` |
 | `console window closed instantly` | the tool paused only on double-click; run it from a terminal |
+| a model seems to sit for hours | normal until the 3-hour ceiling; it then becomes an `error` row and the batch continues |
+
+---
+
+## Portable copy on another machine
+
+When this folder is copied to another machine (for example `Z:\ai-test-scripts`), grading stays on
+the main machine. On the remote machine run `make-tests` to regenerate `run-new-tests.py` for that
+machine's installed models and `run-new-tests` to produce `results\ollama-run-*`. Bring those new
+run files back to the main machine for `evaluate-results.py` / `update-grades` / `update-test` /
+`remove-omits`. All scripts resolve their paths from their own folder; the portable defaults that
+differ from the main machine are in `make-tests.py`, `update-test.py`, `update-grades.py` and
+`remove-low-scoring-models.py`. See `README-PORTABLE.md` in the portable folder for the full steps,
+the audit of every file, and what was verified.

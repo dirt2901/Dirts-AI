@@ -6,7 +6,7 @@ rem  Windows launcher for update-test.py. Finds Python 3 and runs the script
 rem  from this folder; flags after the file name are forwarded.
 rem
 rem  The script scans every graded run folder under ai-results and rewrites
-rem  C:\Users\dirt\tests\catalogs\tested-matrix.csv: one row per model, one column per
+rem  catalogs\tested-matrix.csv beside this script: one row per model, one column per
 rem  prompt.
 rem
 rem  Cell values: a number = average score on that prompt; "tested" = ran but

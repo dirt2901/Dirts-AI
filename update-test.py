@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build a spreadsheet of what models and prompts have been tested so far.
 
-Writes C:\\Users\\dirt\\tests\\catalogs\\tested-matrix.csv by default (--out overrides).
+Writes catalogs/tested-matrix.csv beside this script by default (--out overrides).
 
-Scans every graded run folder under ai-results (the results worktree), works out which prompt
+Scans every graded run folder under an ai-results / results tree, works out which prompt
 each run used, and writes one CSV with a row per model and a column per prompt:
 
     <model>, <prompt1>, <prompt2>, ..., runs, prompts, avg
@@ -16,6 +16,11 @@ Cell values:
 
 Prompt columns are short labels derived from prompt.txt; the matching is printed on each run.
 Runs without a prompt.txt land in an 'unknown-prompt' column rather than being dropped.
+
+Portable note: the default --root is the `results` folder beside this script. On a machine
+where grading happens elsewhere, do not rebuild the bundled snapshot from ungraded local
+results - hand that tree to the grader, and copy the refreshed catalogs/tested-matrix.csv
+back from the main machine after grading. A tree with no eval-grades.csv is refused.
 
 Usage:
     python3 update-test.py
@@ -32,7 +37,7 @@ from collections import defaultdict
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_ROOT = Path(r"C:\Users\dirt\projects\results\ai-results")
+DEFAULT_ROOT = SCRIPT_DIR / "results"
 DEFAULT_OUT = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
 
 # Column order: the well-known prompts first, anything else after, then unknown.
@@ -114,7 +119,16 @@ def main(argv=None):
     root = Path(args.root).expanduser()
     out = Path(args.out).expanduser()
     if not root.is_dir():
-        print("update-test: ai-results folder not found: %s" % root, file=sys.stderr)
+        print("update-test: ai-results folder not found: %s\n"
+              "  On the main machine run update-test.bat against the results worktree, or pass --root.\n"
+              "  On a portable machine make-tests reads the bundled catalogs/tested-matrix.csv instead."
+              % root, file=sys.stderr)
+        return 1
+    if not any(root.rglob("eval-grades.csv")):
+        print("update-test: no graded runs (eval-grades.csv) found under %s\n"
+              "  Refusing to overwrite the tested-matrix.csv snapshot from ungraded local results.\n"
+              "  Run make-tests with the bundled matrix on this machine; grading and update-test happen on the main machine."
+              % root, file=sys.stderr)
         return 1
 
     cells = defaultdict(lambda: {"scores": [], "tested": 0})

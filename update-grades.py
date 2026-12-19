@@ -16,6 +16,12 @@ Safe to run after every grading batch:
 
 The file is the same one remove-low-scoring-models.py reads, so run remove-omits afterwards
 to pick up anything newly below the threshold.
+
+Portable note: the defaults are relative to this script - `results/` beside it for --root and
+`grading.txt` beside it for --out - so the folder can be copied to another machine. Grading stays
+on the main machine; there update-grades is run with the results-worktree paths (the main tests
+copy's defaults, or --root / --out explicitly). A tree with no eval-grades.csv is refused, so
+ungraded local results can never replace the bundled grading.txt.
 """
 import argparse
 import csv
@@ -26,8 +32,9 @@ from datetime import datetime
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-DEFAULT_ROOT = Path(r"C:\Users\dirt\projects\results\ai-results")
-DEFAULT_OUT = Path(r"C:\Users\dirt\projects\results\grading.txt")
+# Local results folder and grading.txt beside this script (portable: no absolute paths).
+DEFAULT_ROOT = SCRIPT_DIR / "results"
+DEFAULT_OUT = SCRIPT_DIR / "grading.txt"
 
 LOG_MARK = "UPDATE LOG"
 ADDED_RE = re.compile(r"^ADDED\s+\S+\s+(\S+)\s+models=")
@@ -204,12 +211,17 @@ def main(argv=None):
     root = Path(args.root).expanduser()
     out = Path(args.out).expanduser()
     if not root.is_dir():
-        print("update-grades: ai-results folder not found: %s" % root, file=sys.stderr)
+        print("update-grades: ai-results folder not found: %s\n"
+              "  On the main machine run update-grades.bat against the results worktree, or pass --root.\n"
+              "  On a portable machine grading stays on the main machine; this copy uses the bundled grading.txt."
+              % root, file=sys.stderr)
         return 1
 
     files, per_model, ungradable, runs_per_model, per_run = read_grades(root)
     if not files:
-        print("update-grades: no eval-grades.csv under %s" % root, file=sys.stderr)
+        print("update-grades: no graded runs (eval-grades.csv) found under %s\n"
+              "  Refusing to change grading.txt from ungraded local results; grading stays on the main machine."
+              % root, file=sys.stderr)
         return 1
 
     seen, log_lines = set(), []

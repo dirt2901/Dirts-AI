@@ -56,12 +56,11 @@ from urllib import error, parse, request
 SCRIPT_DIR = Path(__file__).resolve().parent
 # grading.txt is looked for in these places, in order. The first one that exists wins, so a
 # copy of this folder on another machine only needs grading.txt beside the script.
-# Where a freshly generated grading.txt may live on this machine. The copy beside the script is
-# kept in step with the newest of these, so the whole folder can be moved to another machine.
+# Portable: only locations relative to this script are consulted; the main machine's results
+# worktree copy is synced into the local grading.txt by the tests-folder copy of this script.
 SOURCE_CANDIDATES = [
     SCRIPT_DIR / "results" / "grading.txt",
     SCRIPT_DIR.parent / "results" / "grading.txt",
-    Path(r"C:\Users\dirt\projects\results\grading.txt"),
 ]
 LOCAL_GRADING = SCRIPT_DIR / "grading.txt"
 GRADING_CANDIDATES = [LOCAL_GRADING] + SOURCE_CANDIDATES
