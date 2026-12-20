@@ -8,7 +8,8 @@ rem  file name are forwarded.
 rem
 rem  The script appends the models in new-models-loaded.txt to
 rem  models-large.txt (all of them), models-small.txt (under 17B) and
-rem  models-tiny.txt (under 10B).
+rem  models-tiny.txt (under 10B), then prunes all three lists against the
+rem  models installed in Ollama (removing any not installed).
 rem
 rem  Examples:
 rem    update-model-lists.bat

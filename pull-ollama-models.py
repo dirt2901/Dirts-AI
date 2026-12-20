@@ -17,8 +17,9 @@ Every model that passes that load check is appended to new-models-loaded.txt
 (--loaded-out), one per line as it verifies, so an interrupted run keeps its
 progress; failed attempts are recorded there too. Names from earlier runs are
 kept and never duplicated. update-model-lists.py then files the verified
-models into the tier lists and clears them from this file, leaving only the
-models that did not load.
+models into the tier lists, prunes any listed models that are not installed in
+Ollama, and clears the filed names from this file, leaving only the models
+that did not load.
 
 A model that cannot be pulled or loaded is printed with the server's own
 error, counted under "Failed", and the run carries on with the next model.

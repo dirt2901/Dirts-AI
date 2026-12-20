@@ -11,7 +11,8 @@ Asks for a download size in gigabytes (default 1G), then runs:
   5. pull-ollama-models.py   pulls/loads up to the size asked above; the size
                              is passed as its argument, so its prompt starts
                              at the same budget (just press Enter there)
-  6. update-model-lists.py   appends the verified-loaded models to the tiers
+  6. update-model-lists.py   appends verified-loaded models, then prunes the
+                             tiers to models installed in Ollama
   7. verify-ollama-models.py load-tests everything installed
 
 Each step runs as its own process; if a step fails the chain stops there and
@@ -128,7 +129,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Monthly Ollama update: refresh the catalog if due, then "
                     "clean, don't-have, sorted, pull to a gigabyte budget, "
-                    "update the tier lists, and verify every installed model.")
+                    "update and prune the tier lists, and verify every "
+                    "installed model.")
     parser.add_argument("size_gb", nargs="?", default=None, metavar="SIZE_GB",
                         help="Download budget passed to pull-ollama-models; "
                              "acts as the default in the size prompt (1G when "
@@ -179,7 +181,9 @@ def main(argv=None):
         ("ollama-sorted.py", "by size with a running total", []),
         ("pull-ollama-models.py",
          "pull and load up to %s GB" % size_arg, [size_arg] + api_args),
-        ("update-model-lists.py", "append verified-loaded models to the tiers", api_args),
+        ("update-model-lists.py",
+         "append verified-loaded models and prune uninstalled ones from the tiers",
+         api_args),
         ("verify-ollama-models.py", "load-test every installed model", api_args),
     ]
     for script, purpose, extra in steps:

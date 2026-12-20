@@ -7,7 +7,8 @@
 #
 #  The script appends the models in new-models-loaded.txt to
 #  models-large.txt (all of them), models-small.txt (under 17B) and
-#  models-tiny.txt (under 10B).
+#  models-tiny.txt (under 10B), then prunes all three lists against the
+#  models installed in Ollama (removing any not installed).
 #
 #  Examples:
 #    ./update-model-lists.sh

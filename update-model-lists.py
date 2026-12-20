@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Append the verified-loaded models to the large/small/tiny model lists.
+"""Append the verified-loaded models to the large/small/tiny model lists, then
+prune the lists to what Ollama has installed.
 
 Reads new-models-loaded.txt (written by pull-ollama-models.py as each model
 passes its load check) and appends each new name to:
     models-large.txt   every loaded model
     models-small.txt   only models under 17B parameters
     models-tiny.txt    only models under 10B parameters
+
+After the append, every list is pruned against the installed inventory
+(/api/tags): any existing entry whose name is not installed in Ollama is
+removed, so the tiers stay in step with what is actually loaded there.
+Matching is case-insensitive and ignores a trailing ":latest", the same rule
+used for duplicates. Comments, blank lines and the order of surviving entries
+are kept. If the inventory cannot be read, pruning is skipped with a warning -
+the lists are never emptied on an unverified inventory.
 
 A model's parameter size comes from Ollama's own inventory
 (details.parameter_size in /api/tags) when the server is reachable, then from
@@ -236,8 +245,30 @@ def dedupe_lines(lines):
     return kept, dropped
 
 
-def append_new(path, names, write=True):
-    """Append names not already listed; tidy duplicates. Returns (added, dropped)."""
+def prune_lines(lines, installed_keys):
+    """Drop model lines whose normalized name is not in installed_keys.
+
+    Comments and blank lines are kept; order is preserved.
+    Returns (kept_lines, removed_names).
+    """
+    kept = []
+    removed = []
+    for line in lines:
+        name = line_name(line)
+        if name and normalized(name) not in installed_keys:
+            removed.append(name)
+            continue
+        kept.append(line)
+    return kept, removed
+
+
+def update_list(path, names, installed_keys=None, write=True):
+    """Append names not already listed, tidy duplicates, prune unloaded models.
+
+    installed_keys is the set of normalized installed names, or None to skip
+    pruning (for example when the Ollama inventory could not be read).
+    Returns (added_count, dropped_count, removed_names).
+    """
     original = path.read_text(encoding="utf-8") if path.is_file() else ""
     kept, dropped = dedupe_lines(original.splitlines())
     present = {normalized(line_name(line)) for line in kept if line_name(line)}
@@ -249,16 +280,20 @@ def append_new(path, names, write=True):
         present.add(key)
         added.append(name)
     lines = kept + added
+    removed = []
+    if installed_keys is not None:
+        lines, removed = prune_lines(lines, installed_keys)
     text = "\n".join(lines) + ("\n" if lines else "")
     if write and text != original:
         path.write_text(text, encoding="utf-8", newline="\n")
-    return len(added), dropped
+    return len(added), dropped, removed
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Append the verified-loaded models to models-large.txt "
-                    "(all), models-small.txt (<17B) and models-tiny.txt (<10B).")
+                    "(all), models-small.txt (<17B) and models-tiny.txt (<10B), "
+                    "then prune each list to the models installed in Ollama.")
     parser.add_argument("--in", dest="source", default="new-models-loaded.txt",
                         help="verified-loaded models; relative paths resolve "
                              "next to this script (default: %(default)s).")
@@ -269,12 +304,12 @@ def main(argv=None):
                         help="catalog spreadsheet used when Ollama reports no "
                              "parameter size (default: %(default)s).")
     parser.add_argument("--api", default="http://127.0.0.1:11434",
-                        help="Ollama base URL for parameter sizes "
-                             "(default: %(default)s).")
+                        help="Ollama base URL for the installed inventory "
+                             "(sizes and list pruning) (default: %(default)s).")
     parser.add_argument("--allow-remote", action="store_true",
                         help="Permit a non-loopback --api.")
     parser.add_argument("--dry-run", action="store_true",
-                        help="Show what would be added, write nothing.")
+                        help="Show what would be added and pruned, write nothing.")
     args = parser.parse_args(argv)
 
     source = Path(args.source)
@@ -316,8 +351,10 @@ def main(argv=None):
         have_inventory = True
     except ListsError as exc:
         print("warning: could not read the model inventory from %s (%s); using "
-              "the spreadsheet and tag names for sizes" % (args.api, exc),
-              file=sys.stderr)
+              "the spreadsheet and tag names for sizes and skipping list pruning"
+              % (args.api, exc), file=sys.stderr)
+    installed_keys = ({normalized(name) for name in installed}
+                      if have_inventory else None)
     sheet_sizes = read_sheet_sizes(sizes_path)
     inventory_by_key = {}
     for name, size_text in inventory_sizes.items():
@@ -361,15 +398,21 @@ def main(argv=None):
 
     dropped_total = 0
     added_counts = {}
+    pruned_counts = {}
+    pruned_total = 0
     for label, path, names in (("large", large_path, to_large),
                                ("small", small_path, to_small),
                                ("tiny", tiny_path, to_tiny)):
         try:
-            added, dropped = append_new(path, names, write=not args.dry_run)
+            added, dropped, removed = update_list(
+                path, names, installed_keys=installed_keys,
+                write=not args.dry_run)
         except OSError as exc:
             print("error: cannot write %s: %s" % (path, exc), file=sys.stderr)
             return 1
         added_counts[label] = added
+        pruned_counts[label] = len(removed)
+        pruned_total += len(removed)
         dropped_total += dropped
 
     cleared = len(requested) - len(pending)
@@ -388,6 +431,12 @@ def main(argv=None):
     print("models-large.txt : +%d  (every model)" % added_counts["large"])
     print("models-small.txt : +%d  (only models < 17B)" % added_counts["small"])
     print("models-tiny.txt  : +%d  (only models < 10B)" % added_counts["tiny"])
+    if installed_keys is not None:
+        print("Pruned not loaded: %d removed (large %d, small %d, tiny %d)%s"
+              % (pruned_total, pruned_counts["large"], pruned_counts["small"],
+                 pruned_counts["tiny"], " - dry run" if args.dry_run else ""))
+    else:
+        print("Pruned not loaded: skipped (Ollama inventory unavailable)")
     if dropped_total:
         print("Duplicates removed : %d (first occurrence kept)%s"
               % (dropped_total, " - dry run" if args.dry_run else ""))
