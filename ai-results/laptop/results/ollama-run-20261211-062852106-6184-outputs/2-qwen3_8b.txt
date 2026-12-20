@@ -1,0 +1,161 @@
+﻿--- thinking ---
+Okay, the user wants a plan to find the cause of a reboot on Windows 11. Let me start by recalling the common reasons for unexpected reboots. Hardware issues, software glitches, driver problems, system updates, malware, or even power supply issues could be culprits.
+
+First, I should consider checking the system event logs. The Event Viewer is a good starting point. Look for critical errors around the time of the reboot, especially in the System and Application logs. Event IDs like 6008 (unexpected shutdown) or 1001 (kernel power event) might be relevant. Also, checking the Windows Update logs could show if an update caused the issue.
+
+Next, the user might need to check the System File Checker. Running sfc /scannow can repair corrupted system files. If that doesn't work, DISM might be necessary. Then, looking at driver issues—maybe a recent driver update caused the problem. Using Device Manager to roll back drivers or check for conflicts could help.
+
+Hardware diagnostics are important too. Built-in tools like Windows Memory Diagnostic for RAM issues, or checking the power supply. If the user has a laptop, battery health might be a factor. Also, checking for malware with a full system scan using Windows Defender or another antivirus.
+
+Power settings could be a cause. If the system is set to hibernate or turn off after a certain time, maybe it's causing a reboot. Adjusting those settings might resolve it. Also, checking for any recent software installations or updates that might have triggered the reboot.
+
+If the problem persists, creating a system restore point or using System Restore to revert to a previous state could be an option. If all else fails, a clean install of Windows might be necessary, but that's a last resort.
+
+I should also mention checking the BIOS/UEFI settings for any recent changes, and ensuring all firmware is up to date. Maybe the user has a hardware issue that's causing the system to reboot, like a failing hard drive or overheating. Thermal paste degradation or cooling issues could lead to shutdowns to prevent damage.
+
+I need to structure this step-by-step, starting from the most straightforward checks to more involved troubleshooting. Make sure to include both software and hardware aspects. Also, remind the user to back up data before making significant changes. Maybe include some commands for the command prompt or PowerShell if they're comfortable with that. And suggest checking manufacturer-specific tools if they have a Dell, HP, etc., as those often have diagnostic utilities.
+
+
+--- response ---
+To diagnose the cause of an unexpected reboot on **Windows 11**, follow this structured plan. This approach combines **software diagnostics**, **hardware checks**, and **system logs** to identify the root cause.
+
+---
+
+### **Step 1: Initial Checks**
+1. **Check for Recent Changes**  
+   - Did you install new software, drivers, or updates recently?  
+   - Did you change power settings (e.g., hibernate, sleep, or shutdown timers)?  
+   - Did you connect new hardware (e.g., USB devices, external drives)?
+
+2. **Verify Power Settings**  
+   - Open **Control Panel > Power Options** and check if the system is configured to shut down or hibernate after inactivity.  
+   - Ensure the power plan is set to **High Performance** (or a stable plan) if the reboot occurs during heavy workloads.
+
+---
+
+### **Step 2: Analyze System Logs (Event Viewer)**
+1. **Open Event Viewer**  
+   - Press `Win + S`, type **"Event Viewer"**, and open it.  
+   - Navigate to **Windows Logs > System** and **Windows Logs > Application**.
+
+2. **Look for Critical Errors**  
+   - Filter events by **Level** (Critical/Error) and check for entries around the time of the reboot.  
+   - Key event IDs to look for:  
+     - **Event ID 6008**: Unexpected shutdown (e.g., power failure, driver crash).  
+     - **Event ID 1001**: Kernel power event (e.g., forced shutdown due to power issues).  
+     - **Event ID 6006**: System event log overflow (could indicate disk space issues).  
+     - **Event ID 1000**: Kernel-mode exception (driver or software conflict).  
+
+3. **Check for Driver or Software Crashes**  
+   - Look for **Event ID 1000** in the **System** log, which often points to a driver or application crash.
+
+---
+
+### **Step 3: Check for System File Corruption**
+1. **Run System File Checker (SFC)**  
+   - Open Command Prompt as Administrator and run:  
+     ```
+     sfc /scannow
+     ```
+   - If issues are found, restart the scan with:  
+     ```
+     sfc /scannow /offbootdir=C:\ /offwindir=C:\Windows
+     ```
+
+2. **Run DISM (Deployment Imaging Servicing and Management)**  
+   - If SFC fails, run:  
+     ```
+     DISM /Online /Cleanup-Image /CheckHealth
+     DISM /Online /Cleanup-Image /RestoreHealth
+     ```
+   - This repairs Windows system files and components.
+
+---
+
+### **Step 4: Investigate Driver Issues**
+1. **Check for Driver Conflicts**  
+   - Open **Device Manager** and look for devices with a **yellow exclamation mark**.  
+   - Right-click the device and select **Update Driver** or **Roll Back Driver** if a recent update caused the issue.
+
+2. **Safe Mode Testing**  
+   - Boot into **Safe Mode** (press `F8` during startup or use the **Advanced Startup** menu) to see if the reboot occurs.  
+   - If it doesn’t, a third-party driver or software is likely the culprit.
+
+---
+
+### **Step 5: Check for Hardware Issues**
+1. **Memory (RAM) Diagnostics**  
+   - Run **Windows Memory Diagnostic** (search for "Windows Memory Diagnostic" in Start Menu).  
+   - If errors are found, replace the RAM module.
+
+2. **Hard Drive/SSD Health**  
+   - Use **CrystalDiskInfo** (free tool) to check for SMART errors on the drive.  
+   - Run **CHKDSK** to scan for disk errors:  
+     ```
+     chkdsk C: /f /r
+     ```
+
+3. **Power Supply/Overheating**  
+   - If the system reboots during heavy workloads, check for overheating (use tools like **HWMonitor**).  
+   - Ensure fans are clean and thermal paste is applied properly.
+
+4. **Battery Health (Laptops)**  
+   - Check battery health via **Power Options** or manufacturer tools (e.g., Dell Power Manager, HP Support Assistant).  
+   - Replace the battery if it’s swollen or degraded.
+
+---
+
+### **Step 6: Check for Malware or Software Conflicts**
+1. **Run Windows Defender Scan**  
+   - Open **Windows Security > Virus & Threat Protection** and scan for malware.  
+   - Use **Malwarebytes** for additional checks.
+
+2. **Disable Third-Party Software**  
+   - Temporarily disable antivirus, firewall, or background apps to rule out conflicts.  
+   - Use **Task Manager** to identify resource-heavy processes.
+
+---
+
+### **Step 7: Check for Windows Updates or System Issues**
+1. **Review Windows Update Logs**  
+   - Open **Event Viewer > Windows Logs > Setup** and look for updates around the reboot time.  
+   - Check for **Event ID 41** (Windows Update installation) or **Event ID 1000** (update failure).
+
+2. **Roll Back Recent Updates**  
+   - Use **Settings > Windows Update > View update history > Roll back** (if available).  
+   - If the reboot occurred after a specific update, revert to a previous version.
+
+---
+
+### **Step 8: Advanced Diagnostics**
+1. **Check BIOS/UEFI Settings**  
+   - Ensure the BIOS/UEFI is up to date.  
+   - Check for overclocking settings (if applicable) and reset to default.
+
+2. **Create a System Restore Point**  
+   - Use **System Properties > System Protection** to restore the system to a previous state.
+
+3. **Check for Blue Screen of Death (BSOD)**  
+   - If the system crashes with a BSOD, note the error code (e.g., `IRQL_NOT_LESS_OR_EQUAL`) and search for solutions.
+
+---
+
+### **Step 9: Last Resort – Reinstall Windows**
+If all else fails:  
+1. **Backup Data** (use an external drive or cloud storage).  
+2. **Perform a Clean Install** of Windows 11.  
+3. Reinstall drivers and software gradually to identify the cause.
+
+---
+
+### **Summary of Common Causes**
+| Cause               | Action                          |
+|---------------------|---------------------------------|
+| Driver Conflict     | Update/rollback drivers         |
+| System File Corruption | Run SFC/DISM                  |
+| Hardware Failure    | Test RAM, HDD/SSD, power supply |
+| Malware             | Full system scan               |
+| Power Settings      | Adjust hibernate/shutdown timers |
+| Windows Update      | Roll back or check for conflicts |
+
+By following this plan, you should identify whether the reboot is caused by **software**, **hardware**, or **system configuration** issues. Prioritize checking logs and hardware first, then move to software and updates.

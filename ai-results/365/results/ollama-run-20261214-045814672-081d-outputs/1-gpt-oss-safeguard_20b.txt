@@ -1,0 +1,195 @@
+﻿--- thinking ---
+The user wants a plan to move all the posts from computerdesign.locals.com to a backup folder. Likely this is a website, maybe a WordPress or static site. Need to suggest steps: backup database, dump content, export files, identify folder, use FTP to transfer, verify. Must adapt to scenario: maybe a local server? Provide plan generic.
+
+I should assume this is a Linux environment, with maybe wp-cli or use scripts.
+
+Could include tasks: Identify all "posts" (maybe in WP: posts table, or flat files). Use database export or WP export. Also copy images.
+
+Backup folder location. Document. Provide example commands.
+
+Also mention backup security, permissions.
+
+I'll produce a detailed step-by-step plan.
+
+--- response ---
+Below is a practical, step‑by‑step plan that works whether ComputerDesign.locals.com is running on a local development environment or a remote server.  
+The plan covers both a **WordPress‑based** site (the most common CMS for a “*.locals.com” domain) and a **static‑file** site (e.g., Jekyll, Hugo, or plain HTML).  
+Feel free to skip or adapt the sections that don’t apply to your setup.
+
+---
+
+## 1. Identify the Architecture
+
+| Question | Why it matters | How to answer |
+|----------|----------------|---------------|
+| **CMS / framework?** | Determines the backup method (DB‑only vs file‑only). | Look for a `wp-config.php`, `wp-content`, `composer.json`, or `jekyll.config`. |
+| **Database type?** | SQL‑dump commands vary. | Use `psql -l`, `mysql -u`, or check `.env`. |
+| **Web root** | Needed for FTP/SSH file copy. | Usually `/var/www/` or `~/public_html`. |
+| **Access available?** | Will we use SSH/CLI or only FTP? | Check your hosting panel or `ssh` connectivity. |
+
+Once you have that, you can choose the appropriate steps below.
+
+---
+
+## 2. Prepare a “Backup Destination” Folder
+
+```bash
+# Create a time‑stamped backup directory locally
+mkdir -p ~/backups/computerdesign-$(date +%F-%H%M%S)
+
+# For remote servers – create a folder inside the user’s home directory
+ssh user@computerdesign.locals.com "mkdir -p ~/backups/computerdesign-$(date +%F-%H%M%S)"
+```
+
+> **Tip:** Use a separate bucket or external USB for long‑term storage if possible.
+
+---
+
+## 3. Backup the *Posts* (Content Only)
+
+### A. WordPress
+
+1. **Use WP‑CLI (preferred for speed & simplicity)**
+
+   ```bash
+   # Export ALL posts (WP default export)
+   wp export --post_type=post --include=pages,attachments --path=/var/www/computerdesign.locals.com/wp-admin > ~/backups/computerdesign-$(date +%F-%H%M%S)/posts-export.xml
+   ```
+
+   *The `export.xml` file contains the title, body, author, date, tags, categories, images (attached via media library), etc.*
+
+2. **Optional – Dump the `wp_posts` Table (structured copy)**
+
+   ```bash
+   # Dump only the posts (you can filter by post_type if you like)
+   mysqldump -u USER -p DBNAME --tables wp_posts wp_postmeta > ~/backups/computerdesign-$(date +%F-%H%M%S)/wp_posts.sql
+   ```
+
+   *Use `grep -E "INSERT \`wp_posts\`"` in the dump if you want only a subset.*
+
+3. **Export the Media Library** (images, PDFs, etc.)
+
+   ```bash
+   cd /var/www/computerdesign.locals.com/wp-content/uploads
+   tar -czf ~/backups/computerdesign-$(date +%F-%H%M%S)/uploads.tar.gz .
+   ```
+
+4. **Backup Full Media Folder (optional)**
+
+   ```bash
+   rsync -avz /var/www/computerdesign.locals.com/wp-content/uploads/ ~/backups/computerdesign-$(date +%F-%H%M%S)/
+   ```
+
+### B. Static‑Site (e.g., Jekyll)
+
+Static sites usually store posts as Markdown or HTML files in a `_posts` (Jekyll), `posts` (Hugo), or `content/posts` folder.
+
+```bash
+# Copy the entire posts directory
+rsync -avz /var/www/computerdesign.locals.com/_posts/ ~/backups/computerdesign-$(date +%F-%H%M%S)/posts/
+```
+
+If you use a content‑management layer (e.g., Netlify CMS, Forestry), export your repository or clone it to the backup folder.
+
+---
+
+## 4. Verify the Backup
+
+1. **Check file existence & size**
+
+   ```bash
+   ls -lh ~/backups/computerdesign-$(date +%F-%H%M%S)/
+   ```
+
+2. **Import the WordPress XML file into a fresh WP install** (optional but recommended)
+
+   ```bash
+   # Create a temporary local WordPress install
+   wp core download --path=/tmp/wp-test
+   wp config create --dbname=testdb --dbuser=root --dbpass='' --path=/tmp/wp-test
+   wp core install --url=localhost:8080 --title="Test Site" --admin_user=admin --admin_password=admin123 --admin_email=test@example.com --path=/tmp/wp-test
+
+   # Import
+   wp import ~/backups/computerdesign-YYYY-MM-DD-XXXXXX/posts-export.xml --path=/tmp/wp-test
+
+   # Verify a few entries
+   wp post list --post_type=post --post_status=publish --path=/tmp/wp-test | head
+   ```
+
+3. **Check the static site export**
+
+   Open a few Markdown or HTML files locally in a browser or editor to ensure they render correctly.
+
+---
+
+## 5. Clean‑Up and Final Touches
+
+| Task | Command | Purpose |
+|------|---------|---------|
+| Set proper permissions on backup | `chmod -R 600 ~/backups/computerdesign-*` | Keep it private |
+| Add checksum for integrity | `sha256sum <file> >> ~/backups/computerdesign-*/.checksum` | Verify later |
+| Backup metadata (themes, plugins) | `rsync -avz /var/www/computerdesign.locals.com/wp-content/themes/ ~/backups/...` | Optional, but handy for restoration |
+| Document what was backed up | `cat > ~/backups/computerdesign-*.txt << EOF` | Add notes: date, contents, version |
+| Remove old backups (time‑based) | `find ~/backups -mtime +30 -delete` | Keep storage manageable |
+
+---
+
+## 6. Automation (Optional)
+
+If you’ll need to repeat this, consider a cron job or a simple shell script:
+
+```bash
+#!/usr/bin/env bash
+DATE=$(date +%F-%H%M%S)
+DST=~/backups/computerdesign-$DATE
+
+# create dir
+mkdir -p "$DST"
+
+# WordPress export
+wp export --post_type=post --include=pages,attachments --path=/var/www/computerdesign.locals.com/wp-admin > "$DST/posts-export.xml"
+
+# Media
+tar -czf "$DST/uploads.tar.gz" -C /var/www/computerdesign.locals.com/wp-content/uploads .
+
+# Optional DB dump
+mysqldump -u USER -p DBNAME wp_posts wp_postmeta > "$DST/wp_posts.sql"
+
+# Checksums
+sha256sum "$DST/posts-export.xml" "$DST/uploads.tar.gz" > "$DST/.checksum"
+
+echo "Backup completed: $DST"
+```
+
+Schedule via crontab:
+
+```
+0 3 * * * /usr/local/bin/computerdesign_backup.sh >> /var/log/computerdesign_backup.log 2>&1
+```
+
+---
+
+## 7. Test the Restoration Path
+
+Even if you’re not going to restore today, know *how* to do it. Create a quick test on a staging server or local Docker:
+
+1. **Restore the XML to a fresh WP install** (`wp import` command).
+2. **Restore the uploads** to `wp-content/uploads`.
+3. **Optionally, restore the DB dump** using `mysql < wp_posts.sql`.
+
+Document the steps so you’re not guessing later.
+
+---
+
+### Summary
+
+1. Clarify the site tech stack and locate the web root.  
+2. Create a time‑stamped backup folder.  
+3. Export **posts**:
+   * For WP: `wp export` + `mysqldump` + media tar.  
+   * For static sites: `rsync` the posts folder.  
+4. Verify by importing into a test environment.  
+5. Secure and document the backup.  
+6. Optionally automate and test restoration.
+
+By following this plan you’ll have a **complete, verifiable backup** of every post, ready to be moved or restored whenever you need. Happy backing up!

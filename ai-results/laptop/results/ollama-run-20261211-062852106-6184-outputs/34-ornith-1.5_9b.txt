@@ -1,0 +1,162 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a technical support/diagnostic task. Let me think about what a comprehensive approach would look like.
+
+When a Windows 11 PC reboots unexpectedly, there are many possible causes:
+1. Hardware issues (RAM, power supply, overheating, faulty components)
+2. Software issues (crashes, Blue Screen of Death/BSOD, app crashes)
+3. System events (Windows Update, scheduled tasks, power settings)
+4. Driver issues
+5. User-initiated (someone hit the power button, sleep/hibernate settings)
+
+Let me create a systematic diagnostic plan. I should think about the key tools in Windows:
+- Event Viewer (System and Application logs) - KEY tool
+- Reliability Monitor - great for tracking unexpected shutdowns/reboots
+- minidump files in C:\Windows\Minidump
+- BlueScreenView or WinDbg for analyzing dumps
+- Power troubleshooting
+- Check for overheating
+- Windows Update history
+- Safe mode diagnostics
+
+Let me structure this as a clear, actionable plan. I'll organize it into phases:
+
+Phase 1: Gather the basic facts (when, what was happening)
+Phase 2: Use built-in Windows tools (Event Viewer, Reliability Monitor)
+Phase 3: Analyze crash dumps
+Phase 4: Hardware checks
+Phase 5: Software/driver checks
+
+I should be thorough but not overwhelming. Let me use good formatting with headers and lists since this is a procedural/technical task that benefits from structure.
+
+Let me think about the specifics of each tool:
+
+**Event Viewer:**
+- Open with Win+X, select Event Viewer
+- Go to Windows Logs > System
+- Filter for critical and error events
+- Look for kernel-power events (Event ID 41, 1074)
+- Event ID 41 = unexpected shutdown (no event written to log before it)
+- Event ID 1074 = scheduled shutdown/reboot (shows who did it and why)
+- Event ID 6008 = an event occurred in which the system shut down or was restarted unexpectedly
+- Bugcheck events (Event ID 1001, 1002, 1003) for BSOD
+- Error events from other programs
+
+**Reliability Monitor:**
+- Run `mssupport` or it's accessible from Task Manager (Performance tab -> Reliability history)
+- Actually, it's in Task Manager under the "Application History" tab... no. It's "Reliability History" which you access from Task Manager > the top-right profile button, or you can search for it
+- Shows timeline of stability, with red X's for failures and reboots
+- Clicking on a reboot gives reason code and event details
+- This is a great visualization tool
+
+**Minidump analysis:**
+- Files in C:\Windows\Minidump
+- Use WinDbg (comes with Windows SDK / can download from Microsoft Store)
+- Or use BlueScreenView (free tool)
+- Or Windows Error Reporting
+- Analyze the memory dump to find the faulty driver
+
+**Power settings:**
+- Check power plan settings
+- Check for automatic restart on system failure (System Properties > Advanced > Startup and Recovery)
+- If "Automatically restart" is on, you won't see the BSOD - turn it off to see the error
+
+**Hardware checks:**
+- Temperature monitoring (HWMonitor, Core Temp)
+- RAM testing (Windows Memory Diagnostic, memtest86)
+- Power supply
+- Physical connections
+- Event Viewer hardware events (Event ID 41 from kernel, thermal events)
+
+**Windows Update:**
+- Check for problematic updates
+- Check update history
+
+Let me also think about:
+- Fast Startup feature
+- Sleep/hibernate settings
+- USB devices causing issues
+
+I should provide a plan that's actionable and can be followed step by step. Let me write this clearly.
+
+Format considerations: This is a technical how-to plan. Headers and lists will help organize the phases. I'll keep it comprehensive but readable. I won't make it too long - I'll aim for a focused, useful plan.
+
+--- response ---
+# Plan to Diagnose an Unexpected Reboot on Windows 11
+
+## Phase 1: Gather Basic Information
+Before diving into tools, note the details:
+- **When did it reboot?** (time, date)
+- **What were you doing?** (gaming, updating, idle, running a specific app)
+- **Did you see a Blue Screen (BSOD)?** If so, what was the error code?
+- **Is this a one-time event or recurring?**
+- **Any changes recently?** (new software, drivers, hardware, updates)
+
+---
+
+## Phase 2: Use Built-in Windows Tools
+
+### Reliability Monitor (easiest starting point)
+1. Open **Task Manager** (Ctrl+Shift+Esc)
+2. Click the **profile arrow** (top-right) → **Reliability history**
+3. Find the reboot in the timeline — a red "X" marks failures
+4. Click it to see the **reason code** and linked event
+
+### Event Viewer (most detailed)
+1. Press **Win + X** → **Event Viewer**
+2. Navigate to **Windows Logs → System**
+3. In the right panel, click **Filter critical** or **Filter custom**
+4. Look for these key events:
+   - **Event ID 41** — Unexpected shutdown (system lost power or crashed with no log written)
+   - **Event ID 6008** — Previous system shutdown was unexpected
+   - **Event ID 1074** — Scheduled shutdown/reboot (shows *who* did it and why — often Windows Update)
+   - **Event ID 1001/1002/1003** — Bugcheck events (BSOD)
+   - **Thermal events** — overheating warnings
+
+---
+
+## Phase 3: Analyze Crash Dumps
+Windows saves memory dumps that reveal the faulty driver/component.
+
+1. Go to **C:\Windows\Minidump** (check for `.dmp` files)
+2. Analyze them with one of these tools:
+   - **BlueScreenView** (free, quick scan)
+   - **WinDbg** (built into Windows, more detailed)
+3. Look for the driver name (e.g., `nvlddmkm.sys` = NVIDIA graphics, `ntoskrnl.exe` = core system)
+
+**Tip:** If you want to actually see a BSOD next time, disable "Automatically restart" at:
+`Settings → System → Power & battery → Advanced power settings → Startup and Recovery → Uncheck "Automatically restart"`
+
+---
+
+## Phase 4: Hardware Checks
+If software causes are ruled out, suspect hardware:
+
+- **Overheating:** Monitor temperatures with **HWMonitor** or **Core Temp**
+- **RAM faults:** Run `Windows Memory Diagnostic` (search it) or **memtest86**
+- **Power supply:** Weak PSU can cause random reboots under load
+- **Physical connections:** Reseat RAM, check power/cable connections
+
+---
+
+## Phase 5: Software & Updates
+- **Windows Update:** Check for problematic recent updates
+  (`Settings → Windows Update → View update history`)
+- **Recent driver changes:** Update or roll back drivers via **Device Manager**
+- **Fast Startup:** Disable it to rule out hibernation-related issues:
+  `Control Panel → Power Options → Choose what power does → Uncheck "Turn on fast startup"`
+
+---
+
+## Quick Decision Guide
+
+| Symptom | Likely Cause |
+|---|---|
+| BSOD before reboot | Driver or software crash (Phase 3) |
+| Instant reboot, no error | Power, overheating, or hardware (Phase 4) |
+| Happened during update | Problematic Windows Update (Phase 5) |
+| Event ID 1074 | Scheduled/recently initiated (Windows Update) |
+| Event ID 41 | Unexpected loss — power/heat/hardware |
+
+---
+
+**Want me to go deeper on any specific phase?** For example, I can walk you through interpreting a specific Event ID, analyzing a `.dmp` file, or checking temperatures.

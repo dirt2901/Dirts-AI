@@ -1,0 +1,69 @@
+﻿--- thinking ---
+The user asks: "make a plan to move all the posts from Computerdesign.locals.com to a backup folder". Need answer with plan. Interpret likely website/CMS local dev domain. We don't have tools to access systems. Provide high-level plan, safety, steps. Mention assumptions (e.g., WordPress), backup before changes, verification, rollback. No harmful cyber? This is benign data migration. Need be careful not to claim actions. Could give checklist: inventory, backup, export, identify storage, map, test, move, verify, update links, cron/indexing, monitor, cleanup. Mention if site uses WordPress: wp-cli, media, etc. Since domain ends .locals.com maybe local. Need mention backups and maintenance window. Let's craft answer with phases and commands examples. Mention don't move live data without snapshot. Also note external links and DNS not affected by file move. Ensure not overstate. Provide plan.
+
+--- response ---
+Assumption: “posts” means content/records in a CMS (e.g., WordPress) and “Computerdesign.locals.com” is a local/staging site. Treat this as a migration/backup, not a blind file move.
+
+**Plan**
+
+1. **Scope & evidence**
+   - Confirm exact CMS/app, where posts live (DB, files, XML), and the backup folder location.
+   - Identify post types, custom fields, authors, scheduled posts, drafts/trash, and attached media.
+
+2. **Protect first**
+   - Take full backup: database + files + config, plus exported copy of posts.
+   - Capture site state at a timestamp (DB dump + `wp db export` or equivalent).
+   - Open a change window if the site is live.
+
+3. **Export posts**
+   - Example (WordPress):
+     - `wp db export backup-computerdesign.sql`
+     - `wp export --post_type=post --post_status=all --file=posts-computerdesign.xml`
+   - Include media/uploads if posts reference files.
+
+4. **Define target**
+   - Create backup folder, e.g. `/backups/computerdesign.locals.com/<timestamp>/`.
+   - Add a manifest: source domain, export time, post counts, checksums/sizes, source vs. destination mapping.
+
+5. **Move/copy safely**
+   - Copy posts and associated assets into the backup folder first.
+   - Verify counts/integrity (`grep -c '<item>' posts.xml`, file checksums).
+   - Only remove/archive source items after verified copy; prefer “archive” over delete.
+
+6. **Test restore in isolation**
+   - Restore backup to a test environment or temporary site.
+   - Check random posts, metadata, dates, media links, and permalinks.
+   - Confirm scheduled/draft/trashed posts are handled as intended.
+
+7. **Implement final move**
+   - If moving content into a backup location while preserving the live site: keep live posts intact; back up only.
+   - If moving live posts out of the site: put site in maintenance mode, move/archive records, verify homepage/admin/feeds, flush caches, and update internal links or redirects if needed.
+
+8. **Post-check & rollback**
+   - Verify public pages, admin, search, comments/metadata, and scheduled jobs.
+   - Keep previous export and DB snapshot for rollback.
+   - Record completion notes: what moved, what didn’t, timestamps, known issues.
+
+**Minimal WordPress-style example**
+```bash
+# backup
+wp db export backup-computerdesign.sql
+wp export --post_type=post --post_status=all --file=posts-computerdesign.xml
+cp -R wp-content/uploads posts-media-backup/
+
+# verify
+grep -c '<item>' posts-computerdesign.xml
+
+# copy to backup folder
+mkdir -p /backups/computerdesign.locals.com/$(date +%F-%H%M%S)/
+cp -R backup-computerdesign.sql posts-computerdesign.xml posts-media-backup /backups/computerdesign.locals.com/<timestamp>/
+```
+
+**Key decisions to make before running it**
+- Are posts being copied or archived out of the live site?
+- Should media/attachments move too?
+- Should comments/ratings/custom fields move?
+- Is this staging or production?
+- Do you need rollback steps immediately after each phase?
+
+If you want, I can turn this into an exact runbook for your stack (WordPress, Ghost, Drupal, custom app) — the commands will differ, but the backup → verify → move → rollback flow stays the same.

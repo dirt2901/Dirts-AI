@@ -1,0 +1,119 @@
+﻿--- thinking ---
+The user wants a systematic plan to identify why their Windows 11 system is rebooting automatically.
+
+    *   *Software:* Driver issues, OS updates, corrupted files, malware, specific apps/services.
+    *   *Hardware:* Overheating, failing PSU (Power Supply), RAM issues, failing storage (SSD/HDD), motherboard problems.
+    *   *Power:* Unstable wall power, loose cables, power surges.
+
+    A logical flow is essential for troubleshooting:
+    *   Phase 1: Immediate Info Gathering (Logs & Error Codes).
+    *   Phase 2: Software/Driver Checks.
+    *   Phase 3: Hardware & Environment Checks.
+    *   Phase 4: Advanced Diagnostics (Stress testing/BIOS).
+
+    *   **Phase 1: Gathering Data (The "Clues")**
+        *   *Event Viewer:* The holy grail of Windows logs. Look for Critical errors (Kernel-Power 41).
+        *   *Reliability Monitor:* A more visual way to see recent crashes.
+        *   *Blue Screen (BSOD) analysis:* If there's a "Blue Screen of Death," use `WhoCrashed` or `BlueScreenView`.
+
+    *   **Phase 2: Software/System Integrity**
+        *   *Updates:* Are there pending updates or a recent bad update?
+        *   *Drivers:* Update GPU, chipset, and network drivers.
+        *   *System Files:* `sfc /scannow` and `DISM`.
+        *   *Malware:* Run a full scan.
+
+    *   **Phase 3: Hardware & Thermal Analysis**
+        *   *Temperatures:* Use HWMonitor or MSI Afterburner. Overheating is a common cause for restarts.
+        *   *Power Supply (PSU):* Is it sufficient? Is it failing?
+        *   *RAM:* Windows Memory Diagnostic or MemTest86.
+        *   *Storage:* Check S.M.A.R.T. status (CrystalDiskInfo).
+
+    *   **Phase 4: Isolation (The "Elimination" Process)**
+        *   *Safe Mode:* Does it still happen? If no, it's a driver/app.
+        *   *Clean Boot:* Disable all non-Microsoft startup items.
+        *   *Hardware Minimalist:* Unplug extra USB devices/peripherals.
+
+    *   Organize the plan into chronological steps.
+    *   Use clear headings and bullet points.
+    *   Include specific commands (e.g., `sfc /scannow`).
+    *   Add a "Summary Table" or "Quick Check" for easy reference.
+
+--- response ---
+Finding the cause of a spontaneous reboot can be frustrating because the system "forgets" what happened the moment it restarts. To solve this, you need to move from **Software/Log analysis** to **Hardware/Environmental testing**.
+
+Here is a systematic 4-phase plan to identify the cause.
+
+---
+
+### Phase 1: Data Collection (The "Paper Trail")
+Before changing anything, see what Windows recorded right before the crash.
+
+1.  **Check Reliability Monitor:**
+    *   Type "Reliability" in the Start menu and select **View reliability history**.
+    *   Look for red "X" icons. Click on them to see the "Problem report." This often identifies specific apps or drivers that failed.
+2.  **Analyze Event Viewer:**
+    *   Right-click the Start button > **Event Viewer**.
+    *   Go to **Windows Logs > System**.
+    *   Look for "Critical" errors (Source: **Kernel-Power, ID 41**). This confirms the system rebooted unexpectedly.
+    *   Look at the errors *immediately preceding* the Critical error. These are your primary suspects (e.g., "Display driver nvlddmkm stopped responding" or "Disk error").
+3.  **Check for Minidumps (BSOD):**
+    *   If the reboot was preceded by a Blue Screen, use a tool like **WhoCrashed** or **BlueScreenView**. These tools parse the `.dmp` files to tell you exactly which driver caused the crash.
+
+---
+
+### Phase 2: Software & Driver Integrity
+If the logs are vague, check the health of the OS.
+
+1.  **Run System File Checker (SFC) & DISM:**
+    *   Open Terminal (Admin) and run:
+        *   `sfc /scannow`
+        *   `DISM /Online /Cleanup-Image /RestoreHealth`
+    *   *Why:* This repairs corrupted Windows system files.
+2.  **Update/Rollback Drivers:**
+    *   Update your **GPU drivers** (NVIDIA/AMD/Intel).
+    *   Update your **Chipset drivers** from the motherboard manufacturer's website.
+    *   *Note:* If the reboots started *after* a driver update, roll back the driver in Device Manager.
+3.  **Perform a "Clean Boot":**
+    *   Type `msconfig` in Start. Go to the **Services** tab, check "Hide all Microsoft services," and disable everything else.
+    *   Go to the **Startup** tab and disable all startup items.
+    *   Restart. If the rebooting stops, one of your third-party apps/services is the culprit.
+
+---
+
+### Phase 3: Thermal & Hardware Monitoring
+If the logs show nothing, the hardware is likely shutting down to protect itself from damage.
+
+1.  **Monitor Temperatures:**
+    *   Download **HWMonitor** or **MSI Afterburner**.
+    *   Watch the CPU and GPU temperatures while performing a demanding task (gaming or rendering).
+    *   *Threshold:* If the CPU exceeds 90-95°C or the GPU exceeds 85-90°C, the PC is likely rebooting to prevent melting.
+2.  **Test the Power Supply (PSU):**
+    *   A failing PSU or one with insufficient wattage will cause an instant reboot (no blue screen, just "blackout").
+    *   *Action:* If you have a spare PSU, swap it. If not, ensure all power cables (especially the 8-pin GPU cables) are seated firmly.
+3.  **Test the RAM:**
+    *   Type "Windows Memory Diagnostic" in Start and run it.
+    *   For a more thorough test, use **MemTest86** (bootable USB). Failing RAM is a very common cause of random reboots.
+4.  **Check SSD/HDD Health:**
+    *   Download **CrystalDiskInfo** to check the S.M.A.R.T. status of your drives. A failing drive can cause the OS to hang and restart.
+
+---
+
+### Phase 4: Isolation (The Last Resort)
+If you still can't find the cause, you must isolate the hardware.
+
+1.  **Unplug Peripherals:** Remove everything except your mouse, keyboard, and monitor. A faulty USB hub or even a faulty webcam can cause a short circuit/reboot.
+2.  **BIOS Update:** Check your motherboard manufacturer's site. A BIOS update can fix "system stability" issues related to newer CPUs or RAM.
+3.  **Reset BIOS to Defaults:** Sometimes an unstable Overclock (even a factory "Auto-Overclock") can cause intermittent reboots.
+
+---
+
+### Summary Checklist (Quick Reference)
+
+| Priority | Action | Tool | Goal |
+| :--- | :--- | :--- | :--- |
+| **1** | Check Reliability History | Windows Search | See what app/driver failed last. |
+| **2** | Check Event Viewer | `Kernel-Power 41` | Confirm it's a hard crash. |
+| **3** | Run SFC & DISM | Terminal (Admin) | Repair Windows system files. |
+| **4** | Check Temperatures | HWMonitor | Rule out overheating. |
+| **5** | Test RAM | MemTest86 | Rule out faulty memory sticks. |
+| **6** | Clean Boot | `msconfig` | Rule out 3rd party software conflicts. |

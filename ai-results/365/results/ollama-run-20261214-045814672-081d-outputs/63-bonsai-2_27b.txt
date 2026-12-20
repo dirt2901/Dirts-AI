@@ -1,0 +1,143 @@
+﻿--- thinking ---
+The user wants a plan to move all posts from "Computerdesign.locals.com" to a backup folder. This sounds like a WordPress site or similar CMS where "posts" are content items. Let me think about what "Computerdesign.locals.com" might be and what a reasonable plan would look like.
+
+Since I don't have specific knowledge about this particular site, I'll create a general, comprehensive plan for migrating/moving all posts from a website to a local backup folder. This could be:
+
+1. A WordPress site (most common)
+2. A generic CMS
+3. Could also be a static site with blog posts
+
+I'll assume the most common scenario (WordPress) but keep it general enough. Let me create a structured, actionable plan.
+
+Let me structure this as a clear, step-by-step plan with phases.
+
+--- response ---
+# Plan: Move All Posts from Computerdesign.locals.com → Local Backup Folder
+
+## 0. Prerequisites & Prep
+
+| Item | Action |
+|------|--------|
+| **Access** | Confirm you have admin/DB access to the site (FTP/SFTP + database credentials) |
+| **Disk space** | Ensure your local backup drive has enough room (posts + media ≈ 2× current DB size is safe) |
+| **Window** | Schedule during off-peak hours; notify any editors that the site is read-only during the move |
+| **Tooling** | Install or confirm: `mysqldump`, `git` (if static), `rsync`, a scriptable SSH client |
+
+---
+
+## 1. Inventory (before touching anything)
+
+- [ ] Count total posts, pages, and attachments.
+- [ ] Identify post types (`post`, `page`, custom post types, ACF fields).
+- [ ] List all **media** folders: `/wp-content/uploads/`, custom galleries.
+- [ ] Note any **plugins/themes** that store data in the DB or in a separate table.
+- [ ] Take a **timestamp** of the site's latest update so you can verify nothing is lost after the move.
+
+> **Output:** a short `inventory.txt` with counts, post-type list, and media size.
+
+---
+
+## 2. Snapshot (safety net)
+
+- [ ] Export a full **SQL dump** of the database:
+  ```bash
+  mysqldump --single-transaction --routines --triggers \
+    -u <user> -p <pass> computerdesign_db > backup_$(date +%Y%m%d_%H%M).sql
+  ```
+- [ ] Mirror the entire `wp-content/` (or site root) to a staging folder on the same server as a throwaway copy.
+- [ ] Verify the SQL dump restores cleanly into a scratch DB (optional but cheap).
+
+---
+
+## 3. Extract Content
+
+Pick the method that matches the site type:
+
+### A. WordPress (most likely)
+- **Posts / Pages / CPTs / Revisions / Comments / Taxonomies** → live in the DB. The SQL dump from §2 already covers these.
+- **Media (uploads, themes, plugins, cache):**
+  ```bash
+  rsync -avz --delete \
+    /var/www/computerdesign.locals.com/wp-content/ \
+    /var/www/COMPUTERDESIGN_LOCAL/backup_$(date +%Y%m%d)/wp-content/
+  ```
+- **Root files** (`wp-config.php`, root `*.php`, `.htaccess`):
+  ```bash
+  rsync -avz /var/www/computerdesign.locals.com/ \
+    /var/www/COMPUTERDESIGN_LOCAL/backup_$(date +%Y%m%d)/root/
+  ```
+
+### B. Static / Headless site (Jekyll, Hugo, Next.js, etc.)
+- [ ] `rsync` the entire build directory (e.g. `/var/www/…/public`) to the backup folder.
+- [ ] `rsync` the source repo or content folder (e.g. `content/`, `_data/`).
+- [ ] If content is in a CMS (Strapi, Ghost, Sanity), pull a JSON/CSV export via the API and save alongside the HTML.
+
+### C. Other CMS (Drupal, Joomla, Ghost…)
+- Use the CMS's native **export** (e.g. Ghost's "Export → JSON/ZIP", Drupal's "Content Export").
+- Also mirror the filesystem assets.
+
+> **Output:** a folder tree on the local backup path, e.g.
+> ```
+> /mnt/backup/computerdesign/
+>   2025-06-15_1430/
+>     db/                    ← .sql dump
+>     wp-content/
+>     root/
+>     inventory.txt
+>     manifest.json          ← (see §5)
+> ```
+
+---
+
+## 4. Organise & Verify
+
+- [ ] **Create a manifest** so you can audit the backup later:
+  ```json
+  {
+    "site": "computerdesign.locals.com",
+    "exported_at": "2025-06-15T14:30:00+00:00",
+    "counts": { "posts": 482, "pages": 37, "attachments": 1120 },
+    "files": { "total": 4817, "size_gb": 2.3 }
+  }
+  ```
+- [ ] **Spot-check** 3–5 random post URLs. Open the corresponding DB rows or JSON and confirm the content text, author, date, and featured image match the live page.
+- [ ] **Spot-check** media: pick 5 upload paths from the DB/manifest and confirm the files exist on the backup disk.
+- [ ] Run a `find | wc -l` and `du -sh` on the backup tree; compare totals to §1 inventory.
+- [ ] Compute a checksum (e.g. `sha256sum`) for the SQL dump and the `manifest.json` → store the hash in the manifest.
+
+## 5. Finalise & Protect
+
+- [ ] **Compress** the backup folder for transport/long-term storage:
+  ```bash
+  tar -czf /mnt/backup/computerdesign/2025-06-15_1430.tar.gz \
+        /mnt/backup/computerdesign/2025-06-15_1430
+  ```
+- [ ] **Encrypt** if the backup leaves the building (e.g. `gpg` or `age`).
+- [ ] **Label** the tarball clearly: `computerdesign_locals_backup_2025-06-15.tar.gz`.
+- [ ] Copy the backup to a **second location** (NAS, cloud storage, external drive) per a 3-2-1 rule.
+- [ ] If the site must stay live, **restore the working copy** from the snapshot in §2 (the rsync in §3 was one-way; just re-pull or note the diff).
+
+## 6. Post-Move Housekeeping
+
+- [ ] Update the site's **documentation runbook**: add a line pointing to the backup path, date, and manifest.
+- [ ] If this was a **one-off migration**, plan to delete or archive the source folder after a 30-day soak.
+- [ ] Schedule a **recurring** export (cron / CI job) if posts keep accumulating.
+
+---
+
+### Quick sanity checklist (copy-paste for your notes)
+
+```
+☐ SQL dump taken & verified
+☐ All media + themes + plugins mirrored
+☐ Root files mirrored
+☐ Inventory counts match backup counts
+☐ 5 random posts spot-checked
+☐ 5 random media files spot-checked
+☐ Manifest + checksums written
+☐ Backup compressed + encrypted
+☐ Copy to 2nd location done
+☐ Runbook updated
+```
+
+Want me to turn any specific section (e.g. the WordPress DB export script, the manifest generator, or the rsync commands) into a ready-to-run shell script?

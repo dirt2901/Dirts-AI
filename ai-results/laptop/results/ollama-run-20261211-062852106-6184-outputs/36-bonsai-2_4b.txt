@@ -1,0 +1,160 @@
+﻿--- thinking ---
+Here's a thinking process that leads to the suggested troubleshooting plan for a Windows 11 reboot issue:
+
+1.  **Understand the Goal:** The user wants a plan to diagnose and find the *cause* of a sudden reboot on Windows 11. This isn't about fixing it immediately (though fixing is part of the end goal), but specifically identifying *why* it's happening.
+
+2.  **Analyze the Symptoms:** What does "reboot" usually mean in this context?
+    *   Sudden/unexplained restarts while idle?
+    *   Reboots during updates or installation?
+    *   Blue Screen of Death (BSOD) immediately followed by reboot?
+    *   Random restarts after sleep/hibernate?
+    *   Reboots after overheating?
+
+3.  **Categorize Potential Causes:** To make the plan structured and logical, I need to group possible causes. Good categories would be:
+    *   System/Hardware (Power, RAM, Storage)
+    *   Software/Background Processes (Updates, Antivirus, Services)
+    *   Driver Issues (GPU, Network, Chipset)
+    *   Power Settings (Hibernate, Sleep)
+    *   Malware/Threats
+
+4.  **Develop a Step-by-Step Troubleshooting Plan:** A linear approach is usually best for users, moving from easiest/most common to hardest/more technical.
+
+    *   *Phase 1: Quick Diagnostics (The "Is it simple?")*
+        *   Check hardware indicators (fans, LEDs).
+        *   Check Event Viewer (Event ID lookups).
+        *   Check System Health (Memory stress).
+    *   *Phase 2: System Configuration (Software/Power)*
+        *   Disable sleep/hibernate.
+        *   Restart Windows Update services.
+        *   Check for third-party apps causing conflicts.
+    *   *Phase 3: Hardware Diagnostics (The "Is it the PC?")*
+        *   RAM test.
+        *   SSD/Storage health.
+        *   Overheating check.
+    *   *Phase 4: Advanced/System File Repair*
+        *   SFC, DISM, Check Disk.
+
+5.  **Drafting the Content (Iterative refinement):**
+
+    *   *Introduction:* Acknowledge frustration. Set the scope (determining cause vs. fixing).
+    *   *Step 1: Data Collection.* Before fixing, we need evidence. Event Viewer is crucial here. Look for "System Error" or "Hardware Failure."
+    *   *Step 2: Power Settings.* Sometimes sleep/hybrid sleep settings trigger reboots.
+    *   *Step 3: Memory.* Bad RAM is a classic cause. Use MemTest86 or built-in Windows memory diagnostic.
+    *   *Step 4: Storage/Updates.* Corruption can lead to reboot attempts to save files.
+    *   *Step 5: Hardware Overheating.* Dust, fan issues.
+    *   *Step 6: Drivers.* GPU/Chipset usually crash and reboot (Auto-reboot).
+
+6.  **Refining the Instructions:** Make them actionable. Instead of "Check Event Viewer," say "Open Event Viewer and look for Red entries after a reboot." Add specific Error Codes where possible (e.g., CRITICAL_PROCESS_DIED, SERVICE_STOPPED).
+
+7.  **Adding Safety Warnings:** Always advise backing up data before running deep hardware diagnostics. Mention the risk of changing power settings.
+
+8.  **Structuring the Output:** Use clear headings, bold text for emphasis, and numbered lists for steps. Add a "Priority Order" section to help them decide where to start (e.g., if it's just sleep issues vs. random crashes).
+
+9.  **Self-Correction/Review:**
+    *   *Did I answer the prompt?* Yes, the plan is focused on *finding the cause*.
+    *   *Is it specific to Windows 11?* Yes, mention Win11 features like Hyper-Threading, Power Plan settings specific to UWP, etc., but keep it compatible.
+    *   *Is it too technical?* I need to explain terms like "Blue Screen" or "Event Viewer."
+    *   *Did I miss anything?* Battery charging? (If it's a laptop). Yes, include battery health checks.
+
+10. **Final Polish:** Organize into logical phases: Investigation, Analysis, and Isolation. This makes the plan readable and professional. (This aligns with the final output structure).
+
+**(Self-Correction during drafting):** I initially thought about suggesting a fresh install. *Correction:* No, that's the last resort. The prompt asks for a plan to *find the cause*, not fix it. I will mention it at the very end as an option if everything fails.
+
+11. **Final Output Generation** (similar to the provided good response).
+
+--- response ---
+Here is a structured, step-by-step troubleshooting plan designed to isolate the root cause of a reboot issue on Windows 11. This plan moves from "soft" software checks to "hard" hardware diagnostics.
+
+### Phase 1: Data Collection & Observation (Do this first)
+*Do not touch anything else until you have gathered information.*
+
+1.  **Determine the Reboot Pattern**
+    *   **When does it happen?** During idle time? After sleep/hibernate? Immediately after a crash (Blue Screen)? During an update?
+    *   **What are you doing?** Is your PC plugged in? If unplugged, does it reboot upon power loss?
+2.  **Check Event Viewer (The Most Important Step)**
+    *   Reboot often hides the cause, but Windows 11 logs errors.
+    *   Open **Search** > Type `eventvwr` > Enter `Event Viewer`.
+    *   Go to **Windows Logs** > **System**.
+    *   Set the **View** tab to show events in **Red** or sort by **Time**.
+    *   **Look for:** Errors occurring shortly before the reboot time. Key codes often look like: `CRITICAL_PROCESS_DIED`, `MEMORY_MANAGEMENT_ERROR`, or specific driver names in a "Source" column.
+3.  **Check the Power History**
+    *   Open the Start menu, type **Power Settings**.
+    *   Go to **Change plan settings**. Note if a battery mode or power profile is active on the current session.
+
+---
+
+### Phase 2: Software & Configuration Analysis
+*Rule out configuration conflicts and software errors.*
+
+1.  **Check System Stability Tools**
+    *   Open PowerShell as Administrator. Run these commands to check system integrity:
+        ```cmd
+        sfc /scannow
+        DISM /Online /Cleanup-Image /RestoreHealth
+        chkdsk c: /f /r
+        ```
+    *   If these return "Windows Resource Protection found corrupt files," a drive or file system corruption is likely the cause.
+2.  **Disable Third-Party Drivers & Antivirus**
+    *   Some software (Razer, MSI Afterburner, specific Antivirus suites) can force auto-reboots on stability issues.
+    *   Uninstall third-party security software for a few hours and see if the reboot persists.
+3.  **Check "Boot Recovery" & Updates**
+    *   Windows 11 sometimes reboots when updating the OS because the install is corrupted.
+    *   Go to **Settings > Update & Security > Windows Update > View update history**. If a recent update failed, that's the cause.
+4.  **Check for Malware/Miners**
+    *   Certain malware can restart your PC to hide its activity or reset system files.
+    *   Run a full scan with **Windows Defender**. If you have third-party antivirus (Bitdefender, McAfee, etc.), ensure it is set to "No Scan" or perform an exclusion.
+
+---
+
+### Phase 3: Power & Memory Diagnostics
+*Focus on the two most common causes.*
+
+1.  **Overheating Check**
+    *   If the PC is hot when you type, fans spin, and the CPU/GPU hits thermal limits, Windows will reboot to prevent hardware damage.
+    *   **Laptops:** Close any active apps. Listen for fans.
+    *   **Desktops:** Check with a tool like HWMonitor or Core Temp. Ensure dust isn't clogging vents (especially around the CPU and GPU).
+2.  **Memory (RAM) Stress**
+    *   RAM errors are a frequent silent killer of Windows stability.
+    *   Run **Windows Memory Diagnostic**: Right-click Start > `Device Manager` > `View` > `Hardware Ids` > `Select Hardware`. Or, simply open the Command Prompt and run: `memorycheck` (This is a simplified manual check; better to use built-in tools).
+    *   **Recommended Tool:** Download **MemTest86** (ISO version) from a USB stick. Boot from it and run a full cycle test. If errors appear, your RAM is the cause.
+3.  **Storage Health**
+    *   Check for "Bad Blocks" on the SSD/HDD.
+    *   Run `chkdsk c:` or check manufacturer tools (CrystalDiskInfo for SSD health).
+
+---
+
+### Phase 4: Advanced Troubleshooting
+*If the above fails, you are dealing with deep hardware faults.*
+
+1.  **Driver Conflict Check**
+    *   Windows Update often installs faulty drivers.
+    *   Open `Device Manager`. Look for yellow exclamation marks on Network, Disk, or Graphics cards.
+    *   Right-click and select "Uninstall device" (ensure it's unchecked to avoid auto-detection). Restart and see if reboot is prevented.
+2.  **Power Plan Configuration**
+    *   Windows 11 has a specific "High Performance" setting that can cause unexpected shutdowns.
+    *   **Action:** Go to `Settings > System > Power & sleep`. Disable "Quick Startup" in the options. Set the power plan to "Best Performance."
+3.  **Hibernation/Shutdown**
+    *   If it happens after pressing Sleep/Hibernate, the hibernate file is likely corrupted.
+    *   Go to **Settings > System > Power & sleep**. Click "Hibernate" > Turn off Hibernation.
+
+---
+
+### Phase 5: Isolation (Final Verification)
+*If the reboot happens at 100% uptime and you cannot fix it.*
+
+1.  **Create a Bootable Environment**
+    *   If all else fails, use Windows Recovery Environment (WinRE) to boot from a clean installation USB or a minimal version of Windows (like "Kali Linux" in Safe Mode).
+    *   If the reboot stops in this environment, the issue is definitely **corrupted system files**.
+2.  **Hardware Replacement Test**
+    *   If it's an older laptop: Try using a different power cable or USB charger to rule out power supply issues.
+
+---
+
+### Summary Checklist for Immediate Action
+*   [ ] Run `sfc /scannow` and `chkdsk`.
+*   [ ] Check Event Viewer for red error codes.
+*   [ ] Test RAM with MemTest86.
+*   [ ] Update/Uninstall Windows Update drivers.
+*   [ ] Reduce Power Settings to "Balanced."
+
+**Note:** If you find an **Error Code like "CRITICAL_PROCESS_DIED"** or **"WINDOWS_UPDATE_ERROR"** in the Event Viewer, that is your primary focus. That specific code indicates the root cause immediately.

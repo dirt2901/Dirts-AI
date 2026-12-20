@@ -1,0 +1,124 @@
+﻿--- thinking ---
+The user wants a plan to find the cause of a reboot on Windows 11. This is a knowledge/planning question, not a coding task. I should provide a structured troubleshooting plan.
+
+Let me think about the common causes of unexpected reboots on Windows 11 and how to investigate them:
+
+1. **Event Viewer** - Check System logs for critical errors (Event IDs 1074, 41, 6008, etc.)
+2. **Reliability Monitor** - Built-in Windows tool showing crash history
+3. **Blue Screen of Death (BSOD)** - Check for minidump files
+4. **Power plan / shutdown settings** - Check if auto-restart is configured
+5. **Driver issues** - Check recent driver changes
+6. **Windows Update** - Check if a pending update caused the reboot
+7. **Disk errors** - Check SMART status and file system integrity
+8. **Overheating** - Check thermal logs
+9. **Third-party software** - Check startup items and recent installations
+
+I'll organize this into a practical investigation plan.
+
+--- response ---
+# Plan to Diagnose Unexpected Reboots on Windows 11
+
+## 1. Check Event Viewer (Most Reliable)
+
+```powershell
+# Open Event Viewer → Windows Logs → System
+# Filter for these key Event IDs:
+```
+
+| Event ID | Meaning |
+|----------|---------|
+| **1074** | System was shut down by user/application (shows the program name) |
+| **41** | Unexpected shutdown (no record of shutdown — power, BSOD, or crash) |
+| **6005/6006** | System event log started/stopped |
+| **1001** | Windows Update completed |
+
+**Filter command:**
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='System';Level=2;Id=1074,41} -MaxEvents 20 | Format-List TimeCreated, Id, Message
+```
+
+## 2. Reliability Monitor
+
+- Open: `Win+R` → type `perfmon /rel`
+- Review the timeline for red X marks
+- Click on each event → **Details** shows the underlying cause (driver, update, app)
+
+## 3. Check for BSOD / Kernel Dump Files
+
+```powershell
+# List recent dump files
+Get-ChildItem -Path "C:\Windows\Minidump" -Recurse | Sort-Object LastWriteTime -Descending | Select-Object -First 5
+```
+
+If dumps exist, analyze with **WinDbg** or **BlueScreenView** to find the faulting driver.
+
+## 4. Check Recent Windows Updates
+
+```powershell
+Get-WinEvent -FilterHashtable @{LogName='System';Id=1001} -MaxEvents 10 | Select-Object TimeCreated, Message
+```
+
+Also: **Settings → Windows Update → Update history** to see if a recent update coincided with the reboot.
+
+## 5. Check Power & Restart Settings
+
+```powershell
+# See if auto-restart on failure is enabled
+powercfg /query
+```
+
+```powershell
+# Check scheduled tasks that might auto-restart
+Get-ScheduledTask | Where-Object {$_.Name -like '*restart*' -or $_.TaskPath -like '*restart*'} | Format-List
+```
+
+## 6. Check Overheating
+
+```powershell
+# Install HWiNFO64 or use built-in:
+# Task Manager → Performance → CPU/GPU → Thermal info
+# Check for thermal shutdowns in Event Viewer (Event ID 1074 with "thermal" in message)
+```
+
+## 7. Check Disk Health
+
+```powershell
+# SMART status
+Get-WmiObject Win32_DiskDrive | Where-Object {$_.Model -like '*HDD*' -or $_.Model -like '*SSD*'} | Select-Object Model, Status, MediaType, SMARTStatus
+```
+
+```powershell
+# File system integrity
+chkdsk C: /f /r
+```
+
+## 8. Check for Faulty Drivers
+
+```powershell
+# List recently changed drivers
+Get-WinEvent -FilterHashtable @{LogName='System';Level=2;Id=7} -MaxEvents 20 | Select-Object TimeCreated, Message
+```
+
+## 9. Quick Diagnostic Script
+
+Save as `FindRebootCause.ps1`:
+
+```powershell
+$events = Get-WinEvent -FilterHashtable @{LogName='System';Level=2;Id=1074,41} -MaxEvents 50
+foreach ($e in $events) {
+    $ts = [DateTime]::Parse($e.TimeCreated).ToLocalTime()
+    $msg = ($e.Message).Substring(0, 500)
+    Write-Host "[$ts] Event $($e.Id): $msg" -ForegroundColor $([int]$e.Id -eq 41) ? 'Red' : 'Green'
+}
+```
+
+---
+
+## Recommended Investigation Order
+
+1. **Event Viewer** → Is it Event 1074 (planned) or 41 (unexpected)?
+2. **Reliability Monitor** → Visual timeline of all failures
+3. **If Event 41** → Check dump files, recent updates, and hardware logs
+4. **If Event 1074** → Identify which program triggered the shutdown
+
+If you can share the output of the diagnostic script or Event Viewer, I can help narrow down the root cause.
