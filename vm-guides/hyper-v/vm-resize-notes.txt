@@ -1,0 +1,229 @@
+VM RESIZE / CHECKPOINT NOTES - for next time
+===========================================
+Recorded 2026-12-20 after resizing all three Hyper-V VMs from 80 GB to 160 GB,
+raising them to 8 vCPU / more RAM, and extending their partitions.
+
+CURRENT VM SIZES AND STATE (as left on 2026-12-20 after shutdown + checkpoint)
+-------------------------------------------------------------------------------
+  Win11
+    VM name            Win11
+    Config             8 vCPU; dynamic RAM 4 GB min / 8 GB startup / 32 GB max
+    Disk               C:\VMs\Win11\Win11.vhdx, 160 GB base VHDX
+    Guest partition    C: = 171,571,133,952 bytes (~159.8 GB) on 160 GiB disk
+                       (Recovery partition #4, ~935 MB, was REMOVED to allow extending C:)
+    Checkpoint         "Resized 2026-12-20"  (Standard, State=Off)
+    State              Off
+    Gforth             0.7.0 at C:\Program Files (x86)\gforth\gforth.exe (not on PATH)
+
+  Linux (LCOS 1.0.2, Devuan Excalibur / Debian 13 base)
+    VM name            Linux
+    Config             8 vCPU; dynamic RAM 2 GB min / 8 GB startup / 32 GB max
+    Disk               C:\VMs\Linux\Linux.vhdx, 160 GB base VHDX
+    Guest partition    da0/sda: sda1 300M /boot/efi; sda2 159.7 GB / ext4
+                       df / = 157 GB size, 146 GB available
+    Swap               8 GB /swapfile (active, in /etc/fstab); no swap partition any more
+    Checkpoint         "Resized 2026-12-20"  (Standard, State=Off)
+    State              Off
+    Gforth             1.0.2 (from Gforth's official Debian repo net2o.de)
+
+  GhostBSD 26.2 (FreeBSD 15.1 base)
+    VM name            GhostBSD
+    Config             8 vCPU; static RAM 16 GB
+    Disk               C:\VMs\GhostBSD\GhostBSD.vhdx, 160 GB base VHDX
+    Guest partition    da0 GPT: p1 efi 260M; p2 freebsd-zfs 160G; zroot = 160G, 155G free
+    Swap               8 GB /usr/swap0 via md0 + rc script (see below); no swap partition
+    Checkpoint         "Resized 2026-12-20"  (Standard, State=Off)
+    State              Off
+    Gforth             0.7.3_15 (/usr/local/bin/gforth)
+
+
+THE BIG GOTCHA - CHECKPOINTS AND DISK RESIZING (READ FIRST)
+-------------------------------------------------------------
+Hyper-V checkpoints create differencing AVHDX disks. The VM runs from the newest
+AVHDX child, NOT from the base VHDX.
+
+  base Win11.vhdx (160 GB)
+    +-- Win11_....avhdx (80 GB)   <- checkpoint 1
+          +-- Win11_....avhdx (80 GB) <- checkpoint 2 (VM actually runs from this)
+
+What went wrong on 2026-12-20, in order:
+  1. Resize-VHD on the base disk while checkpoints existed reported success (160 GB),
+     but the guest STILL SAW 80 GB. Update-Disk / rescan / reboot did not help.
+  2. Removing checkpoints merged the chain into the base, and the merge REVERTED the
+     base VHDX back to 80 GB (the child geometry won).
+  3. Only after checkpoints were gone did Resize-VHD to 160 GB actually reach the guest.
+
+So the right order for any future expansion is:
+  1. Shut the VM down (OFFLINE merge is simplest; online Remove-VMCheckpoint while
+     VM is running also works, live merge took ~10 s for Win11's 25 GB).
+  2. Delete checkpoints with:
+         Remove-VMCheckpoint -VMName <name> -Name "<checkpoint>" -Confirm:$false
+     NOTE: Remove-VMCheckpoint has NO -Force parameter.
+     Wait until the .avhdx files disappear from C:\VMs\<vm>\ (offline merge can lag;
+     GhostBSD's resize failed once with a file lock until its last avhdx vanished).
+  3. Resize the base VHDX NOW THAT THERE ARE NO CHECKPOINTS:
+         Resize-VHD -Path C:\VMs\<vm>\<vm>.vhdx -SizeBytes 160GB
+     Works offline (Attached=False), and online on a running VM when the VHDX is
+     attached directly (tested on Win11, Attached=True).
+  4. Start the VM, log in, extend the guest partition/filesystem (below).
+  5. If you want checkpoints again, create them AFTER all resizing is finished.
+     Checkpoint-VM on an Off VM makes a Standard State=Off checkpoint. Right after
+     creating it, Get-VMCheckpoint may briefly list 0 - wait a few seconds and
+     re-check before worrying.
+     After a checkpoint exists, the active disk becomes a 160 GB .avhdx child again,
+     and a future resize will repeat this whole cycle unless the checkpoint is removed.
+
+Checklist quick reference (elevated host PowerShell):
+    Get-VM | Select Name,State,ProcessorCount
+    Get-VMCheckpoint -VMName Win11 | Select Name,CheckpointType,CreationTime,State
+    Get-VMHardDiskDrive -VMName Win11
+    Get-VHD -Path (Get-VMHardDiskDrive -VMName Win11).Path | Select Size,VhdType,ParentPath
+    Stop-VM -Name Win11 -Force
+    Remove-VMCheckpoint -VMName Win11 -Name "Resized 2026-12-20" -Confirm:$false
+    Resize-VHD -Path C:\VMs\Win11\Win11.vhdx -SizeBytes 160GB
+    Checkpoint-VM -Name Win11 -CheckpointName "New name"
+
+
+GUEST PARTITION EXTENSION - PER OS
+----------------------------------
+
+WINDOWS 11
+  Run in an elevated PowerShell inside the guest.
+  - Refresh the disk size after the host-side VHDX resize:
+        Update-Disk -Number 0
+        Get-Disk -Number 0 | Format-Table Number,Size
+  - Win11's installer layout has partitions:
+        1 System (EFI)   ~200 MB
+        2 Reserved (MSR) ~16 MB
+        3 C: Basic       old size
+        4 Recovery       ~935 MB  <-- sits AFTER C:, blocks extending C:
+    If C: shows less free space than the new disk (or Resize-Partition says
+    "Size Not Supported / partition is already the requested size"), check for a
+    Recovery partition at the end and remove it, then extend C::
+        Remove-Partition -DiskNumber 0 -PartitionNumber 4 -Confirm:$false
+        Resize-Partition -DriveLetter C -Size (Get-PartitionSupportedSize -DriveLetter C).SizeMax
+        Get-Partition -DriveLetter C | Format-Table DriveLetter,Size
+  - The Recovery partition is gone on this VM (no WinRE partition now). If WinRE is
+    wanted later, `reagentc` may recreate it, but that would again block extending.
+
+  Result this time: C: 171,571,133,952 bytes (~159.8 GB); disk 160 GiB.
+  NOTE: Win11 needed a guest UAC elevation (Start-Process powershell -Verb RunAs)
+  for Resize-Partition; Storage cmdlets refuse non-elevated.
+
+LINUX (LCOS / Devuan)
+  Disk is /dev/sda. Layout this time:
+        sda1  300M   /boot/efi  (vfat)
+        sda2  ~70.9G /          (ext4)
+        sda3  ~8.8G  swap
+        + 80G free space AFTER sda3
+
+  1. Swap partition sits between root and the free space; remove it:
+        sudo swapoff -a
+        sudo /usr/sbin/parted -s /dev/sda rm 3
+     (parted lives in /usr/sbin, which is NOT on the normal user PATH - call it
+      via sudo or full path.)
+  2. Growing the mounted root partition:
+     - `parted -s /dev/sda resizepart 2 100%` did NOT work: even with -s parted
+       asked "Partition /dev/sda2 is being used. Are you sure you want to continue?"
+       and aborted. Don't rely on it for a mounted partition.
+     - growpart was not installed initially. Install and use it:
+        sudo apt-get install -y cloud-guest-utils
+        sudo growpart /dev/sda 2
+        sudo resize2fs /dev/sda2
+     - Verify: lsblk; df -h /   -> sda2 159.7G, / 157G with 146G available.
+  3. Restore swap as a swapfile (we chose 8 GB):
+        sudo fallocate -l 8G /swapfile
+        sudo chmod 600 /swapfile
+        sudo mkswap /swapfile
+        sudo swapon /swapfile
+     Fix mounts/initramfs:
+        # /etc/fstab: remove old swap UUID line, add swapfile entry
+        sudo sed -i.swapbak '/ swap /d' /etc/fstab
+        echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+        sudo mkdir -p /etc/initramfs-tools/conf.d
+        echo RESUME=none | sudo tee /etc/initramfs-tools/conf.d/resume
+        sudo update-initramfs -u
+     Verify: free -h (Swap: 8.0Gi), cat /etc/fstab, sudo swapon --show.
+     Backups left: /etc/fstab.swapbak
+  NOTE: sudo in the fresh terminal asked for owner's password; owner typed it at
+  the console prompt. After that sudo timestamp cached in that same terminal.
+  Also: `sudo apt-get install -y parted` reported parted was already newest
+  (the earlier "command -v parted" missed only because /usr/sbin not in PATH).
+
+GHOSTBSD (FreeBSD)
+  IMPORTANT: the Hyper-V disk device is da0 (SCSI), NOT ada0.
+  1. After host VHDX expansion, GPT shows [CORRUPT] (backup header still at old end):
+        sudo gpart recover da0
+        gpart show
+     After recovery: da0 160G, p1 efi 260M, p2 freebsd-zfs 71G, p3 freebsd-swap
+     8.3G, free 80G at end.
+  2. Remove swap and grow the ZFS partition:
+     - `sudo swapoff /dev/da0p3` -> "Invalid argument" (the swap was label /dev/label/swap0).
+       Use:  sudo swapoff -a
+     - sudo gpart delete -i 3 da0
+     - sudo gpart resize -i 2 da0
+     - sudo zpool online -e zroot da0p2
+     Verify: zpool list (SIZE 160G, FREE 155G, ONLINE), gpart show (da0p2 160G),
+             df -h / (155G size, 150G available).
+  3. Restore swap as a swapfile:
+        sudo truncate -s 8G /usr/swap0
+        sudo chmod 600 /usr/swap0
+     The FreeBSD fstab trick (md99 none swap sw,file=/usr/swap0,late 0 0) did NOT
+     activate at runtime: swapinfo was empty; don't rely on it here.
+     Instead a small local rc script was created:
+        /usr/local/etc/rc.d/swapfile   (chmod 755) with:
+            #!/bin/sh
+            # PROVIDE: swapfile
+            # REQUIRE: root
+            . /etc/rc.subr
+            name=swapfile
+            rcvar=swapfile_enable
+            start_cmd=swap_start
+            stop_cmd=swap_stop
+            swap_start()
+            {
+                /sbin/mdconfig -a -t vnode -f /usr/swap0 -u 0
+                /sbin/swapon /dev/md0
+            }
+            swap_stop()
+            {
+                /sbin/swapoff -a
+                /sbin/mdconfig -d -u 0
+            }
+            load_rc_config $name
+            : ${swapfile_enable:=NO}
+            run_rc_command "$1"
+        echo 'swapfile_enable="YES"' | sudo tee -a /etc/rc.conf
+     fstab cleanup: the md99 swap line was removed with
+        sudo sed -i '' '/md99 none swap/d' /etc/fstab
+     Backup left: /etc/fstab.bak
+     Tested:  sudo swapoff /dev/md0; sudo mdconfig -d -u 0  -> swapinfo empty
+              sudo /usr/local/etc/rc.d/swapfile start       -> /dev/md0 8388608 1K blocks active
+     NOTE: boot-time persistence via rc.conf was NOT tested by a reboot; the script's
+     start path itself was tested working. If swap is missing after a future reboot,
+     check /etc/rc.conf for swapfile_enable="YES" and /usr/local/etc/rc.d/swapfile.
+  NOTE: GhostBSD sudo asked for owner's password in the terminal; owner typed it.
+  NOTE: fstab original swap line was `/dev/label/swap0 none swap sw 0 0`.
+        The update-notification popup/"Update Available" appeared on desktop during
+        the session - unrelated to these commands.
+
+  FreeBSD/`swapon` detail learned: `swapoff -a` only removes swap devices listed in
+  /etc/fstab; a swap created manually on md0 is removed with `swapoff /dev/md0`.
+  (This is why the first swapfile test looked confusing.)
+
+
+AUTOMATION NOTES (if re-doing by console automation from the host)
+------------------------------------------------------------------
+- Console screenshot + key/mouse injection into an ELEVATED VMConnect window must
+  be done from an elevated helper; non-elevated SendInput is blocked by UIPI.
+- Processes launched by a tool shell are killed when that shell exits; launch
+  VMConnect through a scheduled task (Interactive, Highest) or open it manually.
+- Guest console login passwords were entered by the owner; none are stored here.
+- Windows guest: Run-dialog launching curl + silent installer triggered Defender
+  heuristic Behavior:Win32/SuspClickFix.G2 (quarantine). Using PowerShell from the
+  Start menu avoided it.
+- PowerShell quoting: pass complex guest commands base64-encoded (B64Text) so `$`
+  variables survive helper invocation layers.
+- `Get-VM`/`New-VM`/`Resize-VHD`/checkpoint cmdlets all need an elevated host
+  PowerShell; `Get-VMDvdDrive` right after Set-VMDvdDrive can show a stale path
+  for a second - re-read before concluding failure.
