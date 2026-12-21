@@ -1,4 +1,19 @@
-# Ollama batch benchmark scripts (hardened set)
+# Dirts-AI — main branch: hardened Ollama benchmark
+
+This is the `main` branch. It holds the base Ollama benchmark runners, launchers,
+tier lists, and runner documentation. The other branches build on this base with
+grading, model-management, VM, Finder, and results material.
+
+## Repository branches
+
+| Branch | What it holds |
+| --- | --- |
+| [`main`](https://github.com/dirt2901/Dirts-AI/tree/main) | Hardened Ollama benchmark runners, launchers, tier lists, and runner docs |
+| [`AI-Eval`](https://github.com/dirt2901/Dirts-AI/tree/AI-Eval) | Grading workflow (`evaluate-results.py`) plus the shared model-management helpers |
+| [`ai-tester`](https://github.com/dirt2901/Dirts-AI/tree/ai-tester) | Full test toolbox: model updates, verification, test planning, grading updates, omit pruning, portable bundle |
+| [`ai-vm-framework`](https://github.com/dirt2901/Dirts-AI/tree/ai-vm-framework) | Hypervisor comparison guides and per-hypervisor VM setup guides |
+| [`finder`](https://github.com/dirt2901/Dirts-AI/tree/finder) | Draft implementation plan for the Finder local file-index/search tool (planning only) |
+| [`results`](https://github.com/dirt2901/Dirts-AI/tree/results) | `ai-results/` benchmark output archive and `grading.txt` model ranking |
 
 Run one prompt across a list of local [Ollama](https://ollama.com) models, one at
 a time, and write one row per model to a CSV with the timings and where the model
