@@ -1,4 +1,38 @@
-# Ollama batch benchmark scripts (hardened set)
+# Dirts-AI — ai-tester branch: Ollama test and benchmark toolbox
+
+This is the `ai-tester` branch, the full working toolbox for testing local
+[Ollama](https://ollama.com) models. It keeps the hardened benchmark runners
+plus the model update and verification helpers, catalog spreadsheets,
+test-planning and grading-update tools, omit-list pruning, and the portable-copy
+instructions.
+
+## Repository branches
+
+| Branch | What it holds |
+| --- | --- |
+| [`main`](https://github.com/dirt2901/Dirts-AI/tree/main) | Hardened Ollama benchmark runners, launchers, tier lists, and runner docs |
+| [`AI-Eval`](https://github.com/dirt2901/Dirts-AI/tree/AI-Eval) | Grading workflow (`evaluate-results.py`) plus the shared model-management helpers |
+| [`ai-tester`](https://github.com/dirt2901/Dirts-AI/tree/ai-tester) | Full test toolbox: model updates, verification, test planning, grading updates, omit pruning, portable bundle |
+| [`ai-vm-framework`](https://github.com/dirt2901/Dirts-AI/tree/ai-vm-framework) | Hypervisor comparison guides and per-hypervisor VM setup guides |
+| [`finder`](https://github.com/dirt2901/Dirts-AI/tree/finder) | Draft implementation plan for the Finder local file-index/search tool (planning only) |
+| [`results`](https://github.com/dirt2901/Dirts-AI/tree/results) | `ai-results/` benchmark output archive and `grading.txt` model ranking |
+
+## What is on this branch
+
+| Group | Main files | Purpose |
+| --- | --- | --- |
+| Benchmark runners | `enter-prompt-models-spreadsheet-safe.ps1`, `ollama-bench.py`, tier launchers, `enter-prompt.py` front end | Run one prompt across selected models and write verified CSV rows and per-run outputs |
+| Model refresh and verification | `get-updates.py`, `get-ollama-models.py`, `ollama-clean-models.py`, `ollama-dont-have.py`, `ollama-sorted.py`, `pull-ollama-models.py`, `update-model-lists.py`, `verify-ollama-models.py`, `remove-model-bloat.py`, `trim-models.py` | Build catalogs, pull to a budget, append/prune tier lists, load-test installed models, remove oversized models |
+| Test planning and grading updates | `update-test.py`, `make-tests.py`, `run-new-tests.py`, `update-grades.py`, `remove-low-scoring-models.py` / `remove-omits` | Build the tested matrix, generate and run only missing tests, refresh `grading.txt`, prune weak models |
+| Data files | `catalogs/`, `models-*.txt`, `omit-models.txt`, `grading.txt`, `new-models-loaded.txt`, `models-that-dont-load.txt`, `ollama-400-errors.txt`, `last-ollama-pull.txt` | Catalogs, tier lists, exclusion records, and grading summaries |
+| Workflow docs | `TESTING-WORKFLOW.md`, `README-PORTABLE.md`, `docs/`, `steps-for-a-new-project.txt` | Full test cycle, portable-machine setup, runner reference, and worktree/branch setup |
+
+Each script has Windows `.bat`, Linux `.sh`, and macOS `.mac` launchers that
+forward flags to the Python runner. The launchers only start the runner; the
+prompt is read by the runner and sent as a JSON body, so shell metacharacters in
+typed text are never interpreted by a shell.
+
+## Benchmark runners
 
 Run one prompt across a list of local [Ollama](https://ollama.com) models, one at
 a time, and write one row per model to a CSV with the timings and where the model
@@ -12,12 +46,6 @@ Each model is unloaded after its row is recorded, so the next model starts with
 the whole machine instead of sharing memory with the previous one. If that unload
 cannot be verified, the run stops there rather than measure the next model while
 the previous one is still loaded.
-
-This set replaces the original `enter-prompt-*-models-spreadsheet-unload.bat`
-scripts. The old ones passed the prompt, the model list and `MODELS_OVERRIDE`
-through `cmd.exe`, so shell metacharacters in typed text could break a run or
-execute commands. Here a shell is only a launcher: it starts the runner and hands
-it nothing. The prompt is typed into the runner and sent as a JSON body.
 
 Three platforms, one contract:
 
@@ -35,20 +63,21 @@ file names and the same exit codes. Step-by-step explanations of every file are 
 
 | File | Role |
 | --- | --- |
-| `enter-prompt-tiny-models-spreadsheet-unload.bat` | Windows launcher, `< 9B` list (38 entries) |
-| `enter-prompt-small-models-spreadsheet-unload.bat` | Windows launcher, adds 12B–16B (46 entries) |
-| `enter-prompt-large-models-spreadsheet-unload.bat` | Windows launcher, every list entry (96) |
+| `enter-prompt.bat` / `.sh` / `.mac` / `.py` | Front end: asks for model size, then starts that tier's launcher |
+| `enter-prompt-tiny-models-spreadsheet-unload.bat` | Windows launcher, `< 9B` list (112 entries) |
+| `enter-prompt-small-models-spreadsheet-unload.bat` | Windows launcher, adds 12B–16B (118 entries) |
+| `enter-prompt-large-models-spreadsheet-unload.bat` | Windows launcher, every list entry (151) |
 | `enter-prompt-models-spreadsheet-safe.bat` | Windows launcher, `models.txt` or all installed |
 | `enter-prompt-models-spreadsheet-safe.ps1` | the Windows runner |
-| `enter-prompt-tiny-models-spreadsheet-unload.sh` | Linux launcher, 38 entries |
-| `enter-prompt-small-models-spreadsheet-unload.sh` | Linux launcher, 46 entries |
-| `enter-prompt-large-models-spreadsheet-unload.sh` | Linux launcher, 96 entries |
-| `enter-prompt-tiny-models-spreadsheet-unload.mac` | macOS launcher, 38 entries |
-| `enter-prompt-small-models-spreadsheet-unload.mac` | macOS launcher, 46 entries |
-| `enter-prompt-large-models-spreadsheet-unload.mac` | macOS launcher, 96 entries |
+| `enter-prompt-tiny-models-spreadsheet-unload.sh` | Linux launcher, 112 entries |
+| `enter-prompt-small-models-spreadsheet-unload.sh` | Linux launcher, 118 entries |
+| `enter-prompt-large-models-spreadsheet-unload.sh` | Linux launcher, 151 entries |
+| `enter-prompt-tiny-models-spreadsheet-unload.mac` | macOS launcher, 112 entries |
+| `enter-prompt-small-models-spreadsheet-unload.mac` | macOS launcher, 118 entries |
+| `enter-prompt-large-models-spreadsheet-unload.mac` | macOS launcher, 151 entries |
 | `ollama-bench.py` | the Linux/macOS runner |
 | `models-tiny.txt` / `models-small.txt` / `models-large.txt` | model names, one per line, shared by all platforms |
-| `docs/` | step-by-step documentation, one page per file group |
+| `docs/` | step-by-step documentation, one page per file group; plus `TESTING-WORKFLOW.md` and `README-PORTABLE.md` |
 
 Lists keep their original order and their original duplicate entries; duplicates
 are run again on purpose, so the CSV has more rows than there are unique names.
@@ -166,7 +195,7 @@ the cells this can affect.
 - macOS: `bash` (ships with macOS) and Python 3.7 or later (`python3` from
   Xcode Command Line Tools, Homebrew or python.org). No third-party packages.
 - Ollama running locally, with the models already pulled.
-- Time. The large list is 96 runs; on a CPU-only machine a full pass takes hours.
+- Time. The large list is 151 entries; on a CPU-only machine a full pass takes hours.
 
 ## Usage
 
@@ -288,7 +317,7 @@ A skipped `not_installed` name counts as skipped, not failed. Beneath the headli
 the marker records `Verdict:`, the endpoint, the prompt fingerprint and the counts:
 
 ```
-Models in list: 96
+Models in list: 151
 Models reached: 37
 Rows written: 37
 Succeeded: 36
@@ -369,8 +398,53 @@ malformed; their timing columns are empty by design.
 - Thinking models can emit hundreds or thousands of tokens for a "short"
   request, so `total_s` is often output length rather than model speed.
 
+## Model refresh and verification tools
+
+All model helpers accept `--api` (default `http://127.0.0.1:11434`) and
+`--allow-remote`; they talk only to the endpoint they are given.
+
+| Script | What it does |
+| --- | --- |
+| `get-updates.py` | Monthly chain: asks for a GB budget, runs the catalog pull when due (30 days or `--force`), then clean, don't-have, sorted, pull/load, update lists, and verify |
+| `get-ollama-models.py` | Builds `catalogs/ollama-models.csv` from the Ollama library catalog with MLX and chat flags |
+| `ollama-clean-models.py` | Filters out MLX/no-chat/unknown rows and `omit-models.txt` entries → `catalogs/ollama-clean-models.csv` |
+| `ollama-dont-have.py` | Removes models Ollama already has → `catalogs/ollama-dont-have.csv` |
+| `ollama-sorted.py` | Sorts don't-have models by size with a running total → `catalogs/ollama-sorted.csv` |
+| `pull-ollama-models.py` | Pulls and load-checks models within a GB budget, recording verified-loaded names in `new-models-loaded.txt` |
+| `update-model-lists.py` | Appends verified-loaded models to the tier lists, then prunes each list against the models installed in Ollama (`/api/tags`) |
+| `verify-ollama-models.py` | Load-tests every installed model; failures go to `models-that-dont-load.txt`; HTTP-400 models are removed by default (`--keep-400` opts out) |
+| `remove-model-bloat.py` | Interactively removes installed models above a parameter boundary |
+| `trim-models.py` | Uninstalls installed models larger than a parameter limit |
+
+## Test planning and grading updates
+
+See [`TESTING-WORKFLOW.md`](TESTING-WORKFLOW.md) for the full cycle and flags.
+
+| Script | What it does |
+| --- | --- |
+| `update-test.py` | Builds `catalogs/tested-matrix.csv`: which model × prompt tests exist |
+| `make-tests.py` | Reads the matrix, installed models, and `omit-models.txt` to generate `run-new-tests.py` for only missing tests |
+| `run-new-tests.py` | Generated runner plan; runs missing tests through the normal benchmark runner |
+| `update-grades.py` | Recomputes the `grading.txt` ranking from graded run folders and appends newly graded runs to `UPDATE LOG` |
+| `remove-low-scoring-models.py` / `remove-omits.*` | Adds low-scoring models to `omit-models.txt`, prunes tier lists, and optionally uninstalls them |
+
+Grading itself uses `evaluate-results.py` from the `AI-Eval` branch/worktree;
+`update-grades.py` folds the resulting `eval-grades.csv` data into this
+branch's `grading.txt`.
+
+## Portable copy
+
+`README-PORTABLE.md` describes copying this workflow to another machine where
+`results/` is not present. Portable defaults resolve paths relative to
+`SCRIPT_DIR`; grading stays on the main machine. `catalogs/prompt-texts.csv` is
+an optional override for prompt text (the active prompts are also built into
+`make-tests.py`).
+
 ## Notes
 
 - Timings are hardware-specific, and one run per model is indicative, not
   statistically sound.
+- `docs/model-lists.md` and the launcher comments describe the original 96-entry
+  lists; `models-tiny.txt` (112), `models-small.txt` (118), and
+  `models-large.txt` (151) are the current lists on this branch.
 - No license file is included. Add one if you want others to reuse this.
