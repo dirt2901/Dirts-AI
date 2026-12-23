@@ -156,10 +156,17 @@ Each group is one runner invocation. Output lands where the runner always puts i
 Other options: `--api <url>`, `--mode {chat,generate}`, `--num-ctx N`, and for resuming an
 interrupted batch `--exclude name1,name2` / `--exclude-csv <results.csv>` (drop models already done).
 
-A single model request is stopped after **3 hours** (`-TimeoutSec 10800` on Windows,
-`timeout=10800` in `ollama-bench.py`). A model that keeps generating past that is recorded as
-an `error` row with `notes: The operation has timed out`, and the batch moves on to the next
-model instead of blocking.
+Requests stream (`stream=true`), with three independent limits:
+- **Startup** (`-StartupTimeoutSec` / `--startup-timeout`, default 900s): no stream data at all
+  (model loading / first token) -> `notes: startup timeout: no stream data within 900s ...`.
+- **Idle** (`-IdleTimeoutSec` / `--idle-timeout`, default 180s): generation started but no new
+  chunk arrived -> `notes: stalled: no stream output for 180s after N tokens`.
+- **Total** (`-TimeoutSec` / `--timeout`, default 10800s = 3h): still streaming past the wall
+  clock -> `notes: timed out after 10800s total; still streaming (N tokens received)`.
+
+Any timeout becomes an `error` row and the batch moves on to the next model. Progress lines
+(`progress [i/n] model: N tokens in Xs (...)`) print every `-ProgressSec` / `--progress-interval`
+seconds (default 30; set 0 to disable) and do not change the CSV.
 
 If nothing is missing, it prints *"Nothing to run: every active prompt is already tested..."* and exits 0.
 
@@ -295,9 +302,10 @@ cd ~/tests
   `run-new-tests.py` + its launchers are overwritten by `make-tests`. Change the inputs instead.
 - **`run-new-tests.py` is a snapshot of the plan at generation time.** After new runs are graded,
   re-run `make-tests` to get the next batch.
-- **A single request has a 3-hour ceiling.** A model still generating after 3 hours becomes an
-  `error` row (`notes: The operation has timed out`) and the run continues; it does not hang the
-  batch.
+- **Each request streams with startup, idle and total limits** (defaults 900s / 180s / 10800s).
+  A silent stall fails on idle timeout, a model that never produces a first chunk fails on
+  startup timeout, and a runaway still producing tokens fails on the 3-hour total ceiling; each
+  becomes an `error` row and the batch continues.
 - **A fresh machine** needs `remove-omits`'s `tests` folder contents plus, for `run-new-tests`,
   the benchmark runner files (`ollama-bench.py`, `enter-prompt-models-spreadsheet-safe.ps1`,
   `models-*.txt`) that are already in `tests`.
@@ -322,7 +330,7 @@ cd ~/tests
 | `remove-omits` says *already uninstalled* | expected - the listed models were removed earlier |
 | a model is still offered for download | check it is not listed in `omit-models.txt` and re-run `remove-omits` |
 | `console window closed instantly` | the tool paused only on double-click; run it from a terminal |
-| a model seems to sit for hours | normal until the 3-hour ceiling; it then becomes an `error` row and the batch continues |
+| a model seems to sit for hours | watch the progress lines; if they keep advancing it is slow/runaway (total 3h cap), if they stop it fails after the idle or startup timeout |
 
 ---
 

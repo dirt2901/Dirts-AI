@@ -69,10 +69,15 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
     appears in a file name. The `results/` subfolder is created next to the
     runner, and the run's `-outputs/` directory inside it, where the prompt is
     saved as `prompt.txt`.
-11. **For each model, one request**: `POST /api/chat` with a single user message
-    (default), or `POST /api/generate` with the raw prompt in Generate mode.
-    `stream=false`, `keep_alive=300`, optional `num_ctx`. Wall time is measured
-    around the call.
+11. **For each model, one streaming request**: `POST /api/chat` with a single user
+    message (default), or `POST /api/generate` with the raw prompt in Generate mode.
+    `stream=true`, `keep_alive=300`, optional `num_ctx`. NDJSON chunks are read as
+    they arrive and merged into the final response object; progress lines print to the
+    console every `-ProgressSec` / `--progress-interval` seconds (default 30; 0
+    disables). Startup (`-StartupTimeoutSec` / `--startup-timeout`, default 900 s), idle
+    (`-IdleTimeoutSec` / `--idle-timeout`, default 180 s), and total (`-TimeoutSec` /
+    `--timeout`, default 10800 s = 3 hours) limits bound the request; a timeout becomes
+    an ordinary error row. Wall time is measured around the call.
 12. **`GET /api/ps`** to record where the model actually ran: size, VRAM share,
     processor label, context length, parameter size, quantisation.
 13. **Unload**: `POST /api/generate` with `keep_alive: 0`, then poll `/api/ps` for

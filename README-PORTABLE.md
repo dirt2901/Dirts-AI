@@ -52,8 +52,9 @@ test installed. Windows uses PowerShell 5.1+ for the runner.
    ```
    Outputs land in `results\` next to the scripts as `ollama-run-<runid>.csv`,
    `ollama-run-<runid>-failed.txt`, `ollama-run-<runid>.done` and
-   `ollama-run-<runid>-outputs\`. Each request has a 3-hour ceiling and a timeout is recorded
-   as an `error` row so the batch continues.
+   `ollama-run-<runid>-outputs\`. Requests stream with startup (default 900s), idle (default
+   180s) and total (default 3h) limits; any timeout is recorded as an `error` row so the batch
+   continues, and progress lines print every 30s (configurable; 0 disables).
 5. Bring the new `results\ollama-run-*` files/folders back to the main machine. Move them into
    `C:\Users\dirt\projects\results\ai-results\<machine>\...` and grade them there with
    `evaluate-results.py` in `C:\Users\dirt\projects\AI-Eval`.

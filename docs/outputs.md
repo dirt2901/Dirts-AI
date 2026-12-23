@@ -93,9 +93,12 @@ A failed row shows the server's error instead of a line of empty measurements:
 The error is flattened to one line and truncated at 110 characters; the full text
 stays in the CSV `notes` column and the `-failed.txt` list.
 
-A model that is still generating after **3 hours** is stopped by the request timeout and
-recorded as an error row (`status=error`, `notes: The operation has timed out`), so one
-runaway model cannot block the rest of the batch.
+Responses stream. A request that returns no data for the startup timeout (default 900s), goes
+silent for the idle timeout (default 180s) after generation begins, or is still generating after
+the total 3-hour timeout is aborted and recorded as an error row with a specific reason
+(`startup timeout...`, `stalled: no stream output...`, or `timed out after 10800s total...`), so
+one stuck or runaway model cannot block the rest of the batch. Progress lines print while a
+model is streaming.
 
 ## The 29 CSV columns
 

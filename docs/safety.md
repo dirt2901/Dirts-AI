@@ -48,9 +48,10 @@ a command.
 
 ## 4. Measurements come from numbers, not from text
 
-- One non-streaming request per model. Timing columns are computed only from
+- One streaming request per model (`stream=true`); chunks are merged into the full
+  reply. Timing columns are computed only from the final response's numeric fields
   `load_duration`, `total_duration`, `prompt_eval_duration`, `eval_duration`,
-  `prompt_eval_count`, `eval_count`.
+  `prompt_eval_count`, `eval_count`. Startup, idle and total timeouts bound the request.
 - `done` must be `true`. Each field must be a non-negative number; a missing,
   text-valued, boolean or negative field makes the row `error` with
   `metrics rejected: …` and empty timing cells.

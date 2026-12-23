@@ -134,12 +134,13 @@ Removing those lines re-enables cloud models and web search.
 
 ## Where the numbers come from
 
-One non-streaming request per model: `/api/chat` with a single user message by
-default, or `/api/generate` with `-Mode Generate` / `--mode generate`. Nothing is
-scraped from the model's reply. `load_s`, `total_s`, `eval_count`, `eval_rate` and the rest are
-computed from the API response's own numeric fields — `load_duration`,
-`total_duration`, `prompt_eval_duration`, `eval_duration`, `prompt_eval_count`,
-`eval_count` — which arrive as separate numbers next to the generated text.
+One streaming request per model (`stream=true` NDJSON): `/api/chat` with a single
+user message by default, or `/api/generate` with `-Mode Generate` / `--mode generate`.
+Chunks are read as they arrive and merged; nothing is scraped from the model's reply.
+`load_s`, `total_s`, `eval_count`, `eval_rate` and the rest are computed from the final
+response's own numeric fields - `load_duration`, `total_duration`,
+`prompt_eval_duration`, `eval_duration`, `prompt_eval_count`, `eval_count` - which
+arrive as separate numbers next to the generated text.
 
 If any required field is missing, non-numeric or negative, the row is recorded as
 `error` with `metrics rejected: ...`, the timing columns stay empty, and the run
@@ -278,6 +279,10 @@ Parameters, same meaning on both runners:
 | `-ListFile path` | `--list-file path` | list file, one name per line |
 | `-Mode Chat\|Generate` | `--mode chat\|generate` | request shape, recorded per row |
 | `-NumCtx 8192` | `--num-ctx 8192` | context length passed to the request |
+| `-TimeoutSec N` | `--timeout N` | total wall-clock limit, default `10800` (3 hours) |
+| `-StartupTimeoutSec N` | `--startup-timeout N` | abort when no stream data arrives at all, default `900` |
+| `-IdleTimeoutSec N` | `--idle-timeout N` | abort when streaming goes silent, default `180` |
+| `-ProgressSec N` | `--progress-interval N` | print streaming progress every N seconds, default `30`; `0` disables |
 | `-Api URL` | `--api URL` | endpoint, loopback by default |
 | `-AllowRemote` | `--allow-remote` | permit a non-loopback endpoint |
 | `-LogPrompt` | `--log-prompt` | store the prompt text in `.done` |
@@ -356,10 +361,15 @@ model that stayed loaded for the next one.
   `resident_after = yes` or `unknown`, and the `.done` file names the model that
   caused the stop.
 
-- **A single request is capped at 3 hours.** `-TimeoutSec` defaults to `10800` in the
-  PowerShell runner and `ollama-bench.py` uses `timeout=10800`. A model still generating
-  after that is aborted, recorded as a normal `error` row with `notes: The operation has
-  timed out`, and the run continues with the next model.
+- **A request has three independent limits, now that responses stream.**
+  `-StartupTimeoutSec` / `--startup-timeout` defaults to `900` (no stream data at all:
+  model load or first token), `-IdleTimeoutSec` / `--idle-timeout` defaults to `180`
+  (no new chunk after generation started), and `-TimeoutSec` / `--timeout` defaults to
+  `10800` (total wall clock for runaways that keep producing tokens). A timeout is
+  recorded as an `error` row naming the limit and tokens received so far, and the run
+  continues with the next model. `-ProgressSec` / `--progress-interval` defaults to
+  `30` and logs token count/rate while streaming (`0` disables it); progress is console
+  output only and the 29 CSV columns are unchanged.
 
 Exit codes: `0` every model reached, every row written, every unload verified,
 and the `.done` marker written; `1` anything else — a run failed, a model stayed

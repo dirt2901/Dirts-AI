@@ -27,11 +27,13 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
 import secrets
 import socket
+import ssl
 import sys
 import time
 from pathlib import Path
@@ -275,6 +277,218 @@ def validated_model_list(payload, label: str) -> list:
     return models
 
 
+def _positive_int(name: str):
+    def parse_value(value: str) -> int:
+        try:
+            number = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError("%s must be an integer" % name)
+        if number <= 0:
+            raise argparse.ArgumentTypeError("%s must be greater than 0" % name)
+        return number
+    return parse_value
+
+
+def _non_negative_int(name: str):
+    def parse_value(value: str) -> int:
+        try:
+            number = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError("%s must be an integer" % name)
+        if number < 0:
+            raise argparse.ArgumentTypeError("%s must be 0 or greater" % name)
+        return number
+    return parse_value
+
+
+def stream_chat(request_uri: str, body: dict, *, timeout: int, startup_timeout: int,
+                idle_timeout: int, progress_interval: int, label: str) -> dict:
+    """POST with stream=true, returning the final JSON object with the full text merged.
+
+    Three independent limits catch trouble without mistaking a slow model for a dead one:
+      * startup_timeout: no stream data at all (model load / first token);
+      * idle_timeout: stream went silent after generation started;
+      * timeout: total wall clock for the request (runaways still producing tokens).
+    Progress goes to stdout only when progress_interval > 0.
+    """
+    started = time.monotonic()
+    total_deadline = started + timeout
+    startup_deadline = min(started + startup_timeout, total_deadline)
+    is_chat = "messages" in body
+
+    def total_error(tokens: int) -> RunError:
+        return RunError("timed out after %ss total; still streaming (%d tokens received)"
+                        % (timeout, tokens))
+
+    def startup_error(tokens: int) -> RunError:
+        return RunError("startup timeout: no stream data within %ss (%d tokens received)"
+                        % (startup_timeout, tokens))
+
+    def idle_error(tokens: int) -> RunError:
+        return RunError("stalled: no stream output for %ss after %d tokens"
+                        % (idle_timeout, tokens))
+
+    parts = parse.urlsplit(request_uri)
+    host = parts.hostname or ""
+    port = parts.port
+    path = parts.path or "/"
+    now = time.monotonic()
+    if now >= total_deadline:
+        raise total_error(0)
+    if now >= startup_deadline:
+        raise startup_error(0)
+    remaining = max(0.01, min(startup_deadline, total_deadline) - now)
+    if parts.scheme.lower() == "https":
+        conn = http.client.HTTPSConnection(host, port, timeout=remaining,
+                                           context=ssl.create_default_context())
+    else:
+        conn = http.client.HTTPConnection(host, port, timeout=remaining)
+    content_parts = []
+    thinking_parts = []
+    tokens = 0
+    final = None
+    got_chunk = False
+    last_chunk = started
+    last_log = started
+    try:
+        payload = json.dumps(body).encode("utf-8")
+        headers = {"Content-Type": "application/json", "Accept": "application/x-ndjson"}
+        try:
+            conn.connect()
+            now = time.monotonic()
+            if now >= total_deadline:
+                raise total_error(0)
+            if now >= startup_deadline:
+                raise startup_error(0)
+            if conn.sock:
+                conn.sock.settimeout(max(0.01, min(startup_deadline, total_deadline) - now))
+            conn.request("POST", path, body=payload, headers=headers)
+            now = time.monotonic()
+            if now >= total_deadline:
+                raise total_error(0)
+            if now >= startup_deadline:
+                raise startup_error(0)
+            if conn.sock:
+                conn.sock.settimeout(max(0.01, min(startup_deadline, total_deadline) - now))
+            resp = conn.getresponse()
+        except socket.timeout:
+            now = time.monotonic()
+            if total_deadline <= startup_deadline or now >= total_deadline:
+                raise total_error(0) from None
+            raise startup_error(0) from None
+        except (OSError, http.client.HTTPException) as exc:
+            raise RunError(str(exc) or exc.__class__.__name__) from None
+
+        if 300 <= resp.status < 400:
+            location = resp.getheader("Location") or ""
+            raise RunError("HTTP %d redirect to %s refused" % (resp.status, location))
+        if resp.status >= 400:
+            detail = ""
+            try:
+                text = resp.read().decode("utf-8", "replace").strip()
+            except Exception:
+                text = ""
+            if text:
+                try:
+                    detail = str(json.loads(text).get("error") or text)
+                except Exception:
+                    detail = text
+                detail = " ".join(detail.split())[:300]
+            head = ("HTTP %s %s" % (resp.status, resp.reason)).strip()
+            raise RunError(head + (": " + detail if detail else ""))
+
+        # With Connection: close (or HTTP/1.0) http.client detaches the socket
+        # from conn (conn.sock becomes None), so later timeout changes must be
+        # applied to the socket held by the response's buffered reader.
+        active_sock = getattr(conn, "sock", None)
+        if active_sock is None:
+            raw = getattr(getattr(resp, "fp", None), "raw", None)
+            active_sock = getattr(raw, "_sock", None)
+
+        if progress_interval > 0:
+            print("    progress %s: streaming (startup %ss, idle %ss, total %ss)"
+                  % (label, startup_timeout, idle_timeout, timeout), flush=True)
+
+        while True:
+            now = time.monotonic()
+            if now >= total_deadline:
+                raise total_error(tokens)
+            stage_deadline = (last_chunk + idle_timeout) if got_chunk else startup_deadline
+            if now >= stage_deadline:
+                raise (idle_error(tokens) if got_chunk else startup_error(tokens))
+            wait_s = min(total_deadline - now, stage_deadline - now)
+            kind = "total" if total_deadline <= stage_deadline else ("idle" if got_chunk else "startup")
+            try:
+                if active_sock is not None:
+                    active_sock.settimeout(max(0.01, wait_s))
+                line = resp.readline()
+            except socket.timeout:
+                if kind == "total":
+                    raise total_error(tokens) from None
+                if got_chunk:
+                    raise idle_error(tokens) from None
+                raise startup_error(tokens) from None
+            except (OSError, http.client.HTTPException) as exc:
+                raise RunError(str(exc) or exc.__class__.__name__) from None
+            if not line:
+                raise RunError("stream ended before done=true (%d tokens received)" % tokens)
+            text = line.decode("utf-8", "replace").strip()
+            if not text:
+                continue
+            try:
+                chunk = json.loads(text)
+            except Exception:
+                raise RunError("invalid stream JSON from server: %s" % text[:120]) from None
+            if not isinstance(chunk, dict):
+                raise RunError("invalid stream JSON object from server")
+            if chunk.get("error"):
+                raise RunError(str(chunk["error"]))
+            got_chunk = True
+            last_chunk = time.monotonic()
+            if is_chat:
+                msg = chunk.get("message") or {}
+                if not isinstance(msg, dict):
+                    raise RunError("invalid stream JSON: message is not an object")
+                c = str(msg.get("content") or "")
+                t = str(msg.get("thinking") or "")
+            else:
+                c = str(chunk.get("response") or "")
+                t = str(chunk.get("thinking") or "")
+            if c:
+                content_parts.append(c)
+            if t:
+                thinking_parts.append(t)
+            if c or t:
+                tokens += 1
+            if chunk.get("done") is True:
+                final = chunk
+                break
+            if progress_interval > 0 and time.monotonic() - last_log >= progress_interval:
+                now = time.monotonic()
+                elapsed = now - started
+                rate = tokens / elapsed if elapsed > 0 else 0.0
+                print("    progress %s: %d tokens in %.1fs (%.2f tok/s), %.1fs since last token"
+                      % (label, tokens, elapsed, rate, now - last_chunk), flush=True)
+                last_log = now
+
+        if final is None:
+            raise RunError("stream ended before done=true (%d tokens received)" % tokens)
+        if is_chat:
+            message = dict(final.get("message") or {})
+            message["content"] = "".join(content_parts)
+            message["thinking"] = "".join(thinking_parts)
+            final["message"] = message
+        else:
+            final["response"] = "".join(content_parts)
+            final["thinking"] = "".join(thinking_parts)
+        return final
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 def installed_models(api: str) -> list:
     # A failed inventory read stops the run. Without it, a name that is not
     # installed would be sent to the server instead of skipped.
@@ -385,6 +599,22 @@ def build_parser() -> argparse.ArgumentParser:
                              "Relative paths resolve next to this script.")
     parser.add_argument("--num-ctx", type=int, default=0, metavar="N",
                         help="Pass num_ctx=N to the request (0 = model default).")
+    parser.add_argument("--timeout", type=_positive_int("--timeout"), default=10800,
+                        metavar="SECONDS",
+                        help="Total wall-clock limit for one model request "
+                             "(default: %(default)s = 3 hours).")
+    parser.add_argument("--startup-timeout", type=_positive_int("--startup-timeout"),
+                        default=900, metavar="SECONDS",
+                        help="Abort when no stream data arrives at all (model load / "
+                             "first token; default: %(default)s).")
+    parser.add_argument("--idle-timeout", type=_positive_int("--idle-timeout"),
+                        default=180, metavar="SECONDS",
+                        help="Abort when streaming stops producing tokens for this long "
+                             "(default: %(default)s).")
+    parser.add_argument("--progress-interval", type=_non_negative_int("--progress-interval"),
+                        default=30, metavar="SECONDS",
+                        help="Print a streaming progress line every N seconds "
+                             "(default: %(default)s; 0 disables).")
     parser.add_argument("--mode", type=str.lower, choices=("chat", "generate"),
                         default="chat",
                         help="chat (default) posts one user message to /api/chat; "
@@ -586,7 +816,7 @@ def main(argv=None) -> int:
 
         body = {
             "model": model_name,
-            "stream": False,
+            "stream": True,
             # long enough to read /api/ps, short enough to never linger
             "keep_alive": 300,
         }
@@ -603,9 +833,12 @@ def main(argv=None) -> int:
         response = None
         error_text = ""
         try:
-            # 3-hour ceiling: a runaway generation becomes an error row, not a hang.
-            response = http_json(request_uri, method="POST", body=body,
-                                 timeout=10800)
+            # Streaming with independent startup / idle / total limits: a slow
+            # model that keeps producing tokens is not mistaken for a stuck one.
+            response = stream_chat(
+                request_uri, body, timeout=args.timeout,
+                startup_timeout=args.startup_timeout, idle_timeout=args.idle_timeout,
+                progress_interval=args.progress_interval, label=label)
         except RunError as exc:
             error_text = str(exc)
         wall = time.monotonic() - started
