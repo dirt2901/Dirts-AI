@@ -64,11 +64,20 @@
 
     Where the numbers come from:
 
-      * One non-streaming POST per model: /api/chat (one user message) by
-        default, or /api/generate with -Mode Generate. Nothing is scraped from
-        model output. The durations and token counts are the response's own
-        numeric fields: load_duration, total_duration, prompt_eval_count,
-        prompt_eval_duration, eval_count, eval_duration.
+      * One streaming POST per model (`stream = true`): /api/chat (one user
+        message) by default, or /api/generate with -Mode Generate. The NDJSON
+        chunks are read as they arrive and merged into the final response.
+        Nothing is scraped from model output: the durations and token counts
+        are the final response's own numeric fields: load_duration,
+        total_duration, prompt_eval_count, prompt_eval_duration, eval_count,
+        eval_duration.
+      * Three independent request limits: -StartupTimeoutSec (no stream data at
+        all), -IdleTimeoutSec (stream silent after generation began), and
+        -TimeoutSec (total wall clock for runaways that keep producing tokens).
+        A timeout becomes an ordinary error row with a specific reason.
+      * -ProgressSec prints token-count/rate progress while streaming (0
+        disables it); progress is console output only and does not change the
+        CSV columns.
       * Each field must be a non-negative number. A missing or non-numeric field
         makes the row an error; it is never recorded as zero, and generated text
         can never stand in for a measurement.
@@ -89,7 +98,10 @@
         failed), or RUN STOPPED EARLY. The console and the .done marker print the
         same line, and a failed row shows the server's error, not empty timings.
       * Exit 0 therefore means: every model reached, every row written, every
-        unload verified. Anything else exits 1 and says which.
+        unload verified, and the .done marker written. Anything else exits 1 and
+        says which. If the results folder vanishes during a run it is recreated
+        for the .done and failed-list writes; a marker that still cannot be
+        written is reported plainly (no unhandled exception) and exits 1.
 
 .PARAMETER Prompt
     The prompt. If omitted you are asked for it.
@@ -107,6 +119,23 @@
 
 .PARAMETER NumCtx
     Context length to request. 0 keeps the model default.
+
+.PARAMETER TimeoutSec
+    Total wall-clock limit for one model request in seconds. Default 10800
+    (3 hours). A runaway still producing tokens at the limit is aborted and
+    recorded as an error row.
+
+.PARAMETER StartupTimeoutSec
+    Abort when the streaming request returns no data at all for this many
+    seconds (model loading / prompt evaluation / first token). Default 900.
+
+.PARAMETER IdleTimeoutSec
+    Abort when generation has started but no new stream chunk arrives for this
+    many seconds. Default 180.
+
+.PARAMETER ProgressSec
+    Print a streaming progress line every N seconds (token count, rate, time
+    since last token). Default 30. Set 0 to disable progress output.
 
 .PARAMETER Api
     One explicit Ollama base URL. Defaults to http://127.0.0.1:11434. Anything
@@ -148,6 +177,10 @@ param(
     [string[]]$Model,
     [string]$ListFile,
     [int]$NumCtx = 0,
+    [ValidateRange(1, 2147483647)][int]$TimeoutSec = 10800,
+    [ValidateRange(1, 2147483647)][int]$StartupTimeoutSec = 900,
+    [ValidateRange(1, 2147483647)][int]$IdleTimeoutSec = 180,
+    [ValidateRange(0, 2147483647)][int]$ProgressSec = 30,
     [string]$Api = 'http://127.0.0.1:11434',
     [ValidateSet('Chat', 'Generate')][string]$Mode = 'Chat',
     [switch]$AllowRemote,
@@ -273,6 +306,203 @@ function Get-RequestErrorText([object]$errorRecord) {
         return $head
     }
     return $errorRecord.Exception.Message
+}
+
+function Get-InnermostErrorText([object]$errorOrException) {
+    $ex = $errorOrException
+    if ($ex -is [System.Management.Automation.ErrorRecord]) { $ex = $ex.Exception }
+    while (($ex -is [System.AggregateException]) -and $ex.InnerException) { $ex = $ex.InnerException }
+    if ($ex -and $ex.Message) { return $ex.Message }
+    return [string]$ex
+}
+
+function Invoke-OllamaStream {
+    # POST stream=true and read the NDJSON stream, merging chunks into the final
+    # response object. Three independent limits tell slow models from failures:
+    # startup (no data yet / model load), idle (generation went silent), and
+    # total wall clock (runaway that keeps producing tokens). Progress lines go
+    # to the console only when ProgressSec > 0; the CSV layout is unchanged.
+    param(
+        [string]$Uri,
+        [string]$Json,
+        [string]$Mode,
+        [int]$StartupTimeoutSec,
+        [int]$IdleTimeoutSec,
+        [int]$TotalTimeoutSec,
+        [int]$ProgressSec,
+        [string]$Label = 'model'
+    )
+    Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+    $handler = New-Object System.Net.Http.HttpClientHandler
+    $handler.UseProxy = $false
+    $handler.AllowAutoRedirect = $false
+    $client = New-Object System.Net.Http.HttpClient($handler)
+    $client.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan
+    $cts = New-Object System.Threading.CancellationTokenSource
+    $request = $null; $httpResponse = $null; $stream = $null; $reader = $null
+    $ok = $false
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $request = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $Uri)
+        $request.Content = New-Object System.Net.Http.StringContent($Json, [Text.Encoding]::UTF8, 'application/json')
+        $sendTask = $client.SendAsync($request, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $cts.Token)
+        $initialLimit = [Math]::Min($StartupTimeoutSec, $TotalTimeoutSec)
+        $finished = $false
+        try {
+            $finished = $sendTask.Wait([int][Math]::Max(1, $initialLimit * 1000))
+        } catch {
+            throw (Get-InnermostErrorText $_)
+        }
+        if (-not $finished) {
+            try { $cts.Cancel() } catch { }
+            if ($TotalTimeoutSec -le $StartupTimeoutSec) {
+                throw "timed out after ${TotalTimeoutSec}s total waiting for response (0 tokens received)"
+            }
+            throw "startup timeout: no stream response within ${StartupTimeoutSec}s (0 tokens received)"
+        }
+        $httpResponse = $sendTask.Result
+        $code = [int]$httpResponse.StatusCode
+        if (-not $httpResponse.IsSuccessStatusCode) {
+            $reason = [string]$httpResponse.ReasonPhrase
+            if ($code -ge 300 -and $code -lt 400) {
+                $location = ''
+                try { if ($httpResponse.Headers.Location) { $location = [string]$httpResponse.Headers.Location } } catch { }
+                throw "HTTP $code redirect to $location refused"
+            }
+            $detail = ''
+            try { $detail = [string]$httpResponse.Content.ReadAsStringAsync().Result } catch { }
+            if ($detail) {
+                try {
+                    $parsed = $detail | ConvertFrom-Json
+                    if ($parsed.error) { $detail = [string]$parsed.error }
+                } catch { }
+                $detail = (($detail -replace '\s+', ' ').Trim())
+                if ($detail.Length -gt 300) { $detail = $detail.Substring(0, 300) }
+            }
+            $head = ("HTTP $code $reason").Trim()
+            if ($detail) { throw ($head + ': ' + $detail) }
+            throw $head
+        }
+        $stream = $httpResponse.Content.ReadAsStreamAsync().Result
+        $reader = New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)
+
+        if ($ProgressSec -gt 0) {
+            Write-Host ("    progress {0}: streaming (startup {1}s, idle {2}s, total {3}s)" -f `
+                $Label, $StartupTimeoutSec, $IdleTimeoutSec, $TotalTimeoutSec)
+        }
+        $content = New-Object System.Text.StringBuilder
+        $thinking = New-Object System.Text.StringBuilder
+        $tokens = 0
+        $gotChunk = $false
+        $lastChunk = 0.0
+        $lastLog = 0.0
+        $final = $null
+        $readTask = $null
+        while ($true) {
+            $now = $sw.Elapsed.TotalSeconds
+            $totalRemain = $TotalTimeoutSec - $now
+            if ($totalRemain -le 0) {
+                if ($gotChunk) {
+                    throw "timed out after ${TotalTimeoutSec}s total; still streaming ($tokens tokens received)"
+                }
+                throw "timed out after ${TotalTimeoutSec}s total ($tokens tokens received)"
+            }
+            if ($gotChunk) {
+                $stageRemain = $lastChunk + $IdleTimeoutSec - $now
+                $stageKind = 'idle'
+            } else {
+                $stageRemain = $StartupTimeoutSec - $now
+                $stageKind = 'startup'
+            }
+            if ($stageRemain -le 0) {
+                if ($stageKind -eq 'idle') {
+                    throw "stalled: no stream output for ${IdleTimeoutSec}s after $tokens tokens"
+                }
+                throw "startup timeout: no stream data within ${StartupTimeoutSec}s ($tokens tokens received)"
+            }
+            $waitSeconds = [Math]::Min($stageRemain, $totalRemain)
+            if ($ProgressSec -gt 0) {
+                if (($now - $lastLog) -ge $ProgressSec) {
+                    if ($gotChunk) {
+                        $rate = if ($now -gt 0) { $tokens / $now } else { 0 }
+                        Write-Host ("    progress {0}: {1} tokens in {2:F1}s ({3:F2} tok/s), {4:F1}s since last token" -f `
+                            $Label, $tokens, $now, $rate, ($now - $lastChunk))
+                    } else {
+                        Write-Host ("    progress {0}: waiting for first stream token ({1:F0}s elapsed, startup limit {2}s)" -f `
+                            $Label, $now, $StartupTimeoutSec)
+                    }
+                    $lastLog = $now
+                }
+                $untilLog = $ProgressSec - ($now - $lastLog)
+                if ($untilLog -gt 0 -and $untilLog -lt $waitSeconds) { $waitSeconds = $untilLog }
+            }
+            if ($null -eq $readTask) { $readTask = $reader.ReadLineAsync() }
+            if ($readTask.IsCompleted) {
+                $completed = $true
+            } else {
+                $waitMs = [int][Math]::Ceiling([Math]::Max(0.001, $waitSeconds) * 1000)
+                try {
+                    $completed = $readTask.Wait($waitMs)
+                } catch {
+                    throw (Get-InnermostErrorText $_)
+                }
+            }
+            if (-not $completed) { continue }
+            if ($readTask.IsFaulted) { throw (Get-InnermostErrorText $readTask.Exception) }
+            if ($readTask.IsCanceled) { throw "stream cancelled" }
+            $line = $readTask.Result
+            $readTask = $null
+            if ($null -eq $line) { throw "stream ended before done=true ($tokens tokens received)" }
+            if (-not $line.Trim()) { continue }
+            $chunk = $null
+            try {
+                $chunk = $line | ConvertFrom-Json
+            } catch {
+                $snippet = $line.Substring(0, [Math]::Min(120, $line.Length))
+                throw "invalid stream JSON from server: $snippet"
+            }
+            if ($chunk.error) { throw ([string]$chunk.error) }
+            $gotChunk = $true
+            $lastChunk = $sw.Elapsed.TotalSeconds
+            $c = ''
+            $t = ''
+            if ($Mode -eq 'Chat') {
+                if ($chunk.message) {
+                    if ($null -ne $chunk.message.content) { $c = [string]$chunk.message.content }
+                    if ($null -ne $chunk.message.thinking) { $t = [string]$chunk.message.thinking }
+                }
+            } else {
+                if ($null -ne $chunk.response) { $c = [string]$chunk.response }
+                if ($null -ne $chunk.thinking) { $t = [string]$chunk.thinking }
+            }
+            if ($c) { [void]$content.Append($c) }
+            if ($t) { [void]$thinking.Append($t) }
+            if ($c -or $t) { $tokens++ }
+            if ($chunk.done -eq $true) { $final = $chunk; break }
+        }
+        if ($null -eq $final) { throw "stream ended before done=true ($tokens tokens received)" }
+        if ($Mode -eq 'Chat') {
+            if (-not $final.PSObject.Properties['message'] -or $null -eq $final.message) {
+                $final | Add-Member -NotePropertyName message -NotePropertyValue ([pscustomobject]@{}) -Force
+            }
+            $final.message | Add-Member -NotePropertyName content -NotePropertyValue $content.ToString() -Force
+            $final.message | Add-Member -NotePropertyName thinking -NotePropertyValue $thinking.ToString() -Force
+        } else {
+            $final | Add-Member -NotePropertyName response -NotePropertyValue $content.ToString() -Force
+            $final | Add-Member -NotePropertyName thinking -NotePropertyValue $thinking.ToString() -Force
+        }
+        $ok = $true
+        return $final
+    } finally {
+        if (-not $ok) { try { $cts.Cancel() } catch { } }
+        if ($reader) { try { $reader.Dispose() } catch { } }
+        if ($stream) { try { $stream.Dispose() } catch { } }
+        if ($httpResponse) { try { $httpResponse.Dispose() } catch { } }
+        if ($request) { try { $request.Dispose() } catch { } }
+        try { $client.Dispose() } catch { }
+        try { $handler.Dispose() } catch { }
+        try { $cts.Dispose() } catch { }
+    }
 }
 
 function Read-ModelListPayload([string]$raw, [string]$label) {
@@ -584,8 +814,16 @@ $stopReason = ''
 
 function Add-Failure([string]$text) {
     # The failed list is a convenience; a write error there must not end the run.
-    try { Add-Content -LiteralPath $failedFile -Value $text }
-    catch { Write-Warning "Could not append to $failedFile : $($_.Exception.Message)" }
+    # If the results folder vanished during the run, recreate it first so the
+    # note still lands beside the other run files.
+    try {
+        if (-not (Test-Path -LiteralPath $resultsDir)) {
+            New-Item -ItemType Directory -Path $resultsDir -Force -ErrorAction Stop | Out-Null
+        }
+        Add-Content -LiteralPath $failedFile -Value $text
+    } catch {
+        Write-Warning "Could not append to $failedFile : $($_.Exception.Message)"
+    }
 }
 
 foreach ($item in $plan) {
@@ -607,6 +845,7 @@ foreach ($item in $plan) {
                 prompt_eval_count = ''; prompt_eval_rate = ''; eval_count = ''; eval_rate = ''
                 size_gib = ''; vram_gib = ''; processor = ''; context_length = ''
                 parameter_size = ''; quantization = ''; response_chars = ''; thinking_chars = ''
+                total_chars = ''; chars_per_second = ''
                 resident_after = ''; output_path = ''; notes = 'model not installed'
             })
         } catch {
@@ -620,7 +859,7 @@ foreach ($item in $plan) {
 
     $body = @{
         model      = $modelName
-        stream     = $false
+        stream     = $true
         keep_alive = 300   # long enough to read /api/ps, short enough to never linger
     }
     if ($Mode -eq 'Chat') {
@@ -637,8 +876,12 @@ foreach ($item in $plan) {
     $response = $null
     $errorText = ''
     try {
-        $response = Invoke-RestMethod -Method Post -Uri $requestUri -Body $json `
-            -ContentType 'application/json' -TimeoutSec 86400 -MaximumRedirection 0
+        # Streaming with independent startup / idle / total limits: a slow model
+        # producing tokens is not mistaken for a stuck one, while a silent stall
+        # is detected quickly instead of waiting for the whole 3-hour ceiling.
+        $response = Invoke-OllamaStream -Uri $requestUri -Json $json -Mode $Mode `
+            -StartupTimeoutSec $StartupTimeoutSec -IdleTimeoutSec $IdleTimeoutSec `
+            -TotalTimeoutSec $TimeoutSec -ProgressSec $ProgressSec -Label $label
     } catch {
         $errorText = Get-RequestErrorText $_
     }
@@ -728,6 +971,18 @@ foreach ($item in $plan) {
         }
     }
 
+    # Total characters produced and the character rate over the server's whole
+    # request time. Divided by the stored total_s so the sheet's own numbers
+    # reproduce the rate; blank when there is no total_s.
+    $totalChars = [long]$responseChars + [long]$thinkingChars
+    $charsPerSecond = ''
+    if ($status -eq 'ok' -and $totalS -ne '') {
+        $totalSeconds = [double]$totalS
+        if ($totalSeconds -gt 0) {
+            $charsPerSecond = Format-Num ($totalChars / $totalSeconds) '0.00'
+        }
+    }
+
     $note = ''
     if ($status -ne 'ok') { $note = $errorText }
     if ($replyError) { $note = ($note + ' ' + $replyError).Trim() }
@@ -762,6 +1017,7 @@ foreach ($item in $plan) {
             context_length = $contextLength; parameter_size = (Protect-Cell $paramSize)
             quantization = (Protect-Cell $quant)
             response_chars = $responseChars; thinking_chars = $thinkingChars
+            total_chars = $totalChars; chars_per_second = $charsPerSecond
             resident_after = $residentValue; output_path = (Protect-Cell $outputPath); notes = (Protect-Cell $note)
         })
     } catch {
@@ -838,7 +1094,21 @@ if ($stopped) { $summary += "Stop reason: $stopReason" }
 if ($LogPrompt) { $summary += "Prompt: $Prompt" }
 # BOM-free UTF-8: the headline must be byte-identical to the console line, and
 # Set-Content -Encoding UTF8 writes a BOM on Windows PowerShell 5.1.
-[IO.File]::WriteAllLines($doneFile, $summary, (New-Object Text.UTF8Encoding($false)))
+# The .done marker is the proof the run finished. If the results folder vanished
+# during the run, recreate it; if the marker still cannot be written, say so
+# plainly and exit 1 rather than crashing with an unhandled exception.
+$doneWritten = $true
+$doneError = ''
+try {
+    if (-not (Test-Path -LiteralPath $resultsDir)) {
+        New-Item -ItemType Directory -Path $resultsDir -Force -ErrorAction Stop | Out-Null
+    }
+    [IO.File]::WriteAllLines($doneFile, $summary, (New-Object Text.UTF8Encoding($false)))
+} catch {
+    $doneWritten = $false
+    $doneError = $_.Exception.Message
+    Write-Warning "Could not write the done marker $doneFile : $doneError"
+}
 
 Write-Host ''
 Write-Host $headline
@@ -846,7 +1116,8 @@ Write-Host "Run         : $runId"
 Write-Host "Mode        : $Mode"
 Write-Host "Endpoint    : $Api"
 Write-Host "Spreadsheet : $csvFile"
-Write-Host "Done marker : $doneFile"
+if ($doneWritten) { Write-Host "Done marker : $doneFile" }
+else { Write-Host "Done marker : NOT WRITTEN ($doneError)" }
 Write-Host "Reached     : $index of $($plan.Count)"
 Write-Host "Rows written: $rowsWritten"
 Write-Host "Succeeded   : $succeeded"
@@ -860,7 +1131,7 @@ if (-not $LogPrompt) { Write-Host "Prompt text : saved in $(Join-Path $outDir 'p
 if (Test-Path -LiteralPath $failedFile) { Write-Host "Failed list : $failedFile" }
 
 # 1 = anything other than a complete, verified run: an inference error, a model
-# still resident, an unverifiable unload, a row that did not reach the CSV, or a
-# run cut short for one of those reasons.
-if ($problems -gt 0 -or $stopped) { exit 1 }
+# still resident, an unverifiable unload, a row that did not reach the CSV, a
+# .done marker that could not be written, or a run cut short for one of those reasons.
+if ($problems -gt 0 -or $stopped -or -not $doneWritten) { exit 1 }
 exit 0
