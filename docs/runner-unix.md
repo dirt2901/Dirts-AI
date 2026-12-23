@@ -18,6 +18,10 @@ python3 ollama-bench.py --list-file models-tiny.txt --prompt "Say ok" --yes
 | `--list-file path` | list file, one name per line, `#` comments allowed |
 | `--mode chat\|generate` | `/api/chat` (default) or `/api/generate` |
 | `--num-ctx N` | `num_ctx` sent with the request (0 = model default) |
+| `--timeout SECONDS` | total wall-clock limit for one request, default `10800` (3 hours) |
+| `--startup-timeout SECONDS` | abort when no stream data arrives at all, default `900` |
+| `--idle-timeout SECONDS` | abort when the stream goes silent after generation starts, default `180` |
+| `--progress-interval SECONDS` | print streaming progress every N seconds, default `30`; `0` disables |
 | `--api URL` | endpoint, default `http://127.0.0.1:11434` |
 | `--allow-remote` | permit a non-loopback endpoint |
 | `--log-prompt` | store the prompt text in `.done` |
@@ -26,18 +30,25 @@ python3 ollama-bench.py --list-file models-tiny.txt --prompt "Say ok" --yes
 Relative `--list-file` paths resolve next to the script, not to your shell's
 working directory, so a launcher and a manual call behave the same.
 
+Model responses stream (`stream=true` NDJSON) and are merged into the final
+response object. The startup, idle, and total timeouts above bound one request;
+progress lines go to stdout only (never the CSV) every `--progress-interval`
+seconds, with `0` disabling them.
+
 ## Reading the file, in order
 
-1. **`HEADER`** — the 27 column names, in order. Rows are written by looking each
+1. **`HEADER`** — the 29 column names, in order. Rows are written by looking each
    name up in this list, so a column cannot silently shift; a row missing a field
    is an internal error, not a malformed CSV.
 2. **`_NoRedirect` / `OPENER`** — one HTTP opener for the whole run, built with an
    empty `ProxyHandler` (environment proxies are ignored) and a redirect handler
    that raises instead of following. "One explicit endpoint" is enforced here.
-3. **`http_json(url, method, body, timeout)`** — the only way the script talks to
-   the server. Sends JSON, reads JSON, and converts failures into a readable
-   `RunError` (`HTTP 500 Internal Server Error: …`, a connection reason, or
-   `the response was not JSON`).
+3. **`http_json(url, method, body, timeout)`** — helper for the small JSON calls
+   (`/api/version`, `/api/tags`, `/api/ps`, unload). **`stream_chat(...)`** does the
+   model request with `stream=true`, reads NDJSON chunks line by line, merges the text and
+   metrics into the final response object, and enforces the startup, idle and total
+   timeouts. Both convert failures into a readable `RunError` (`HTTP 500 Internal Server
+   Error: …`, a connection reason, a timeout/stall message, or `the response was not JSON`).
 4. **`resolve_endpoint`** — requires a full `http`/`https` base URL with no path,
    query or fragment; detects loopback via `ipaddress` or the name `localhost`;
    refuses anything else unless `--allow-remote`; returns `scheme://host:port`
@@ -78,7 +89,8 @@ working directory, so a launcher and a manual call behave the same.
     `not loaded`, or `unknown` when the size is missing.
 18. **`build_parser` / `ask`** — argument definitions and the stdin prompt.
 19. **`main`** — the sequence described in [README.md](README.md#what-a-run-does-in-order):
-    endpoint → proxies/redirects → version → inventory → prompt → plan → run id →
+    endpoint → proxies/redirects → version → inventory → prompt → plan → results/
+    subfolder + run id →
     per-model request, residency, unload, reply file, metric validation, verified
     row write, stop-on-unverified-unload → verdict headline → `.done` → exit code.
     The headline is `N succeeded, N failed, N skipped - <verdict>` with three

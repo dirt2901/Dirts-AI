@@ -112,7 +112,8 @@ bottom in this order:
    `-Model` → `MODELS_OVERRIDE` → `-ListFile` → `models.txt` → all installed;
    each name resolved against the inventory.
 6. **Run id and files** — `New-RunId` (millisecond stamp + 4 random hex), a
-   collision loop, the `-outputs` directory, and the prompt's SHA-256 fingerprint.
+   collision loop, the `results/` subfolder (created if missing) and the
+   `-outputs` directory inside it, and the prompt's SHA-256 fingerprint.
 7. **The loop** — per model: build the JSON body, one `Invoke-RestMethod` POST,
    read residency, unload, save the reply, validate metrics, `Write-Row`, count
    failures, and `break` if the unload was not verified.
@@ -132,10 +133,18 @@ Parameters:
 | `-ListFile path` | list file, one name per line |
 | `-Mode Chat\|Generate` | `/api/chat` (default) or `/api/generate` |
 | `-NumCtx 8192` | `num_ctx` sent with the request |
+| `-TimeoutSec N` | total wall-clock limit for one request, default `10800` (3 hours) |
+| `-StartupTimeoutSec N` | abort when no stream data arrives at all, default `900` |
+| `-IdleTimeoutSec N` | abort when the stream goes silent after generation starts, default `180` |
+| `-ProgressSec N` | print streaming progress every N seconds, default `30`; `0` disables |
 | `-Api URL` | endpoint, default `http://127.0.0.1:11434` |
 | `-AllowRemote` | permit a non-loopback endpoint |
 | `-LogPrompt` | store the prompt text in `.done` |
 | `-Yes` | skip the all-installed confirmation |
+
+Text responses stream (`stream=true` NDJSON) and are merged into the final response
+object. The three timeout parameters above bound startup, idle, and total request
+time; progress lines are console output only and never change the CSV columns.
 
 Line endings matter: `.bat` files must stay CRLF. The repository's
 `.gitattributes` enforces that (`*.bat text eol=crlf`), so a clone on any platform

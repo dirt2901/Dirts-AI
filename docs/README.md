@@ -12,7 +12,7 @@ does in order, how to run it, and what it refuses to do.
 | [macos.md](macos.md) | the three `.mac` launchers, and why the extension is unusual |
 | [runner-unix.md](runner-unix.md) | `ollama-bench.py`, the Linux/macOS runner, function by function |
 | [model-lists.md](model-lists.md) | `models-tiny.txt`, `models-small.txt`, `models-large.txt` |
-| [outputs.md](outputs.md) | the four files a run writes, all 27 CSV columns, exit codes |
+| [outputs.md](outputs.md) | the four files a run writes, all 29 CSV columns, exit codes |
 | [safety.md](safety.md) | every guarantee, where it is enforced, and how it was tested |
 
 ## The shape of the set
@@ -33,7 +33,7 @@ Windows                          Linux / macOS
 ```
 
 Both runners implement the same contract: same endpoint rules, same inventory
-check, same numeric-field metrics, same 27 columns, same file names, same exit
+check, same numeric-field metrics, same 29 columns, same file names, same exit
 codes. A CSV from Windows and a CSV from Linux can be opened side by side.
 
 ## What a run does, in order
@@ -66,12 +66,18 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
    `not_installed` and skipped. **Nothing is ever pulled.**
 10. **Create the run id**: millisecond timestamp plus four random hex characters,
     checked against existing files so two runs cannot collide. The prompt never
-    appears in a file name. The `-outputs/` directory is created and the prompt is
-    saved in it as `prompt.txt`.
-11. **For each model, one request**: `POST /api/chat` with a single user message
-    (default), or `POST /api/generate` with the raw prompt in Generate mode.
-    `stream=false`, `keep_alive=300`, optional `num_ctx`. Wall time is measured
-    around the call.
+    appears in a file name. The `results/` subfolder is created next to the
+    runner, and the run's `-outputs/` directory inside it, where the prompt is
+    saved as `prompt.txt`.
+11. **For each model, one streaming request**: `POST /api/chat` with a single user
+    message (default), or `POST /api/generate` with the raw prompt in Generate mode.
+    `stream=true`, `keep_alive=300`, optional `num_ctx`. NDJSON chunks are read as
+    they arrive and merged into the final response object; progress lines print to the
+    console every `-ProgressSec` / `--progress-interval` seconds (default 30; 0
+    disables). Startup (`-StartupTimeoutSec` / `--startup-timeout`, default 900 s), idle
+    (`-IdleTimeoutSec` / `--idle-timeout`, default 180 s), and total (`-TimeoutSec` /
+    `--timeout`, default 10800 s = 3 hours) limits bound the request; a timeout becomes
+    an ordinary error row. Wall time is measured around the call.
 12. **`GET /api/ps`** to record where the model actually ran: size, VRAM share,
     processor label, context length, parameter size, quantisation.
 13. **Unload**: `POST /api/generate` with `keep_alive: 0`, then poll `/api/ps` for
@@ -114,4 +120,5 @@ bash enter-prompt-tiny-models-spreadsheet-unload.mac
 ```
 
 Each asks for the prompt, runs its list one model at a time, and writes the CSV
-next to the scripts. See [outputs.md](outputs.md) for what you get.
+into the `results/` subfolder next to the scripts. See [outputs.md](outputs.md)
+for what you get.

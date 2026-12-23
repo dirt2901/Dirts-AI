@@ -48,9 +48,10 @@ a command.
 
 ## 4. Measurements come from numbers, not from text
 
-- One non-streaming request per model. Timing columns are computed only from
+- One streaming request per model (`stream=true`); chunks are merged into the full
+  reply. Timing columns are computed only from the final response's numeric fields
   `load_duration`, `total_duration`, `prompt_eval_duration`, `eval_duration`,
-  `prompt_eval_count`, `eval_count`.
+  `prompt_eval_count`, `eval_count`. Startup, idle and total timeouts bound the request.
 - `done` must be `true`. Each field must be a non-negative number; a missing,
   text-valued, boolean or negative field makes the row `error` with
   `metrics rejected: …` and empty timing cells.
@@ -116,9 +117,10 @@ a command.
 
 ## 9. The verdict and the exit code mean what they say
 
-`0` only when every model was reached, every row was written and every unload was
-verified. `1` for any failure or early stop, including refusals before the first
-request.
+`0` only when every model was reached, every row was written, every unload was
+verified and the `.done` marker was written. `1` for any failure or early stop,
+including refusals before the first request, and a `.done` write that still fails
+after the runner tries to recreate the results folder.
 
 Reaching every model is not the same as every model succeeding, so there are
 **three** verdicts, not two:

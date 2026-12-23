@@ -1,13 +1,13 @@
 # What a run writes
 
-Four artifacts, all next to the runner, all named with the run id:
+Four artifacts, all inside the `results/` subfolder next to the runner (created on first run), all named with the run id:
 
 | File | Contents |
 | --- | --- |
-| `ollama-run-<runid>.csv` | one row per model reached, 27 columns |
-| `ollama-run-<runid>.done` | completion or stop marker, counters, endpoint, prompt length + fingerprint |
-| `ollama-run-<runid>-failed.txt` | one line per problem: failed run, still-resident model, unverified unload, row not written, not-installed name |
-| `ollama-run-<runid>-outputs/` | `prompt.txt` (the prompt), and `<index>-<model>.txt` per model: thinking text and answer, kept separate |
+| `results/ollama-run-<runid>.csv` | one row per model reached, 29 columns |
+| `results/ollama-run-<runid>.done` | completion or stop marker, counters, endpoint, prompt length + fingerprint |
+| `results/ollama-run-<runid>-failed.txt` | one line per problem: failed run, still-resident model, unverified unload, row not written, not-installed name |
+| `results/ollama-run-<runid>-outputs/` | `prompt.txt` (the prompt), and `<index>-<model>.txt` per model: thinking text and answer, kept separate |
 
 `<runid>` is `yyyyMMdd-HHmmssfff-xxxx`: local time to the millisecond plus four
 random hex characters, checked against existing files before use. Two runs started
@@ -93,7 +93,14 @@ A failed row shows the server's error instead of a line of empty measurements:
 The error is flattened to one line and truncated at 110 characters; the full text
 stays in the CSV `notes` column and the `-failed.txt` list.
 
-## The 27 CSV columns
+Responses stream. A request that returns no data for the startup timeout (default 900s), goes
+silent for the idle timeout (default 180s) after generation begins, or is still generating after
+the total 3-hour timeout is aborted and recorded as an error row with a specific reason
+(`startup timeout...`, `stalled: no stream output...`, or `timed out after 10800s total...`), so
+one stuck or runaway model cannot block the rest of the batch. Progress lines print while a
+model is streaming.
+
+## The 29 CSV columns
 
 | Column | Meaning | Source |
 | --- | --- | --- |
@@ -121,6 +128,8 @@ stays in the CSV `notes` column and the `-failed.txt` list.
 | `quantization` | e.g. `Q4_K_M` | `/api/ps` `details` |
 | `response_chars` | answer length | reply text |
 | `thinking_chars` | thinking length, kept separate | reply text |
+| `total_chars` | `response_chars` + `thinking_chars` | computed from the two above |
+| `chars_per_second` | `total_chars` / `total_s`; blank when `total_s` is empty (errors, not installed) | computed from the two columns |
 | `resident_after` | `no`, `yes`, `unknown` after the unload attempt | `/api/ps` polling |
 | `output_path` | where the reply text was saved; **blank when no reply file exists** | generated |
 | `notes` | error text, `metrics rejected: …`, unload problems | run outcome |
@@ -152,13 +161,16 @@ Rules that keep the numbers honest:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | every model reached, every row written, every unload verified |
-| `1` | anything else: a failed run, a still-resident model, an unverified unload, a row that did not reach the CSV, an early stop, or a refusal before starting (bad endpoint, unreadable inventory, no prompt) |
+| `0` | every model reached, every row written, every unload verified, and the `.done` marker written |
+| `1` | anything else: a failed run, a still-resident model, an unverified unload, a row that did not reach the CSV, a `.done` marker that could not be written, an early stop, or a refusal before starting (bad endpoint, unreadable inventory, no prompt) |
 | `2` | usage error from the Python runner's argument parser |
 | `130` | interrupted with Ctrl-C (Python runner); partial results on disk, no `.done` |
 
 A skipped `not_installed` name is **not** a failure and does not change the exit
-code.
+code. If the `results/` folder disappears during a run, the runner recreates it
+before writing `.done` and the failed list. If the marker still cannot be
+written, the console prints `Done marker : NOT WRITTEN (...)` and the runner
+exits 1 cleanly instead of throwing an unhandled error.
 
 ## Reading the results
 
