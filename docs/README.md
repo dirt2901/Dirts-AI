@@ -12,7 +12,7 @@ does in order, how to run it, and what it refuses to do.
 | [macos.md](macos.md) | the three `.mac` launchers, and why the extension is unusual |
 | [runner-unix.md](runner-unix.md) | `ollama-bench.py`, the Linux/macOS runner, function by function |
 | [model-lists.md](model-lists.md) | `models-tiny.txt`, `models-small.txt`, `models-large.txt` |
-| [outputs.md](outputs.md) | the four files a run writes, all 27 CSV columns, exit codes |
+| [outputs.md](outputs.md) | the four files a run writes, all 29 CSV columns, exit codes |
 | [safety.md](safety.md) | every guarantee, where it is enforced, and how it was tested |
 
 ## The shape of the set
@@ -33,7 +33,7 @@ Windows                          Linux / macOS
 ```
 
 Both runners implement the same contract: same endpoint rules, same inventory
-check, same numeric-field metrics, same 27 columns, same file names, same exit
+check, same numeric-field metrics, same 29 columns, same file names, same exit
 codes. A CSV from Windows and a CSV from Linux can be opened side by side.
 
 ## What a run does, in order
