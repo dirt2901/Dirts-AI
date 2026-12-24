@@ -1,61 +1,15 @@
 # Dirts-AI
 
-Dirts-AI is a local workspace for running and grading Ollama models. It holds
-hardened cross-platform benchmark runners, the model catalog and update tools,
-test-planning and grading helpers, an archive of benchmark results, VM setup
-guides, and the implementation plan for a local file-index/search tool called
-Finder.
+This is the place where I post all my AI projects.
 
 Each branch has its own README with the details for that branch. This page is
-the repository overview and roadmap.
-
-## Roadmap
-
-### Done
-
-- Hardened Windows/Linux/macOS Ollama benchmark runners with verified CSV rows,
-  unload checks, prompt privacy, a 3-hour request cap, safe results-folder
-  handling, and mirrored exit codes.
-- Model catalog, pull, verify, and update chain: `get-updates.py`,
-  `get-ollama-models.py`, `ollama-clean-models.py`, `ollama-dont-have.py`,
-  `ollama-sorted.py`, `pull-ollama-models.py`, `verify-ollama-models.py`, and
-  `update-model-lists.py` (which appends loaded models and prunes tier lists to
-  the models installed in Ollama).
-- Test planning and grading updates: `update-test.py`, `make-tests.py`,
-  `run-new-tests.py`, `update-grades.py`, `remove-low-scoring-models.py`, and
-  the portable-copy workflow (`README-PORTABLE.md`).
-- Blind grading workflow in `AI-Eval`: `evaluate-results.py`, resumable
-  `--review`, `--status`/`--watch`, `--check`, and `--report`.
-- Results archive under `ai-results/` with the generated `grading.txt` model
-  ranking and append-only `UPDATE LOG`.
-- Hypervisor comparison notes for Windows, Linux, and macOS hosts, plus
-  per-hypervisor setup guides and Hyper-V guest notes.
-- Repository delivery controls: signed commits with the numeric-ID noreply
-  identity, protected branches requiring signed commits, a global pre-commit
-  identity/policy hook, a user-level agent guard hook, and the bare-`@name`
-  agent instruction.
-
-### Next
-
-- Continue grading new benchmark runs and refresh `grading.txt`.
-- Review and approve the Finder plan (`PLAN.md` on the `finder` branch), then
-  start the implementation phases described there: foundation and data layer,
-  folder scanning and change detection, duplicate and archive inspection, the
-  web page, interactive mode, installer, and cross-platform hardening.
-- Keep the branch READMEs, branch map, and data files in sync as work lands.
-
-### Longer term
-
-- Finder v1 as specified in the `finder` branch's `PLAN.md`: a Python standard-library tool backed by
-  one Fossil repository, with search, change checks, duplicate analysis, empty
-  and archive highlighting, and an offline loopback-only web page.
-- Broader benchmark coverage and grading as new models and prompts are added.
+the repository overview and branch guide.
 
 ## Branch map
 
 | Branch | Role | Details |
 | --- | --- | --- |
-| [`main`](https://github.com/dirt2901/Dirts-AI/tree/main) | Repository landing page: overview, roadmap, branch map, and how the pieces fit together | This README |
+| [`main`](https://github.com/dirt2901/Dirts-AI/tree/main) | Repository landing page: overview, branch map, and how the pieces fit together | This README |
 | [`ai-tester`](https://github.com/dirt2901/Dirts-AI/tree/ai-tester) | Full test and benchmark toolbox: hardened runners, model updates, list pruning, test planning, grading updates, omit pruning, catalogs, portable workflow | [`ai-tester` README](https://github.com/dirt2901/Dirts-AI/blob/ai-tester/README.md), `TESTING-WORKFLOW.md`, `README-PORTABLE.md` |
 | [`AI-Eval`](https://github.com/dirt2901/Dirts-AI/tree/AI-Eval) | Blind grading and reporting, plus the shared model-management helpers | [`AI-Eval` README](https://github.com/dirt2901/Dirts-AI/blob/AI-Eval/README.md), `docs/evaluate-results.md` |
 | [`results`](https://github.com/dirt2901/Dirts-AI/tree/results) | Benchmark output archive (`ai-results/`) and generated `grading.txt` model ranking | [`results` README](https://github.com/dirt2901/Dirts-AI/blob/results/README.md), `ai-results/README.md` |
@@ -66,10 +20,10 @@ the repository overview and roadmap.
 
 ### `main` — repository overview
 
-The default branch is the front door. It explains the project, lists the
-roadmap, maps all six branches, and points to the right branch for each task.
-It is intentionally the high-level guide rather than the detailed Ollama
-runner manual; the hardened benchmark documentation lives on `ai-tester`.
+The default branch is the front door. It introduces the project, maps all six
+branches, and points to the right branch for each task. It is intentionally the
+high-level guide rather than the detailed Ollama runner manual; the hardened
+benchmark documentation lives on `ai-tester`.
 
 ### `ai-tester` — full test and benchmark toolbox
 
