@@ -10,7 +10,7 @@ may differ.
 
 | Branch | What it holds |
 | --- | --- |
-| [`main`](https://github.com/dirt2901/Dirts-AI/tree/main) | Repository overview: roadmap, branch map, and how the branches fit together |
+| [`main`](https://github.com/dirt2901/Dirts-AI/tree/main) | Repository overview: branch map and how the branches fit together |
 | [`AI-Eval`](https://github.com/dirt2901/Dirts-AI/tree/AI-Eval) | Grading workflow (`evaluate-results.py`) plus the shared model-management helpers |
 | [`ai-tester`](https://github.com/dirt2901/Dirts-AI/tree/ai-tester) | Full test toolbox: model updates, verification, test planning, grading updates, omit pruning, portable bundle |
 | [`ai-vm-framework`](https://github.com/dirt2901/Dirts-AI/tree/ai-vm-framework) | Hypervisor comparison guides and per-hypervisor VM setup guides |
