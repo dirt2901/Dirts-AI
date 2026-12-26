@@ -1,0 +1,201 @@
+﻿--- thinking ---
+We need to create a script that converts a VirtualBox VDI file into a Hyper-V VHDX file. The user likely wants a script, probably in bash or PowerShell, that performs this conversion. There are known tools like `qemu-img` can convert between formats, including VDI and VHDX. Or we could use `VBoxManage` and `Convert` or use `qemu-img convert -f vdi -O vhd` or similar.
+
+But the user asks for a script, so we should provide a shell script or PowerShell script that does the conversion. We'll need to check prerequisites: VBoxManage, qemu-img, or maybe using `VBoxManage` with the `--convert` option? Actually, VirtualBox doesn't have a direct convert to VHDX command, but you can use `VBoxManage` to export a VM to VMDK, then use `qemu-img` to convert VMDK to VHDX? Or use `qemu-img convert -f vdi -O vhdx` (or vhd). Since VHDX is the Hyper-V format, we need to output as VHDX. QEMU supports VHDX output? Yes, qemu-img can create VHDX (since QEMU 2.2 maybe). But it might be safer to convert to VHD (the original) and then use `qemu-img convert -f vhd -O vhdx`. Or maybe use `qemu-img convert -f vdi -O vhd` then convert to VHDX? Or maybe there is a direct way.
+
+Alternatively, we could use `VBoxManage` to export the VM as VMDK, then use `qemu-img` to convert VMDK to VHDX? Not sure if VMDK to VHDX is supported. Better to convert the raw VDI to VHDX.
+
+Let's research: QEMU supports VHDX as an output format? According to QEMU docs, QEMU supports VHD (Microsoft) and VHDX (Hyper-V) via the `vhd` and `vhdx` drivers? Actually, I think QEMU supports VHD and VHDX for read/write? I recall that QEMU can create VHDX images. So `qemu-img convert -f vdi -O vhdx input.vdi output.vhdx` might work.
+
+Alternatively, we could use `qemu-img convert -f vdi -O vhd` to get a VHD, then use `qemu-img convert -f vhd -O vhdx` to get VHDX. But maybe the first step is enough? Not sure if VHDX is supported as output.
+
+Better to check: QEMU block drivers include "vhd" and "vhdx" for read-only? Actually, the QEMU block layer includes VHD (for Microsoft) and VHDX (for Hyper-V) as of QEMU 2.2? I think VHDX is supported as a read-only? Or maybe it's read-write? I think it's read-write. So likely we can do `qemu-img convert -f vdi -O vhdx`.
+
+But to be safe, we could convert to VHD and then convert to VHDX, or just do VHDX directly.
+
+Given the user asks for a script, we should provide a script that takes the VDI file path and optionally an output path, checks for required tools, and runs the conversion.
+
+We'll write a bash script for Linux/macOS, or a PowerShell script for Windows? The user didn't specify OS, but since VirtualBox is cross-platform and Hyper-V is Windows, likely a PowerShell script would be appropriate. However, the conversion tool might be cross-platform. I'll provide both maybe? Or just a bash script that uses qemu-img.
+
+Better: Provide a bash script that uses qemu-img, and also mention that on Windows you can use PowerShell with similar command.
+
+Let's craft the answer: Explain the approach, provide a script (bash and/or PowerShell), and mention prerequisites.
+
+The script should:
+- Check if VDI file exists.
+- Check if qemu-img is installed.
+- Optionally check output path.
+- Run qemu-img convert -f vdi -O vhdx input.vdi output.vhdx
+- Or maybe use -O vhd and then convert? But we'll try direct.
+
+We should also handle cases where the VDI is a dynamic or static disk.
+
+We'll provide a bash script like:
+
+```bash
+#!/bin/bash
+if [ $# -lt 1 ]; then
+    echo "Usage: $0 input.vdi [output.vhdx]"
+    exit 1
+fi
+INPUT=$1
+OUTPUT=${2:-"${INPUT%.vdi}.vhdx"}
+if [ ! -f "$INPUT" ]; then
+    echo "Error: Input file $INPUT not found."
+    exit 1
+fi
+if ! command -v qemu-img &> /dev/null; then
+    echo "Error: qemu-img not found. Please install qemu-utils."
+    exit 1
+fi
+qemu-img convert -f vdi -O vhdx "$INPUT" "$OUTPUT"
+echo "Conversion completed: $OUTPUT"
+```
+
+But we might want to add a check for output extension or default.
+
+Alternatively, we could use VBoxManage to export to VMDK and then convert, but qemu-img can read VDI directly.
+
+I'll provide this script and also a PowerShell version:
+
+```powershell
+param(
+    [Parameter(Mandatory=$true)]
+    [string]$InputVdi,
+    [string]$OutputVhdx = ""
+)
+if (-not (Test-Path $InputVdi)) { throw "Input file not found." }
+if (-not (Get-Command qemu-img -ErrorAction SilentlyContinue)) { throw "qemu-img not found." }
+if (-not $OutputVhdx) { $OutputVhdx = [System.IO.Path]::ChangeExtension($InputVdi, "vhdx") }
+qemu-img convert -f vdi -O vhdx $InputVdi $OutputVhdx
+Write-Host "Conversion completed: $OutputVhdx"
+```
+
+But we might want to make it more robust.
+
+We should also mention that Hyper-V requires the VHDX to be fixed size or dynamic? Actually, Hyper-V supports dynamic VHDX as well.
+
+We'll provide the script and instructions.
+
+Now, the answer should include: the script, prerequisites, usage, and possibly a note about the conversion process.
+
+I'll write a comprehensive response.
+
+--- response ---
+Below is a script to convert a VirtualBox `.vdi` disk into a Hyper‑V `.vhdx` disk. The conversion is performed using **`qemu-img`**, which supports both VDI and VHDX formats.
+
+## Prerequisites
+- Install **QEMU utilities** (`qemu-img`) on your system.
+  - Linux: `sudo apt install qemu-utils` (Debian/Ubuntu) or equivalent.
+  - macOS: `brew install qemu` or download from qemu.org.
+  - Windows: Download the QEMU binaries or install via Chocolatey (`choco install qemu`).
+- Ensure the source `.vdi` file exists and is accessible.
+
+## Script – Bash (Linux/macOS)
+Save the following as `vdi2vhdx.sh`, make it executable (`chmod +x vdi2vhdx.sh`), and run it.
+
+```bash
+#!/bin/bash
+
+# Usage: ./vdi2vhdx.sh input.vdi [output.vhdx]
+# If output is omitted, it defaults to the same basename with .vhdx extension.
+
+if [ $# -lt 1 ]; then
+    echo "Usage: $0 <input.vdi> [output.vhdx]"
+    exit 1
+fi
+
+INPUT="$1"
+OUTPUT="${2:-$(basename "${INPUT%.*}").vhdx}"
+
+if [ ! -f "$INPUT" ]; then
+    echo "Error: File '$INPUT' not found."
+    exit 1
+fi
+
+if ! command -v qemu-img &> /dev/null; then
+    echo "Error: 'qemu-img' not found. Please install qemu-utils."
+    exit 1
+fi
+
+echo "Converting '$INPUT' to '$OUTPUT'..."
+qemu-img convert -f vdi -O vhdx "$INPUT" "$OUTPUT"
+
+if [ $? -eq 0 ]; then
+    echo "Conversion completed successfully: $OUTPUT"
+else
+    echo "Conversion failed."
+    exit 1
+fi
+```
+
+## Script – PowerShell (Windows)
+Save the following as `Convert-VdiToVhdx.ps1`.
+
+```powershell
+param(
+    [Parameter(Mandatory=$true)]
+    [string]$InputVdi,
+    [string]$OutputVhdx = ""
+)
+
+if (-not (Test-Path $InputVdi)) {
+    throw "Input file '$InputVdi' not found."
+}
+
+if (-not (Get-Command qemu-img -ErrorAction SilentlyContinue)) {
+    throw "'qemu-img' not found. Please install QEMU first."
+}
+
+if (-not $OutputVhdx) {
+    $OutputVhdx = [System.IO.Path]::ChangeExtension($InputVdi, "vhdx")
+}
+
+Write-Host "Converting '$InputVdi' to '$OutputVhdx'..."
+qemu-img convert -f vdi -O vhdx $InputVdi $OutputVhdx
+
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "Conversion completed successfully: $OutputVhdx"
+} else {
+    Write-Host "Conversion failed."
+    exit 1
+}
+```
+
+## Usage
+
+### Bash
+```bash
+./vdi2vhdx.sh /path/to/source.vdi /path/to/output.vhdx
+```
+
+### PowerShell
+```powershell
+.\Convert-VdiToVhdx.ps1 -InputVdi "C:\Disks\source.vdi" -OutputVhdx "C:\Disks\output.vhdx"
+```
+
+If `-OutputVhdx` is omitted in PowerShell, it defaults to the same basename with `.vhdx`.
+
+## How It Works
+- The script calls `qemu-img convert -f vdi -O vhdx <input> <output>`.
+- QEMU automatically detects the source format (`vdi`) and writes the destination in Hyper‑V’s native format (`vhdx`).
+- The process reads the VirtualBox disk metadata and raw data, then creates a new VHDX file.
+
+## Notes
+- The converted VHDX can be used directly in Hyper‑V.
+- If you encounter issues with **dynamic** vs **fixed** disks, QEMU handles both types correctly.
+- For very large disks, ensure sufficient disk space for the new VHDX file.
+- If you prefer to use only VirtualBox tools, you could export the VM as a VMDK and then convert, but using `qemu-img` directly on the VDI is simpler and more reliable.
+
+## Alternative: Using `VBoxManage` + `qemu-img`
+If you must use VirtualBox tools first, you can export the VM to VMDK and then convert:
+```bash
+VBoxManage showvminfo <vm-name>   # to find disk path
+VBoxManage export <vm-name> --stdout > /tmp/export.vmdk   # or use --file
+qemu-img convert -f vmdk -O vhdx /tmp/export.vmdk output.vhdx
+```
+But the direct VDI conversion above is cleaner and recommended.
+
+---
+
+Let me know if you need any adjustments or have questions about the script!

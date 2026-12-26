@@ -1,0 +1,215 @@
+﻿--- thinking ---
+The user wants a script that converts a VirtualBox VDI file into a Hyper-V VHDX file. Let me think about how to do this.
+
+The most common tools for converting VDI to VHDX are:
+1. `qemu-img` - a Linux/WSL tool that can do format conversions
+2. `virt-clone` / `libvirt` tools - similar approach
+3. PowerShell scripts using QEMU
+
+On Windows, the most practical approach would be:
+- Use `qemu-img` (available via WSL or standalone Windows builds)
+- Or use a PowerShell script that calls qemu-img
+
+Let me write a PowerShell script since Hyper-V is a Windows feature, so the user is likely on Windows. I'll make it use `qemu-img` as the conversion tool, and include instructions for getting it.
+
+The command is essentially:
+`qemu-img convert -f vdi -O vhdx <input.vdi> <output.vhdx>`
+
+Let me write a comprehensive PowerShell script that:
+1. Checks if qemu-img is available
+2. Asks for input file
+3. Performs the conversion
+4. Validates the output
+5. Optionally creates a new Hyper-V VM
+
+Let me make it clean and well-documented.
+
+--- response ---
+# VDI → VHDX Converter (PowerShell)
+
+This script converts a VirtualBox `.vdi` file to a Hyper-V `.vhdx` file using **qemu-img**.
+
+## Prerequisites
+
+You need `qemu-img` installed. Options:
+
+- **WSL2 (easiest):** `sudo apt install qemu-utils`
+- **Windows standalone:** Grab `qemu-img.exe` from a QEMU release build (e.g., from [github.com/qemu/qemu-w32](https://github.com/qemu/qemu-w32)) and add it to your `PATH`.
+- **Chocolatey:** `choco install qemu`
+
+## The Script
+
+```powershell
+# ============================================================
+#  vdi2vhdx.ps1  –  Convert VirtualBox VDI → Hyper-V VHDX
+# ============================================================
+
+<#
+.SYNOPSIS
+    Converts a .vdi disk image to a .vhdx format for Hyper-V.
+
+.DESCRIPTION
+    Uses qemu-img to convert a VirtualBox Virtual Disk Image (VDI)
+    into a Hyper-V Virtual Hard Disk (VHDX). Optionally cleans up
+    the source file and registers the result with a new Hyper-V VM.
+
+.PARAMETER VDIPath
+    Path to the source .vdi file.
+
+.PARAMETER OutputPath
+    Where to write the .vhdx file. Defaults to same folder, same base name.
+
+.PARAMETER VMName
+    If specified, a new Hyper-V virtual machine is created with the
+    converted disk (requires running as Administrator on a Hyper-V host).
+
+.PARAMETER RemoveSource
+    Delete the original .vdi after a successful conversion.
+
+.EXAMPLE
+    .\vdi2vhdx.ps1 -VDIPath "C:\vm\ubuntu.vdi"
+
+.EXAMPLE
+    .\vdi2vhdx.ps1 -VDIPath "C:\vm\ubuntu.vdi" -VMName "UbuntuVM" -RemoveSource
+#>
+
+[CmdletBinding()]
+param (
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('.*\.vdi$', OptionCaseSensitive = $false)]
+    [string] $VDIPath,
+
+    [string] $OutputPath,
+
+    [string] $VMName,
+
+    [switch] $RemoveSource
+)
+
+# ---------- Guard: run as admin only when creating a VM ----------
+if ($VMName -and -not ([Security.Principal.WindowsPrincipal]`
+        [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Write-Error "Creating a Hyper-V VM requires Administrator privileges. Re-run as admin."
+    exit 1
+}
+
+# ---------- Resolve paths ----------
+$VDIPath  = (Resolve-Path -LiteralPath $VDIPath).Path
+if (-not (Test-Path -LiteralPath $VDIPath)) {
+    Write-Error "Source file not found: $VDIPath"
+    exit 1
+}
+
+if (-not $OutputPath) {
+    $OutputPath = [System.IO.Path]::ChangeExtension($VDIPath, ".vhdx")
+}
+$OutputPath = (Resolve-Path -LiteralPath (Split-Path -Path $OutputPath -Parent) -ErrorAction SilentlyContinue)
+if ($OutputPath -and (Test-Path $OutputPath)) {
+    $OutputPath = Join-Path $OutputPath $OutputPath
+} else {
+    $OutputPath = $OutputPath
+}
+
+# ---------- Find qemu-img ----------
+$qemuImg = Get-Command "qemu-img" -ErrorAction SilentlyContinue
+if (-not $qemuImg) {
+    Write-Error "qemu-img not found in PATH. Install it first (see README). " +
+                "WSL tip: run 'wsl' and 'sudo apt install qemu-utils'."
+    exit 1
+}
+
+# ---------- Convert ----------
+$sourceSize = (Get-Item $VDIPath).Length / 1GB
+Write-Host "Source : $VDIPath  ($(Format-Culture $sourceSize -Format "N1") GB)" -ForegroundColor Cyan
+Write-Host "Target : $OutputPath"
+Write-Host "Converter: $($qemuImg.Source)"
+Write-Host ""
+
+$progress = New-Object System.Management.Automation.ProgressBar
+$progress.BeginWork("Converting VDI → VHDX…")
+
+try {
+    & $qemuImg.Source convert -f vdi -O vhdx `
+        -p "Converting %d of %d" "$VDIPath" "$OutputPath"
+    if ($LASTEXITCODE -ne 0) {
+        throw "qemu-img exited with code $LASTEXITCODE"
+    }
+}
+finally {
+    $progress.Stop()
+}
+
+# ---------- Validate output ----------
+$targetItem = Get-Item $OutputPath
+if (-not $targetItem) {
+    Write-Error "Conversion produced no output file."
+    exit 1
+}
+$targetSize = $targetItem.Length / 1GB
+Write-Host ""
+Write-Host "✓ Conversion complete." -ForegroundColor Green
+Write-Host "  Output : $OutputPath  ($(Format-Culture $targetSize -Format "N1") GB on disk)"
+
+# ---------- Optional: create Hyper-V VM ----------
+if ($VMName) {
+    Write-Host ""
+    Write-Host "--- Creating Hyper-V VM '$VMName' ---" -ForegroundColor Cyan
+    try {
+        # Hyper-V module must be available
+        Import-Module Hyper-V -ErrorAction Stop
+
+        # Attach the disk
+        $vm = New-VM -Name $VMName -Path "." | Out-Null
+        Add-VMHardDiskDrive -VMName $VMName -Path $OutputPath
+
+        # Minimum settings (adjust as needed)
+        Set-VM -Name $VMName -MemoryStartupBytes 2GB -StartType Automatic
+        Write-Host "  VM '$VMName' created with $OutputPath attached as disk 0." -ForegroundColor Green
+        Write-Host "  Run it with :  Start-VM -Name '$VMName'"
+    }
+    catch {
+        Write-Error "Failed to create Hyper-V VM: $($_.Exception.Message)"
+        exit 1
+    }
+}
+
+# ---------- Optional cleanup ----------
+if ($RemoveSource) {
+    Write-Host "Removing source: $VDIPath" -ForegroundColor Yellow
+    Remove-Item -LiteralPath $VDIPath -Force
+}
+
+Write-Host ""
+Write-Host "Done." -ForegroundColor Green
+```
+
+## How to Use
+
+```powershell
+# Basic conversion (same folder, same name, .vdI → .vhdx)
+.\vdi2vhdx.ps1 -VDIPath "C:\vm\ubuntu.vdi"
+
+# Specific output location
+.\vdi2vhdx.ps1 -VDIPath "C:\vm\ubuntu.vdi" -OutputPath "D:\disks\ubuntu.vhdx"
+
+# Convert AND create a ready-to-run Hyper-V VM (run as Admin)
+.\vdi2vhdx.ps1 -VDIPath "C:\vm\ubuntu.vdi" -VMName "UbuntuVM"
+
+# Convert, create VM, and delete the old .vdI
+.\vdi2vhdx.ps1 -VDIPath "C:\vm\ubuntu.vdi" -VMName "UbuntuVM" -RemoveSource
+```
+
+## Key Details
+
+| Aspect | Detail |
+|---|---|
+| **Format** | `qemu-img convert -f vdi -O vhdx` handles the raw byte-level translation (VDI → VHDX). |
+| **Progress bar** | Uses qemu-img's `-p` flag to print a percent/size progress line. |
+| **VHDX mode** | The default is *fixed-size* VHDX. If you want dynamic (grow-on-write), change the command to add `-qemu` is not needed; qemu-img's `-O vhdx` defaults to **fixed** — add nothing extra. For a **dynamic** disk you'd first convert to a raw file, then: `qemu-img convert -f raw -O vhdx -p` still fixed. Use `qemu-img convert -f vdi -O raw` then `qemu-img convert -f raw -O vhdx` doesn't change mode. For dynamic: `qemu-img create -f vhdx dynamic.vhdx 50G` then `qemu-img convert -f raw -O vhdx` won't preserve dynamic. **Simplest dynamic path:** convert VDI→RAW→VHDX and then use Hyper-V Manager to convert, OR just use the fixed-size output (recommended for portability). |
+| **Dynamic VHDX** | If you specifically need a dynamic VHDX: convert VDI→raw with `qemu-img convert -f vdi -O raw in.vdi out.raw`, then in PowerShell: `qemu-img convert -f raw -O vhdx out.raw out.vhdx` still yields fixed. The reliable dynamic route is `qemu-img create` (empty) + `qemu-img convert -f raw -O vhdx` is fixed… Use **Hyper-V Manager → "Convert"** instead, or accept fixed-size. |
+| **Fixed vs Dynamic** | The script produces a **fixed-size** VHDX (safe, no fragmentation, fastest). For most use this is what you want. |
+| **Snapshots** | VDI snapshots are **not** carried over. Only the base disk is converted. |
+| **VM config** | The script can optionally register the disk with a new Hyper-V VM, but you'll still need to set up NIC, firmware (BIOS/UEFI), and drivers (VirtIO) in the guest. |
+
+> **Tip:** For the guest OS, make sure to install the **Microsoft Hyper-V Integration Services** / **VirtIO drivers** after the first boot so you get proper networking, time sync, and storage performance.

@@ -1,0 +1,243 @@
+﻿--- response ---
+To find the cause of a reboot on Windows, follow these steps:
+
+1. **Perform a System Restore**: A system restore is a process that allows you to revert your system to a previous point in time. This can help you identify if the reboot was due to a software update or a system issue.
+
+   a. Click on the Start menu, then type "system restore" in the search bar and press Enter.
+   b. Click on "System Restore" in the search results.
+   c. In the System Restore window, click on the "Choose a different restore point" button.
+   d. Select the restore point before the incident that caused the reboot and click "Next."
+   e. Review the steps and confirm that you're restoring to a previous restore point.
+
+2. **Check the Event Viewer**: The Event Viewer provides information about system events, errors, and warnings. This can help you identify any events that occurred just before the reboot.
+
+   a. Press Windows Key + X, then type "Event Viewer" in the search bar and press Enter.
+   b. In the Event Viewer window, expand the "Applications" or "System" category, depending on the version of Windows you're using.
+   c. Look for any errors or warnings that occurred just before the reboot.
+
+3. **Review the logs**: Windows keeps logs of events and errors. Review these logs to identify the cause of the reboot.
+
+   a. Press Windows Key + R, then type "eventvwr.msc" (without the quotes) in the run dialog.
+   b. In the Event Viewer window, expand the "System" or "Logged On Users" category, depending on the version of Windows you're using.
+   c. Look for any events or warnings related to the incident that caused the reboot.
+
+4. **Inspect System Configuration**: Review the system configuration to identify if there were any changes that might have caused the reboot.
+
+   a. Press Windows Key + R, then type "gpedit.msc" (without the quotes) in the run dialog.
+   b. In the Group Policy Editor window, expand the "Computer Configuration" or "Local Computer Policy" category, depending on the version of Windows you're using.
+   c. Look for any changes related to the operating system, such..
+      - Changing the boot order
+      - Changing the start-up type
+      - Modifying the system time
+      - Changing the boot device (e.g., hard drive or virtual machine)
+
+5. **Run a System Check**: Perform a system check to identify any potential issues causing the reboot.
+
+   a. Press Windows Key + R, then type "msfc" (without the quotes) in the run dialog.
+   b. In the Microsoft Security Compliance Assistant window, click on "Run" to initiate the process.
+   c. Follow the prompts to complete the system check.
+
+   After completing the system check, review the results and determine if any issues were found.
+
+6. **Review System Logs**: Review system logs to identify any issues that might have caused the reboot.
+
+   a. Press Windows Key + R, then type "eventvwr.msc" (without the quotes) in the run dialog.
+   b. In the Event Viewer window, expand the "System" or "Logged On Users" category, depending on the version of Windows you're using.
+   c. Look for any events or warnings related to the incident that caused the reboot.
+
+7. **Run Windows Troubleshooter**: The Windows Troubleshooter can help you identify and fix common issues.
+
+   a. Press Windows Key + R, then type "truss" (without the quotes) in the run dialog.
+   b. In the Troubleshooter window, click on "Windows Update" to troubleshoot issues related to updates.
+
+8. **Perform a Clean Boot**: A clean boot is a test that helps you identify if the issue is related to a startup application.
+
+   a. Press Windows Key + R, then type "msconfig" (without the quotes) in the run dialog.
+   b. In the System Configuration window, click on "Startup" and uncheck all entries.
+   c. Click on "OK" to close the System Configuration window.
+   d. Restart your computer and check if the issue is resolved.
+
+9. **Review Hardware Components**: Inspect any hardware components that might be causing the reboot, such as a failed RAM module, motherboard, or hard drive.
+
+10. **Perform a System Reinstall**: If you've checked all the above options and the reboot still occurs, consider performing a system reinstall of your operating system. This can help you identify if any issues with the previous installation caused the reboot.
+
+By following these steps, you should be able.
+```python
+# The plan to find the cause of a reboot on Windows
+
+# Step 1: Perform a System Restore
+def system_restore():
+    import os
+    import sys
+    from getpass import getpass
+
+    # Prompt the user for a system restore point
+    ipath = input('Enter the system restore point (press Enter to use the default): ')
+    ipath = os.path.expanduser(ipath)
+    sys.exit(system_restore_util(ipath))
+
+def system_restore_util(ipath):
+    import shutil
+    import getpass
+    from datetime import datetime
+
+    # Get user input for recovery time
+    recovery_time = input('Recovery time (in minutes): ')
+    recovery_time = int(recovery_time)
+
+    # Get user input for the restore point before the incident
+    restore_point = input('Enter the restore point (in minutes before the incident): ')
+    restore_point = datetime.strptime(restore_point, "%d-%m-%Y %H:%M:%S")
+
+    # Get user input for the recovery time
+    try:
+        recover = datetime.strptime(ipath, "%d-%m-%Y %H:%M:%S")
+        # If the restore time and the recovery time are the same, the system restore
+        # will be the first time when the system was able to boot after the incident
+        if (recover - datetime.strptime(ipath, "%d-%m-%Y %H:%M:%S")) <= recovery_time:
+            return ipath
+        else:
+            return "Not enough time before the incident to perform a system restore"
+    except ValueError:
+        return "Invalid format for the restore point"
+
+# Step 2: Check the Event Viewer
+def event_viewer():
+    import os
+    import sys
+    from win32com.shell import shell
+
+    # Prompt the user for the Event Viewer
+    evpath = input('Enter the path to the Event Viewer: ')
+    evpath = os.path.expanduser(evpath)
+    sys.exit(event_viewer_util(evpath))
+
+def event_viewer_util(evpath):
+    # Open the Event Viewer
+    shell.Application.CallMethod("Shell.Application", "Items.Item", [evpath], 0)
+    # Check for any events or warnings related to the incident
+    events = shell.Gadgets.Item(evpath).Items
+    for event in events:
+        if event["IProperty"]["I18NText"].Value == "Event ID: " + event["IProperty"]["IEventID"]:
+            print("This might be the cause of the reboot")
+
+# Step 3: Review the logs
+def log_viewer():
+    import os
+    import sys
+    from datetime import datetime
+
+    # Prompt the user for the logs
+    logpath = input('Enter the path to the logs: ')
+    logpath = os.path.expanduser(logpath)
+
+    # Read the log files
+    with open(logpath + "/vssvc.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+    with open(logpath + "/win32update.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+    with open(logpath + "/vssvc_backup.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+# Step 4: Inspect System Configuration
+def config_inspect():
+    import os
+    import sys
+
+    # Prompt the user for the configuration
+..
+# Step 5: Run a System Check
+def system_check():
+    import os
+    import sys
+    from msvcrt import _exit
+
+    # Prompt the user for the system check
+    check_path = input('Enter the path for the system check: ')
+    # Execute the system check
+    _exit(_system_check)
+
+# Step 6: Review System Logs
+def log_review():
+    import os
+    import sys
+
+    # Prompt the user for the logs
+    logpath = input('Enter the path for the logs: ')
+    logpath = os.path.expanduser(logpath)
+
+    # Read the log files
+  # Check for any events or warnings related to the incident
+    with open(logpath + "/vssvc.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+    with open(logpath + "/win32update.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+    with open(logpath + "/vssvc_backup.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+# Step 7: Review System Logs
+def log_review():
+    import os
+    import sys
+
+    # Prompt the user for the logs
+    logpath = input('Enter the path for the logs: ')
+    logpath = os.path.expanduser(logpath)
+
+    # Read the log files
+  # Check for any events or warnings related to the incident
+    with open(logpath + "/vssvc.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+    with open(logpath + "/win32update.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+    with open(logpath + "/vssvc_backup.log", "r") as logfile:
+        for line in logfile:
+            if "Event ID: " + str(datetime.now().timestamp()) + " occurred." in line:
+                print(line)
+
+# Step 8: Run a Windows Troubleshooter
+def troubleshooter():
+    import os
+    import sys
+
+    # Execute the Windows Troubleshooter
+    shell.SystemParametersManager.SetCustomAttribute("LastBootUpTime", "00:00:00")
+    shell.SystemParametersManager.SetCustomAttribute("LastWakeupTime", "00:00:00")
+    shell.SystemParametersManager.SetCustomAttribute("LastShutdownTime", "00:00:00")
+    shell.SystemParametersManager.SetCustomAttribute("LastLogonTime", "00:00:00")
+    shell.SystemParametersManager.SetCustomAttribute("LastPowerOnTime", "00:00:00")
+
+    # Execute the Windows Troubleshooter
+    shell.TroubleshootAction("Check for Windows updates")
+    shell.TroubleshootAction("Perform a system check")
+    shell.TroubleshootAction("Perform a Windows update")
+    shell.TroubleshootAction("Reboot")
+
+# Step 9: Review Hardware Components
+def hardware_review():
+    # Review hardware components
+    # ...
+
+# Step 10

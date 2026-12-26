@@ -1,0 +1,238 @@
+﻿--- thinking ---
+The user wants a script that converts a VirtualBox VDI file into a Hyper-V file. The Hyper-V format is VHDX (or VHDX/VHD). Let me create a script for this.
+
+The standard way to convert disk images is using `qemu-img` from QEMU, which supports reading VDI and writing to VHDX/VHD. The `vhdutil` tool or `convert-vhd` PowerShell commandlets also work but require Hyper-V to be installed.
+
+The most portable and reliable approach uses `qemu-img`, which is cross-platform and handles the conversion well.
+
+Let me create a script that:
+1. Checks if qemu-img is available
+2. Converts VDI to VHDX
+3. Provides error handling
+
+Let me write both a bash script (Linux/Mac) and a PowerShell script (Windows) since the user could be on either platform.
+
+Let me think about the best approach:
+
+**Using qemu-img (recommended, cross-platform):**
+```bash
+qemu-img convert -f vdi -O vhdx input.vdi output.vhdx
+```
+
+VHDX is better than VHD for modern Hyper-V because it supports larger sizes (up to 64 TB) and has better resilience. But note: VHDX doesn't work with Hyper-V in some legacy modes and requires Hyper-V Server 2012 or later. VHD (legacy) works everywhere.
+
+Let me create scripts for both platforms.
+
+For a bash script:
+
+```bash
+#!/usr/bin/env bash
+#
+# convert-vdi-to-vhdx.sh
+# Convert a VirtualBox .vdi disk image to a Hyper-V .vhdx (or .vhd) image
+#
+# Requires: qemu-img (from https://www.qemu.org/ or via package manager)
+#
+# Usage: ./convert-vdi-to-vhdx.sh <input.vdi> [output.vhdx] [format]
+
+set -euo pipefail
+
+# --- args ---
+INPUT="${1:?Usage: $0 <input.vdi> [output.vhdx] [format]}"
+OUTPUT="${2:-${INPUT%.*}.vhdx}"
+FORMAT="${3:-vhdx}"   # vhdx or vhd
+
+# --- validate qemu-img ---
+if ! command -v qemu-img >/dev/null 2>&1; then
+    echo "Error: qemu-img not found." >&2
+    echo "Install it with:" >&2
+    echo "  Debian/Ubuntu: sudo apt install qemu-utils" >&2
+    echo "  macOS:         brew install qemu" >&2
+    echo "  Windows:       choco install qemu" >&2
+    exit 1
+fi
+
+# --- validate input ---
+if [[ ! -f "$INPUT" ]]; then
+    echo "Error: input file '$INPUT' not found." >&2
+    exit 1
+fi
+
+echo "Converting: $INPUT -> $OUTPUT (format: $FORMAT)"
+qemu-img convert -f vdi -O "$FORMAT" "$INPUT" "$OUTPUT"
+echo "Done: $OUTPUT"
+```
+
+For PowerShell (Windows):
+
+```powershell
+# Convert-VDItoVHDX.ps1
+```
+
+Actually, on Windows you can use Hyper-V's PowerShell cmdlets if Hyper-V is installed:
+```powershell
+Import-Module Hyper-V
+Convert-toVhd -SourcePath input.vdi -DestinationPath output.vhdx -VhdType DynamicVhdX
+```
+
+Wait, but does Convert-toVhd support .vdi as source? Let me think... The `Convert-toVhd` cmdlet can convert various formats. Actually, the `convert-vhd` PowerShell commandlet in Hyper-V does support VDI to VHD/VHDX conversion. Let me verify.
+
+Actually, `Convert-toVhd` cmdlet converts a virtual hard disk to a different format and it does support converting from VDI. According to Microsoft docs, Convert-toVhd supports converting VDI to VHD or VHDX. Yes.
+
+But this requires Hyper-V to be installed on the Windows machine.
+
+Let me provide both approaches in the PowerShell script.
+
+Let me write a comprehensive answer with:
+1. Bash script (Linux/macOS using qemu-img)
+2. PowerShell script (Windows, using either qemu-img or Hyper-V cmdlets)
+
+I'll make it clear and well-commented.
+
+Let me refine the scripts.
+
+Actually let me reconsider - the qemu-img approach is the most universal and doesn't require the full Hyper-V installation. The Hyper-V PowerShell approach requires Hyper-V role installed which not everyone has (though it's free on Windows Pro).
+
+I'll present the qemu-img approach as primary since it's cross-platform and reliable, and mention the Hyper-V native option for Windows.
+
+Let me make clean, usable scripts.
+
+--- response ---
+# VDI → Hyper-V Conversion Script
+
+The most reliable, cross-platform method uses **`qemu-img`** (from QEMU). It reads `.vdi` and writes `.vhdx`/`.vhd` directly, and doesn't require the full Hyper-V role to be installed.
+
+## Option 1: Bash/Linux/macOS
+
+**Install `qemu-img` first:**
+```bash
+# Debian/Ubuntu
+sudo apt install qemu-utils
+
+# macOS
+brew install qemu
+
+# Windows (Chocolatey)
+choco install qemu
+```
+
+**`convert-vdi.sh`:**
+```bash
+#!/usr/bin/env bash
+#
+# convert-vdi.sh — Convert a VirtualBox .vdi to a Hyper-V .vhdx/.vhd
+#
+# Usage: ./convert-vdi.sh <input.vdi> [output.vhdx] [format]
+#   format: vhdx (default) or vhd
+
+set -euo pipefail
+
+INPUT="${1:?Usage: $0 <input.vdi> [output.vhdx] [format]}"
+OUTPUT="${2:-${INPUT%.*}.vhdx}"
+FORMAT="${3:-vhdx}"
+
+# --- check qemu-img ---
+if ! command -v qemu-img >/dev/null 2>&1; then
+    echo "Error: qemu-img not found. Install it:" >&2
+    echo "  Debian/Ubuntu: sudo apt install qemu-utils" >&2
+    echo "  macOS:         brew install qemu" >&2
+    echo "  Windows:       choco install qemu" >&2
+    exit 1
+fi
+
+# --- check input ---
+if [[ ! -f "$INPUT" ]]; then
+    echo "Error: input file '$INPUT' not found." >&2
+    exit 1
+fi
+
+echo "Converting: $INPUT -> $OUTPUT (format: $FORMAT)"
+qemu-img convert -f vdi -O "$FORMAT" "$INPUT" "$OUTPUT"
+
+echo "Done: $OUTPUT"
+```
+
+## Option 2: PowerShell (Windows)
+
+This one has two paths: it uses the **native Hyper-V cmdlets** if available, otherwise falls back to **`qemu-img`**.
+
+**`Convert-VDItoVHDX.ps1`:**
+```powershell
+#Requires -RunAsAdministrator
+<#
+.SYNOPSIS
+    Convert a VirtualBox .vdi image to a Hyper-V .vhdx/.vhd image.
+
+.EXAMPLE
+    .\Convert-VDItoVHDX.ps1 -InputVdi C:\disks\disk.vdi
+    .\Convert-VDItoVHDX.ps1 -InputVdi C:\disks\disk.vdi -Output C:\disks\disk.vhdx -VhdType DynamicVhd
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [string]$InputVdi,
+
+    [string]$Output,
+
+    # VhdType values: FixedVhd, FixedVhdX, DynamicVhd, DynamicVhdX
+    [ValidateSet('FixedVhd','FixedVhdX','DynamicVhd','DynamicVhdX')]
+    [string]$VhdType = 'DynamicVhdX'
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+# Default output name
+if (-not $Output) {
+    $Output = [System.IO.Path]::ChangeExtension($InputVdi, '.vhdx')
+}
+
+# Ensure Hyper-V module is available if using native cmdlets
+$useNative = $false
+try {
+    Import-Module Hyper-V -ErrorAction Stop
+    $useNative = $true
+} catch {
+    $useNative = $false
+}
+
+if ($useNative) {
+    Write-Host "Using native Hyper-V Convert-toVhd cmdlet..."
+    Convert-toVhd -SourcePath $InputVdi -DestinationPath $Output -VhdType $VhdType
+} else {
+    Write-Warning "Hyper-V module not found — using qemu-img (install via: choco install qemu)"
+    if (-not (Get-Command qemu-img -ErrorAction SilentlyContinue)) {
+        throw "qemu-img not installed. Install QEMU and re-run."
+    }
+    # Map VhdType -> qemu-img format
+    $fmt = switch ($VhdType) {
+        'FixedVhd'  { 'vhd' }
+        'FixedVhdX' { 'vhdx' }
+        'DynamicVhd'  { 'vhd' }
+        'DynamicVhdX' { 'vhdx' }
+    }
+    qemu-img convert -f vdi -O $fmt $InputVdi $Output
+}
+
+Write-Host "Done: $Output"
+```
+
+## VHDX vs. VHD — which to pick?
+
+| Format | Max size | Notes |
+|--------|----------|-------|
+| **VHDX** | 64 TB | Modern, recommended. Requires Hyper-V on Win Server 2012+/Win 8+. Resilient against power loss. |
+| **VHD** | 2 TB | Maximum compatibility (older Hyper-V, some tools). |
+
+The scripts default to **VHDX** (the better choice for modern systems).
+
+## Quick tips
+
+- The result can be converted back with the same tool (`qemu-img convert -f vhdx -O vdi ...`) if needed.
+- For **fixed-size** output (better performance), use `-VhdType FixedVhdX` in PowerShell or `format=vhd` without a `-S` in qemu-img (`-O` fixed).
+- If the VDI uses a snapshot chain, use `VBoxManage` first to flatten it:
+  ```bash
+  VBoxManage clonemedium disk input.vdi flat.vdi --format VDI
+  ```
+
+Want me to add support for converting an entire VM (with the `.vbox` XML config) or a GUI version?

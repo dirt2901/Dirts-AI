@@ -1,0 +1,19 @@
+﻿--- response ---
+ ```bash
+#!/bin/bash
+
+# Check if the virtual box vdi file exists
+if [ -f "/Volumes/VirtualBox VMs/test.vbox" ]; then
+    # Get the vdi file details
+    vhd_path="/Volumes/VirtualBox VMs/test.vbox"
+    vhd_size=$(du -s "$vhd_path" | cut -f1)
+    vhd_type=$(file -b "$vhd_path")
+    vhd_md5=$(md5sum "$vhd_path" | cut -f1)
+    
+    # Create the Hyper-V file from the virtual box vdi
+    vagrant hypervize "$vhd_path" "$vhd_type" "$vhd_md5"
+
+    echo "Hyper-V VDI created successfully."
+else
+    echo "Error: Virtual Box vdi file not found."
+fi

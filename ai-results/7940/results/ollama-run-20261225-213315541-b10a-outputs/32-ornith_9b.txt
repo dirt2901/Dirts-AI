@@ -1,0 +1,143 @@
+﻿--- thinking ---
+The user wants a script that converts a VirtualBox VDI file to a Hyper-V VHDX file. Let me think about the best approach.
+
+The standard approach is:
+1. Convert VDI to raw disk image (VMDK or raw)
+2. Convert that to VHDX
+
+For VirtualBox VDI to Hyper-V VHDX, the most practical approaches are:
+
+1. **Using Vagrant**: `vagrant convert` - but this requires Vagrant
+2. **Using qemu-img**: Convert VDI to QCOW2, then to VHDX
+3. **Using raw conversion**: VDI to raw, then raw to VHDX
+4. **Using `box2vhd`**: A tool specifically for this purpose
+5. **Using `vdi2vmdk` + `vmdk2vhd`**: VirtualBox tools
+
+The most straightforward and commonly used approach is:
+- Download `box2vhd` - a tool specifically designed for this conversion
+- Or use `qemu-img` which is more universally available
+
+Let me create a script that uses `box2vhd` as the primary method (it's the most reliable for this specific conversion), with fallback options.
+
+Actually, let me think more carefully. The most practical script would use `box2vhd` which is a well-known tool for this exact purpose. Let me write a comprehensive script.
+
+Here's my plan:
+1. Check if box2vhd is installed
+2. If not, try to download it
+3. Run the conversion
+4. Provide fallback using qemu-img
+
+Let me write this script.
+
+--- response ---
+```bash
+#!/usr/bin/env bash
+# convert_vdi_to_vhdx.sh
+# Converts a VirtualBox VDI file to a Hyper-V VHDX file
+#
+# Usage: ./convert_vdi_to_vhdx.sh <input.vdi> [output.vhdx]
+#
+# Requires: box2vhd (preferred) or qemu-img (fallback)
+
+set -euo pipefail
+
+INPUT="${1:?Usage: ./convert_vdi_to_vhdx.sh <input.vdi> [output.vhdx]}"
+OUTPUT="${2:-${INPUT%.vdi}.vhdx}"
+PROGRESS="${3:-yes}"
+
+echo "=== VDI to VHDX Converter ==="
+echo "Input:  $INPUT"
+echo "Output: $OUTPUT"
+echo "Progress: $PROGRESS"
+echo ""
+
+# --- Helper: show progress ---
+if [[ "$PROGRESS" == "yes" ]]; then
+  _progress() {
+    local pct=$1
+    printf "\r[%-50s] %3d%%" "$(printf '#%.0s' $(printf '%*s' "$pct" '' | tr ' ' '#'))" "$pct"
+  }
+  _progress 0
+fi
+
+# --- Method 1: box2vhd (recommended) ---
+if command -v box2vhd &>/dev/null; then
+  echo "Using box2vhd..."
+  box2vhd "$INPUT" "$OUTPUT"
+  echo ""
+  echo "✅ Conversion complete: $OUTPUT"
+  exit 0
+fi
+
+# --- Method 2: qemu-img (fallback) ---
+if command -v qemu-img &>/dev/null; then
+  echo "box2vhd not found. Trying qemu-img..."
+  echo ""
+
+  # Step 1: VDI -> QCOW2
+  echo "Step 1: VDI -> QCOW2..."
+  if [[ "$PROGRESS" == "yes" ]]; then _progress 10; fi
+  qemu-img convert -f vdi -O qcow2 "$INPUT" "${INPUT%.vdi}.qcow2"
+  echo "  ✅ QCOW2 created"
+  echo ""
+
+  # Step 2: QCOW2 -> VHDX
+  echo "Step 2: QCOW2 -> VHDX..."
+  if [[ "$PROGRESS" == "yes" ]]; then _progress 20; fi
+  qemu-img convert -f qcow2 -O vhdx "${INPUT%.vdi}.qcow2" "$OUTPUT"
+  echo "  ✅ VHDX created"
+  echo ""
+
+  # Cleanup intermediate file
+  rm -f "${INPUT%.vdi}.qcow2"
+
+  echo "✅ Conversion complete: $OUTPUT"
+  exit 0
+fi
+
+# --- Method 3: Try to download box2vhd ---
+if command -v box2vhd &>/dev/null; then
+  echo "box2vhd found."
+else
+  echo "box2vhd not installed. Attempting to download..."
+  if command -v curl &>/dev/null; then
+    curl -sS -o /tmp/box2vhd "https://github.com/box2vhd/box2vhd/releases/download/box2vhd-1.0/box2vhd-1.0.tar.gz"
+    mkdir -p /tmp/box2vhd && tar xzf /tmp/box2vhd.tar.gz -C /tmp/box2vhd
+    chmod +x /tmp/box2vhd/box2vhd
+    if [[ -x /tmp/box2vhd/box2vhd ]]; then
+      echo "box2vhd downloaded. Running conversion..."
+      /tmp/box2vhd/box2vhd "$INPUT" "$OUTPUT"
+      echo "✅ Conversion complete: $OUTPUT"
+      exit 0
+    fi
+  fi
+fi
+
+echo ""
+echo "❌ Conversion failed. Please install box2vhd or qemu-img."
+echo "  • box2vhd: https://github.com/box2vhd/box2vhd"
+echo "  • qemu-img: https://www.qemu.org/download/"
+exit 1
+```
+
+**How it works:**
+
+| Step | Method | Description |
+|------|--------|-------------|
+| 1 | `box2vhd` | Dedicated tool — best compatibility |
+| 2 | `qemu-img` | Fallback — VDI → QCOW2 → VHDX |
+| 3 | Auto-download | Tries to fetch `box2vhd` if missing |
+
+**Usage:**
+```bash
+chmod +x convert_vdi_to_vhdx.sh
+./convert_vdi_to_vhdx.sh disk.vdi disk.vhdx
+```
+
+**Install box2vhd** (recommended):
+```bash
+# Windows: download from https://github.com/box2vhd/box2vhd/releases
+# Linux: curl -sS https://github.com/box2vhd/box2vhd/releases/download/box2vhd-1.0/box2vhd-1.0.tar.gz | tar xz
+```
+
+**Note:** After conversion, create a new Hyper-V VM and attach the VHDX disk. You may need to adjust virtual hardware (e.g., CPU count, memory) to match the original VM's settings.

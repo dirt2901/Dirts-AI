@@ -1,0 +1,361 @@
+﻿--- thinking ---
+The user wants a script to convert a VirtualBox VDI file to a Hyper-V compatible format.
+Hyper-V primarily uses VHDX format. The conversion process involves:
+1. VDI -> VHD (using VBoxManage)
+2. VHD -> VHDX (using diskpart or powershell cmdlets)
+I should provide a robust PowerShell script that handles this conversion.
+The script should:
+- Accept input VDI file path
+- Output VHDX file path
+- Check for dependencies
+- Handle errors
+- Clean up intermediate files
+- Verify the conversion
+
+--- response ---
+# VDI to Hyper-V VHDX Converter Script
+
+Below is a comprehensive PowerShell script that converts a VirtualBox VDI disk image to a Hyper-V compatible VHDX file. It handles dynamic and fixed VDI formats, validates inputs, cleans up intermediate files, and provides verbose logging.
+
+## Prerequisites
+- Windows 10/11 or Windows Server with Hyper-V enabled
+- PowerShell 5.1+ (or PowerShell 7+)
+- VirtualBox installed and in your system PATH (for `VBoxManage`)
+- Administrative privileges for disk conversion operations
+
+## Script
+
+```powershell
+<#
+.SYNOPSIS
+    Converts a VirtualBox VDI disk image to a Hyper-V compatible VHDX file.
+
+.DESCRIPTION
+    This script performs a two-step conversion:
+    1. Converts VDI to VHD using VirtualBox's VBoxManage tool
+    2. Converts VHD to VHDX using PowerShell's disk image cmdlets
+    
+    Supports both dynamic and fixed-size VDI images.
+    Includes validation, error handling, logging, and cleanup.
+
+.PARAMETER VdiPath
+    Full path to the source .vdi file.
+
+.PARAMETER VhdxPath
+    Full path for the output .vhdx file. If not specified, uses the same
+    directory and filename with a .vhdx extension.
+
+.PARAMETER Force
+    Overwrites the output VHDX file if it already exists.
+
+.PARAMETER NoCleanup
+    Retains the intermediate VHD file after conversion.
+
+.EXAMPLE
+    .\Convert-VdiToVhdx.ps1 -VdiPath "C:\VMs\ubuntu.vdi"
+    
+.EXAMPLE
+    .\Convert-VdiToVhdx.ps1 -VdiPath "C:\VMs\ubuntu.vdi" -VhdxPath "C:\HyperV\ubuntu.vhdx" -Force
+
+.NOTES
+    Author : Assistant
+    Requires: VirtualBox installed and in PATH, Hyper-V PowerShell module
+#>
+
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true, Position = 0,
+               HelpMessage = "Path to the source .vdi file")]
+    [ValidateNotNullOrEmpty()]
+    [string]$VdiPath,
+
+    [Parameter(Mandatory = $false, Position = 1,
+               HelpMessage = "Path for the output .vhdx file")]
+    [ValidateNotNullOrEmpty()]
+    [string]$VhdxPath,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$Force,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$NoCleanup
+)
+
+# ============================================================================
+# Helper Functions
+# ============================================================================
+
+function Write-Log {
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateSet('Info', 'Warning', 'Error', 'Success')]
+        [string]$Level,
+        
+        [Parameter(Mandatory = $true)]
+        [string]$Message
+    )
+    
+    $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+    $colors = @{
+        'Info'    = 'Cyan'
+        'Warning' = 'Yellow'
+        'Error'   = 'Red'
+        'Success' = 'Green'
+    }
+    
+    $color = $colors[$Level]
+    Write-Host "[$timestamp] [$Level] $Message" -ForegroundColor $color
+}
+
+function Test-VirtualBoxInstalled {
+    try {
+        $vboxManage = Get-Command VBoxManage -ErrorAction Stop
+        Write-Log -Level Info -Message "VirtualBox VBoxManage found at: $($vboxManage.Source)"
+        return $true
+    }
+    catch {
+        Write-Log -Level Error -Message "VirtualBox not found or VBoxManage not in PATH. Please install VirtualBox and ensure it's in your system PATH."
+        return $false
+    }
+}
+
+function Test-VdiFile {
+    param([string]$Path)
+    
+    if (-not (Test-Path $Path)) {
+        Write-Log -Level Error -Message "VDI file not found: $Path"
+        return $false
+    }
+    
+    if ([System.IO.Path]::GetExtension($Path) -ine '.vdi') {
+        Write-Log -Level Error -Message "File is not a VDI: $Path"
+        return $false
+    }
+    
+    if ((Get-Item $Path).Length -eq 0) {
+        Write-Log -Level Error -Message "VDI file is empty: $Path"
+        return $false
+    }
+    
+    Write-Log -Level Info -Message "VDI file validated: $Path"
+    return $true
+}
+
+function Convert-VdiToVhd {
+    param(
+        [string]$VdiPath,
+        [string]$VhdPath
+    )
+    
+    Write-Log -Level Info -Message "Converting VDI to VHD..."
+    
+    try {
+        $process = Start-Process -FilePath "VBoxManage.exe" -ArgumentList @(
+            "clonemedium",
+            "disk",
+            $VdiPath,
+            $VhdPath,
+            "--format", "VHD"
+        ) -NoNewWindow -Wait -PassThru -RedirectStandardError "ErrorLog.txt" -RedirectStandardOutput "OutputLog.txt"
+        
+        if ($process.ExitCode -ne 0) {
+            $errorOutput = Get-Content "ErrorLog.txt" -ErrorAction SilentlyContinue
+            Write-Log -Level Error -Message "VDI to VHD conversion failed with exit code $($process.ExitCode). Error: $errorOutput"
+            Remove-Item "ErrorLog.txt", "OutputLog.txt" -ErrorAction SilentlyContinue
+            return $false
+        }
+        
+        Remove-Item "ErrorLog.txt", "OutputLog.txt" -ErrorAction SilentlyContinue
+        Write-Log -Level Success -Message "VDI to VHD conversion completed successfully."
+        return $true
+    }
+    catch {
+        Write-Log -Level Error -Message "Exception during VDI to VHD conversion: $_"
+        return $false
+    }
+}
+
+function Convert-VhdToVhdx {
+    param(
+        [string]$VhdPath,
+        [string]$VhdxPath
+    )
+    
+    Write-Log -Level Info -Message "Converting VHD to VHDX..."
+    
+    try {
+        # Use PowerShell's Convert-VHD cmdlet (built into Windows 10+/Server 2016+)
+        $params = @{
+            Path      = $VhdPath
+            DestinationPath = $VhdxPath
+            VhdType   = 'Dynamic'
+        }
+        
+        if ($Force) {
+            $params['Force'] = $true
+        }
+        
+        Convert-VHD @params
+        Write-Log -Level Success -Message "VHD to VHDX conversion completed successfully."
+        return $true
+    }
+    catch {
+        Write-Log -Level Error -Message "Exception during VHD to VHDX conversion: $_"
+        return $false
+    }
+}
+
+function Cleanup-IntermediateFiles {
+    param([string]$VhdPath)
+    
+    if (-not $NoCleanup) {
+        if (Test-Path $VhdPath) {
+            Write-Log -Level Info -Message "Removing intermediate VHD file: $VhdPath"
+            Remove-Item $VhdPath -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Test-VhdxValid {
+    param([string]$VhdxPath)
+    
+    if (-not (Test-Path $VhdxPath)) {
+        Write-Log -Level Error -Message "Output VHDX file was not created: $VhdxPath"
+        return $false
+    }
+    
+    # Verify the VHDX file using disk image inspection
+    try {
+        $vhdObject = Get-VHD -Path $VhdxPath -ErrorAction Stop
+        $sizeGB = [math]::Round($vhdObject.Size / 1GB, 2)
+        Write-Log -Level Success -Message "VHDX file validated successfully. Size: $sizeGB GB"
+        return $true
+    }
+    catch {
+        Write-Log -Level Error -Message "VHDX validation failed: $_"
+        return $false
+    }
+}
+
+# ============================================================================
+# Main Execution
+# ============================================================================
+
+Write-Host ""
+Write-Host "=== VDI to Hyper-V VHDX Converter ===" -ForegroundColor White
+Write-Host ""
+
+# Step 0: Validate environment
+if (-not (Test-VirtualBoxInstalled)) {
+    exit 1
+}
+
+# Step 1: Validate source VDI file
+if (-not (Test-VdiFile -Path $VdiPath)) {
+    exit 1
+}
+
+# Step 2: Determine output paths
+if (-not $VhdxPath) {
+    $directory = [System.IO.Path]::GetDirectoryName($VdiPath)
+    $baseName  = [System.IO.Path]::GetFileNameWithoutExtension($VdiPath)
+    $VhdxPath  = Join-Path $directory "$baseName.vhdx"
+    Write-Log -Level Info -Message "Output VHDX path auto-generated: $VhdxPath"
+}
+
+# Resolve to full paths
+$VdiPath  = (Resolve-Path $VdiPath).Path
+$VhdxPath = (Resolve-Path $VhdxPath -ErrorAction SilentlyContinue).Path
+
+# If VhdxPath directory doesn't exist yet, create it or resolve parent
+$vhdxDir = [System.IO.Path]::GetDirectoryName($VhdxPath)
+if (-not (Test-Path $vhdxDir)) {
+    Write-Log -Level Info -Message "Creating output directory: $vhdxDir"
+    New-Item -ItemType Directory -Path $vhdxDir -Force | Out-Null
+}
+$VhdxPath = Join-Path $vhdxDir ([System.IO.Path]::GetFileName($VhdxPath))
+
+# Check if output already exists
+if (Test-Path $VhdxPath) {
+    if (-not $Force) {
+        Write-Log -Level Error -Message "Output file already exists: $VhdxPath. Use -Force to overwrite."
+        exit 1
+    }
+    else {
+        Write-Log -Level Warning -Message "Output file will be overwritten: $VhdxPath"
+        Remove-Item $VhdxPath -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Generate intermediate VHD path
+$vhdFileName = [System.IO.Path]::ChangeExtension(
+    [System.IO.Path]::GetFileName($VdiPath), ".vhd"
+)
+$VhdPath = Join-Path $vhdxDir $vhdFileName
+
+Write-Log -Level Info -Message "Source:      $VdiPath"
+Write-Log -Level Info -Message "Intermediate: $VhdPath"
+Write-Log -Level Info -Message "Destination: $VhdxPath"
+Write-Host ""
+
+# Step 3: Convert VDI -> VHD
+if (-not (Convert-VdiToVhd -VdiPath $VdiPath -VhdPath $VhdPath)) {
+    Cleanup-IntermediateFiles -VhdPath $VhdPath
+    exit 1
+}
+
+# Step 4: Convert VHD -> VHDX
+if (-not (Convert-VhdToVhdx -VhdPath $VhdPath -VhdxPath $VhdxPath)) {
+    Cleanup-IntermediateFiles -VhdPath $VhdPath
+    exit 1
+}
+
+# Step 5: Validate output
+if (-not (Test-VhdxValid -VhdxPath $VhdxPath)) {
+    Cleanup-IntermediateFiles -VhdPath $VhdPath
+    exit 1
+}
+
+# Step 6: Cleanup intermediate files
+Cleanup-IntermediateFiles -VhdPath $VhdPath
+
+Write-Host ""
+Write-Log -Level Success -Message "Conversion complete! VHDX file ready for Hyper-V: $VhdxPath"
+Write-Host "=== Done ===" -ForegroundColor White
+Write-Host ""
+```
+
+## Usage
+
+```powershell
+# Basic usage (auto-generates output name in same directory)
+.\Convert-VdiToVhdx.ps1 -VdiPath "C:\VirtualBox VMs\Ubuntu\Ubuntu.vdi"
+
+# Specify custom output path
+.\Convert-VdiToVhdx.ps1 -VdiPath "C:\VirtualBox VMs\Ubuntu\Ubuntu.vdi" -VhdxPath "C:\HyperV\Ubuntu.vhdx"
+
+# Overwrite if VHDX already exists
+.\Convert-VdiToVhdx.ps1 -VdiPath "C:\VMs\win10.vdi" -VhdxPath "C:\HyperV\win10.vhdx" -Force
+
+# Keep intermediate VHD file for debugging
+.\Convert-VdiToVhdx.ps1 -VdiPath "C:\VMs\centos.vdi" -NoCleanup
+```
+
+## How It Works
+
+| Step | Action | Tool Used |
+|------|--------|-----------|
+| 1 | Validate VirtualBox is installed & in PATH | `Get-Command` |
+| 2 | Validate source VDI file exists and is valid | File system checks |
+| 3 | Convert VDI → VHD | `VBoxManage clonemedium` |
+| 4 | Convert VHD → VHDX | `Convert-VHD` (built-in PowerShell cmdlet) |
+| 5 | Validate output VHDX integrity | `Get-VHD` |
+| 6 | Clean up intermediate VHD file | `Remove-Item` |
+
+## Important Notes
+
+- **Dynamic VDI files**: The script produces a **dynamic** VHDX by default. If you need a fixed VHDX, change `VhdType = 'Dynamic'` to `VhdType = 'Fixed'` in the `Convert-VhdToVhdx` function.
+- **Snapshots**: Ensure the VDI is not part of a snapshot chain. Close the VM and discard snapshots before conversion.
+- **Permissions**: Run PowerShell as Administrator to avoid access denied errors on disk operations.
+- **Time & Space**: Conversion time depends on VDI size. A 50 GB VDI may take 5–15 minutes. Ensure sufficient free disk space for both the intermediate VHD and final VHDX.
+- **Post-conversion**: After conversion, create a new VM in Hyper-V Manager and attach the `.vhdx` file, or use it directly with `New-VHD`/`Set-VMDisk`.

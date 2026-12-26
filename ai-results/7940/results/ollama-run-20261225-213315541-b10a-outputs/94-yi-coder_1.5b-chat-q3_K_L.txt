@@ -1,0 +1,26 @@
+﻿--- response ---
+Here's a script that converts a VirtualBox VDI image file to a Hyper-V file. The script assumes that you're using a Ubuntu server and that you have the 'vbox2img' and 'dd' commands in your path. 
+
+```bash
+#!/bin/bash
+# Check if there's an argument.
+if [ "$#" -ne 2 ]
+then
+    echo "Usage: $0 <src_image> <dst_image>"
+    exit 1
+fi
+
+src_image=$1
+dst_image=$2
+
+# Convert VDI image to RAW image.
+vbox2img --src $src_image --dst $dst_image --type raw
+
+# Resize RAW image to Hyper-V format.
+dd if=$dst_image of=$dst_image.new bs=1M count=3072
+mv $dst_image.new $dst_image
+```
+
+To run the script, you will need to replace `<src_image>` and `<dst_image>` with your own VirtualBox VDI image and the destination image, respectively.
+
+Note: This script will only work if you're converting from a VirtualBox VDI image to a Hyper-V image. Converting from a Hyper-V image to a VDI image would require the use of 'qemu-img', which is not directly available on a Ubuntu server.

@@ -1,0 +1,45 @@
+﻿--- response ---
+Here's a simple script using Python and the `hv_convert` library:
+
+```python
+import hv_convert
+import argparse
+
+def convert_vdi_to_vhdx(vdi_path):
+    try:
+        vdi_path = pathlib.Path(vdi_path)
+        if not vdi_path.is_dir():
+            raise Exception("Invalid directory path")
+
+        if not vdi_path.exists():
+            raise Exception(f"Invalid vdi path: {vdi_path}")
+
+        hv_convert.convert_vdi(vdi_path, 'vhdx')
+        return None
+
+    except Exception as e:
+        print(f"Error converting {vdi_path}: {e}")
+        return None
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Converts a VirtualBox VDI file to a Hyper-V VHX file.")
+    parser.add_argument("vdi_path", type=str, help="Path to the virtual machine (VDI) file")
+    args = parser.parse_args()
+
+    if not args.vdi_path.is_dir():
+        print("Invalid directory path")
+        return
+
+    try:
+        convert_vdi_to_vhdx(args.vdi_path)
+    except Exception as e:
+        print(f"Error: {e}")
+```
+
+This script works as follows:
+
+- First, it takes the path to the VDI file and checks if it's a directory. If it's not, an exception is raised.
+- Then, it uses `hv_convert.convert_vdi` to convert the VDI file to a VHX file.
+- Finally, it prints the result of the conversion.
+
+Please note that this script assumes you have the `hv_convert` library installed, which is included in the Hugging Face package. If you don't have it, you can install it using `pip install hv-convert`.
