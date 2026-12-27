@@ -149,3 +149,13 @@ time; progress lines are console output only and never change the CSV columns.
 Line endings matter: `.bat` files must stay CRLF. The repository's
 `.gitattributes` enforces that (`*.bat text eol=crlf`), so a clone on any platform
 checks them out correctly.
+
+## Execution-required tests
+
+Tests that require compiling, code generation, programming-language translation,
+or any other requirement for running programs that are not allowed to run on the
+host do not run on the local machine and are not graded by reading the text. On
+Windows 11, use `grade-vm-testing.bat` (Hyper-V VMs: Windows 11, Linux, GhostBSD);
+on Linux/macOS hosts, route those tests to the Windows 11 VM grading workflow
+instead of compiling or executing generated programs on the host. See
+[`../grade-vm-testing.README.md`](../grade-vm-testing.README.md).

@@ -86,3 +86,12 @@ prompt to the runner instead:
 python3 ollama-bench.py --list-file models-tiny.txt --prompt "Say ok" --yes
 echo $?   # 0 only if every model ran, every row was written, every unload verified
 ```
+
+## Execution-required tests
+
+Tests that require compiling, code generation, programming-language translation,
+or any other requirement for running programs that are not allowed to run on the
+host must not run on Linux either. Use the portable benchmark scripts only for
+allowed prompt runs and route execution-required tests to the Windows 11
+`grade-vm-testing` workflow (Hyper-V guests: Windows 11, Linux, GhostBSD; no macOS
+Hyper-V guest). See [`../grade-vm-testing.README.md`](../grade-vm-testing.README.md).

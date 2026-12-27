@@ -89,3 +89,13 @@ caffeinate -i bash enter-prompt-large-models-spreadsheet-unload.mac
 ## Line endings
 
 `.mac` files must stay LF, like `.sh`. `.gitattributes` pins `*.mac text eol=lf`.
+
+## Execution-required tests
+
+Tests that require compiling, code generation, programming-language translation,
+or any other requirement for running programs that are not allowed to run on the
+host must not run on macOS either. Use the portable benchmark scripts only for
+allowed prompt runs and route execution-required tests to the Windows 11
+`grade-vm-testing` workflow (Hyper-V guests: Windows 11, Linux, GhostBSD; macOS
+guests are not supported on Hyper-V). See
+[`../grade-vm-testing.README.md`](../grade-vm-testing.README.md).

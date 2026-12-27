@@ -15,6 +15,7 @@ does in order, how to run it, and what it refuses to do.
 | [outputs.md](outputs.md) | the four files a run writes, all 29 CSV columns, exit codes |
 | [safety.md](safety.md) | every guarantee, where it is enforced, and how it was tested |
 | [evaluate-results.md](evaluate-results.md) | `evaluate-results.py`: pick an ungraded run, prepare it for grading, validate and report the scores |
+| [grade-vm-testing.README.md](../grade-vm-testing.README.md) | `grade-vm-testing`: VM execution testing for tests that require compiling, code generation, translation, or running programs off the host (Windows 11 Hyper-V hosts; Win11/Linux/GhostBSD guests) |
 
 ## The shape of the set
 

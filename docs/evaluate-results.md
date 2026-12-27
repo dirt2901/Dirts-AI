@@ -172,11 +172,27 @@ so you always know where you are.
 
 Some tasks cannot be judged by reading an answer. Building a compiler in gforth is
 the example: whether the code works is a question for a compiler and a test harness,
-not for a reader. Those runs are **deferred** rather than scored on a text skim.
+not for a reader. These are **not** left as deferred text grades anymore: they are
+handled by the VM execution workflow below.
 
-`eval-skip.txt` holds one substring per line, matched case-insensitively against the
-run's path **and** its prompt text (the prompt matters: the gforth run's folder name
-says nothing about gforth). Comments start with `#`.
+Tests that require **compiling, code generation, programming-language translation, or
+any other requirement for running programs that are not allowed to run on the host**
+must use **`grade-vm-testing`** (see
+[`grade-vm-testing.README.md`](../grade-vm-testing.README.md)):
+
+- **Windows 11 host:** `grade-vm-testing.bat` starts an HTTP endpoint, snapshots and
+  boots the Win11, Linux and GhostBSD Hyper-V VMs, pauses for VMConnect login, runs
+  the selected tests via the short bootstrap command, polls each uploaded result,
+  saves it, reverts the VM snapshots, and writes pass/fail smoke grades (pass = 75,
+  fail = 50) plus workflow refresh.
+- **Linux / macOS hosts:** do not run generated code on the host; use the portable
+  benchmark scripts only for allowed prompt runs and route execution-required tests
+  to the Windows 11 `grade-vm-testing` workflow (no macOS Hyper-V guest is present).
+
+`eval-skip.txt` remains for other runs that cannot be text-graded; it should not be
+used as a substitute for running execution-required tests in the VM workflow.
+It holds one substring per line, matched case-insensitively against the
+run's path **and** its prompt text. Comments start with `#`.
 
 A deferred run:
 
@@ -185,8 +201,6 @@ A deferred run:
 - shows as `deferred (skip pattern: ...)` in `--status`,
 - is never touched by `--mark-ungradable`, and
 - is refused by prepare with exit 1 unless `--force` is given.
-
-Delete the line when you have a better way to test those tasks.
 
 ## What it refuses to do
 

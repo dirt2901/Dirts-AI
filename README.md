@@ -22,7 +22,9 @@ packs, reviewed grades, and reports.
 | --- | --- |
 | `evaluate-results.py` + `.bat` / `.sh` / `.mac` | Pick an ungraded run, prepare a blind pack, review grades, validate, and generate a report |
 | `docs/evaluate-results.md` | Full grading guide: run folder layout, commands, files written, grading scale, exit codes |
-| `eval-skip.txt` | Run-folder substrings deferred from grading (for example gforth/compiler runs) |
+| `eval-skip.txt` | Optional run-folder substrings to leave out of text grading; execution-required tests go to `grade-vm-testing` instead |
+| `grade-vm-testing.ps1` / `.bat` + `grade-vm-testing.README.md` | VM execution testing workflow for tests that must compile/generate/translate/run programs off the host; snapshots, VMConnect login pauses, HTTP bootstrap, result polling, 75/50 smoke grades, workflow refresh |
+| `step-1.bat` ... `step-5.bat`, `step-3-server.py`, `step-5-build.ps1`, `test-vm-grading.*`, `verify-steps-1-5.*`, `cleanup-step6.*` | VM test setup, debug, verification, and cleanup helpers; plan in `2026-12-26-gforth-compiler-vm-test-plan.md` |
 | `enter-prompt-*.ps1` / `.bat`, `ollama-bench.py`, tier launchers | The hardened benchmark runners (`docs/README.md` explains every runner file) |
 | `get-ollama-models`, `ollama-clean-models`, `ollama-dont-have`, `ollama-sorted`, `pull-ollama-models`, `update-model-lists`, `verify-ollama-models`, `remove-model-bloat`, `trim-models`, `get-updates` | Model catalog, pull, verify, prune, and monthly update helpers (each with platform launchers) |
 | `docs/` | Runner documentation plus `evaluate-results.md` |
@@ -67,6 +69,29 @@ python3 evaluate-results.py --run "<run folder>" --check --report
 Windows launchers are `evaluate-results.bat`; Linux/macOS use `.sh` or `.mac`.
 See [`docs/evaluate-results.md`](docs/evaluate-results.md) for the full command
 list, file formats, grading scale, deferred runs, and exit codes.
+
+## Execution-required tests (`grade-vm-testing`)
+
+Any benchmark test that requires **compiling, code generation, programming-language
+translation, or any other requirement for running programs that are not allowed to
+run on the host** must use the VM execution testing workflow (`grade-vm-testing`),
+not host execution and not deferred text grading via `eval-skip.txt`.
+
+- **Windows 11 host:** run `grade-vm-testing.bat` (or
+  `powershell -NoProfile -ExecutionPolicy Bypass -File grade-vm-testing.ps1 -Mode Run`).
+  It discovers the Default Switch host IP, starts the restricted `step-3-server.py`
+  HTTP endpoint, snapshots and boots the `Win11`, `Linux` and `GhostBSD` Hyper-V
+  VMs, pauses for VMConnect login, injects only the short Step-4 bootstrap command
+  (`boot.ps1` / `boot.sh`), polls each per-test upload, saves results, reverts
+  snapshots, and replaces deferred grades (pass = 75 / partial, fail = 50 /
+  incorrect). VM tests have a per-VM timeout (`-VmRunTimeoutSec`, default 7200 s).
+- **Linux and macOS hosts:** do not compile, code-generate, translate, or run
+  generated programs on the host. The portable benchmark scripts remain for
+  allowed ordinary prompt runs; route execution-required tests to the Windows 11
+  `grade-vm-testing` workflow. The current Hyper-V guest set is Windows 11, Linux
+  and GhostBSD; Hyper-V cannot host macOS guests.
+- See [`grade-vm-testing.README.md`](grade-vm-testing.README.md) for the full VM
+  workflow, debug/verification helpers, and cleanup steps.
 
 ## Requirements
 
