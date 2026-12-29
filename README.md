@@ -32,6 +32,28 @@ forward flags to the Python runner. The launchers only start the runner; the
 prompt is read by the runner and sent as a JSON body, so shell metacharacters in
 typed text are never interpreted by a shell.
 
+## Install
+
+Run the installer from this branch (or from the portable copy):
+
+Windows:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Linux/macOS:
+
+```bash
+bash install.sh
+```
+
+The installer downloads the `ai-tester` branch from GitHub, checks for Python
+3.7+ and Ollama, asks permission before installing any missing dependency and
+before downloading or updating files, and installs into `~/ai-tester` by
+default. See [`INSTALL.md`](INSTALL.md) for options and the dependency prompts.
+Git is not required.
+
 ## Benchmark runners
 
 Run one prompt across a list of local [Ollama](https://ollama.com) models, one at
