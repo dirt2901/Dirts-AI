@@ -68,6 +68,8 @@ try {
     $result.installed = (Test-Path -LiteralPath (Join-Path $installDir 'install.json')) -and (Test-Path -LiteralPath (Join-Path $installDir 'niah.bat'))
     if ($result.installed) {
         try {
+            # Simulate a new terminal: the installer may have just updated PATH.
+            $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
             $batFinal = Join-Path $installDir 'niah.bat'
             $pc = & cmd.exe /c "`"$batFinal`" --version" 2>&1
             $pcText = (($pc | Out-String).Trim() -replace "\r?\n", ' | ')
