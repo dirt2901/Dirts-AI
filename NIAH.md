@@ -5,6 +5,24 @@ recommendation for each one, and asks before applying an automatic fix. Every
 automatic fix is first rehearsed in a temporary folder named `niah`. If that
 rehearsal fails, the real system is not touched.
 
+## Install
+
+Run the platform installer; it pulls NIAH from the GitHub `niah` branch,
+checks dependencies, and asks permission before installing any missing
+program (Python 3.7+ is required; `smartctl` is optional). See
+[`INSTALL.md`](INSTALL.md).
+
+```bat
+install.cmd
+```
+
+Linux / macOS:
+
+```bash
+bash install.sh
+bash install.mac
+```
+
 ## Quick start
 
 ```bat
