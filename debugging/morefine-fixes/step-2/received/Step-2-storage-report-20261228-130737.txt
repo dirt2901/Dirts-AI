@@ -1,0 +1,130 @@
+﻿STEP 2 - Morefine storage checks (NVMe / stornvme / PCIe ASPM)
+Generated        : 2026-12-28 13:07:37 -06:00
+Computer / User  : RYZEN-365 / dirt
+Running as admin : True
+
+==============================================================================
+== 1. SYSTEM / BIOS
+==============================================================================
+Computer : Win Element / M900
+Windows  : Microsoft Windows 11 Pro build 26300 | last boot 12/25/2026 11:26:09 | uptime 3.01:41:28
+BIOS     : American Megatrends International, LLC. | GPT.4xx.NPB020.V107.P8C1M0C15.02.Morefine | release 2026-09-14
+Board    : Win Element Default string rev V10
+BIOS check: current Morefine BIOS is dated 2026-09-14 (GPT.4xx.NPB020.V107.P8C1M0C15.02.Morefine). Check Morefine support for a newer BIOS/EC; if newer, download and flash per their instructions. In BIOS set defaults and look for PCIe ASPM / power-saving options for M.2/NVMe and disable them.
+
+==============================================================================
+== 2. STORAGE DEVICES / FIRMWARE / HEALTH
+==============================================================================
+Win32_DiskDrive:
+
+Index Model                                 FirmwareRevision InterfaceType SizeGB Status PNPDeviceID                                                 
+----- -----                                 ---------------- ------------- ------ ------ -----------                                                 
+    1 Seagate FireCuda 520 SSD ZP500GM30002 STNSC014         SCSI           465.8 OK     SCSI\DISK&VEN_NVME&PROD_SEAGATE_FIRECUDA\5&31A1C529&0&000000
+    0 NX-2TB 2280                           GTd74529         SCSI          1907.7 OK     SCSI\DISK&VEN_NVME&PROD_NX-2TB_2280\5&A67D952&0&000000
+
+Get-PhysicalDisk:
+
+DeviceId FriendlyName                          SerialNumber                             MediaType BusType HealthStatus OperationalStatus SizeGB
+-------- ------------                          ------------                             --------- ------- ------------ ----------------- ------
+1        Seagate FireCuda 520 SSD ZP500GM30002 0024_CF01_4C00_1F62.                     SSD       NVMe    Healthy      OK                 465.8
+0        NX-2TB 2280                           0000_0000_0000_0000_0C82_D504_6900_0022. SSD       NVMe    Healthy      OK                1907.7
+
+Firmware information (Get-StorageFirmwareInformation):
+
+Disk                                  FirmwareInDevice FirmwareOnDisk UpdateSupported UpdateEnabled
+----                                  ---------------- -------------- --------------- -------------
+Seagate FireCuda 520 SSD ZP500GM30002                                                              
+NX-2TB 2280
+
+Storage reliability counters:
+
+Disk                                  TempC TempMaxC PowerOnHours Wear ReadErrors ReadUncorrected WriteErrors WriteUncorrected StartStops
+----                                  ----- -------- ------------ ---- ---------- --------------- ----------- ---------------- ----------
+Seagate FireCuda 520 SSD ZP500GM30002    44       90                 0                                                                   
+NX-2TB 2280                              43       90                 0
+
+Volumes:
+
+DriveLetter FileSystemLabel FileSystem HealthStatus SizeGB FreeGB
+----------- --------------- ---------- ------------ ------ ------
+          C                 NTFS       Healthy       464.7  259.5
+
+==============================================================================
+== 3. NVMe CONTROLLER / PCIe LINK
+==============================================================================
+
+Device                          InstanceId                                                     Status CurrentLinkSpeed     MaxLinkSpeed         CurrentLinkWidth MaxLinkWidth
+------                          ----------                                                     ------ ----------------     ------------         ---------------- ------------
+Standard NVM Express Controller PCI\VEN_1BB1&DEV_5016&SUBSYS_50161BB1&REV_01\4&37B1813C&0&001A OK     16.0 GT/s (Gen4) [4] 16.0 GT/s (Gen4) [4] x4 [4]           x4 [4]      
+Standard NVM Express Controller PCI\VEN_1E4B&DEV_1202&SUBSYS_12021E4B&REV_01\4&C1676EC&0&0011  OK     8.0 GT/s (Gen3) [3]  8.0 GT/s (Gen3) [3]  x4 [4]           x4 [4]
+
+Storage-class signed drivers:
+
+DeviceName                          DriverProviderName DriverVersion   DriverDate InfName      
+----------                          ------------------ -------------   ---------- -------      
+Microsoft Storage Spaces Controller Microsoft          10.0.26100.9444 2006-06-20 spaceport.inf
+Standard NVM Express Controller     Microsoft          10.0.26100.9278 2006-06-20 stornvme.inf 
+Standard NVM Express Controller     Microsoft          10.0.26100.9278 2006-06-20 stornvme.inf
+
+==============================================================================
+== 4. POWER SETTINGS (PCIe ASPM / disk timeout)
+==============================================================================
+Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)
+
+PCI Express Link State Power Management (ASPM) - current power plan:
+  AC: 2 (Maximum power savings)
+  DC: 2 (Maximum power savings)
+Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)
+  GUID Alias: SCHEME_BALANCED
+  Subgroup GUID: 501a4d13-42af-4429-9fd1-a8218c268e20  (PCI Express)
+    GUID Alias: SUB_PCIEXPRESS
+    Power Setting GUID: ee12f906-d277-404b-b6da-e5fa1a576df5  (Link State Power Management)
+      GUID Alias: ASPM
+      Possible Setting Index: 000
+      Possible Setting Friendly Name: Off
+      Possible Setting Index: 001
+      Possible Setting Friendly Name: Moderate power savings
+      Possible Setting Index: 002
+      Possible Setting Friendly Name: Maximum power savings
+    Current AC Power Setting Index: 0x00000002
+    Current DC Power Setting Index: 0x00000002
+
+Disk idle power setting:
+Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)
+  GUID Alias: SCHEME_BALANCED
+  Subgroup GUID: 0012ee47-9041-4b5d-9b77-535fba8b1442  (Hard disk)
+    GUID Alias: SUB_DISK
+    Power Setting GUID: 6738e2c4-e8a5-4a42-b16a-e040e769756e  (Turn off hard disk after)
+      GUID Alias: DISKIDLE
+      Minimum Possible Setting: 0x00000000
+      Maximum Possible Setting: 0xffffffff
+      Possible Settings increment: 0x00000001
+      Possible Settings units: Seconds
+    Current AC Power Setting Index: 0x00000000
+    Current DC Power Setting Index: 0x00000000
+
+ASPM CHANGE APPLIED (owner approved in console): set AC and DC ASPM = 0 (Off).
+  after: AC=0 (Off), DC=0 (Off)
+To revert later: powercfg /setacvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 1 ; powercfg /setdcvalueindex SCHEME_CURRENT SUB_PCIEXPRESS ASPM 1 ; powercfg /setactive SCHEME_CURRENT
+
+==============================================================================
+== 5. CURRENT RESET / CRASH COUNTS (System log)
+==============================================================================
+stornvme Event 129 resets ("Reset to device, \Device\RaidPort0, was issued."):
+  total: 0
+  last 24h: 0 | last 7d: 0
+
+BugCheck 1001 events (last 90 days):
+  count: 0
+
+Minidump files:
+(none)
+
+==============================================================================
+== 6. MANUAL STEPS NOT DONE BY THIS SCRIPT
+==============================================================================
+1) Reseat the NX-2TB 2280 NVMe drive (power off, unplug, ESD safe, remove/reinsert, screw down) and/or swap M.2 slots to test slot vs drive.
+2) Check Morefine support for BIOS newer than 2026-09-14 and NX-2TB/NVMe firmware; flash/update if available. Load BIOS defaults and disable PCIe/NVMe ASPM or power saving options in BIOS.
+3) After each change, reboot, use the PC, then re-run this script (or check Event 129). If resets continue, do the Step 3 isolation test (see Z:\step-3).
+
+Report saved: C:\Users\dirt\Documents\step-2\Step-2-storage-report-20261228-130737.txt

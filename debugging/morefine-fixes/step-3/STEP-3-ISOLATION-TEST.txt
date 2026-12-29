@@ -1,0 +1,118 @@
+STEP 3 - HOW TO CHECK WHETHER THE NX-2TB DRIVE IS THE CULPRIT (ISOLATION TEST)
+================================================================================
+
+GOAL
+----
+Find out whether the 0x133 crashes + "stornvme Event 129" resets follow the NX-2TB 2280 NVMe drive
+or continue on another drive. WinDbg already attributed the 12/13 and 12/20 crashes to
+stornvme!ControllerReset, and the log has 120 stornvme 129 resets (12/4 - 12/24).
+
+IMPORTANT BEFORE YOU START
+--------------------------
+1. Your backup (step 1) is done. Keep it; do not test on your only copy of data.
+2. The Seagate FireCuda 520 (D:) is ONLY 465.8 GB and currently holds ~272 GB of backups
+   (194 GB free). The C: drive on the NX-2TB has ~1.63 TB used (1906.6 GB size, ~280 GB free).
+   => You CANNOT clone C: onto the FireCuda as-is. You can only use the FireCuda for a fresh
+      Windows test install AFTER backing up everything on D: that you want to keep.
+3. Simplest test that does not touch the NX-2TB data: install a fresh Windows 11 on a
+   known-good test drive (the FireCuda after backing up D:, or a spare/new NVMe). Disconnect
+   the NX-2TB completely during the test. The test Windows does not need all your apps.
+4. If Windows is encrypted (BitLocker/Device encryption), save the recovery key or suspend
+   encryption before changing drives. Check with:  manage-bde -status
+5. Have a Windows 11 install USB ready (8 GB+) if you choose the fresh-install test. For the
+   Morefine M900 use the official Windows 11 64-bit ISO/Media Creation Tool.
+6. Label the NX-2TB drive before removing it, and work with power off/unplugged + ESD care.
+
+CHOOSE ONE TEST METHOD
+----------------------
+
+METHOD A (recommended, no new drive purchase) - fresh Windows on a known-good test drive
+--------------------------------------------------------------------------------------------
+1. Back up anything important from D: (FireCuda) to your backup location; you will wipe D:.
+2. Shut down, unplug power, open the case.
+3. Remove/disconnect the NX-2TB 2280 NVMe from its M.2 slot (keep it safely anti-static bagged).
+   Leave the Seagate FireCuda 520 in its slot.
+4. Install fresh Windows 11 onto the FireCuda 520 from the USB. Quick setup is fine.
+5. After Windows setup: connect network/Ethernet (Wi-Fi/Bluetooth drivers are missing on this
+   machine anyway). Install normal updates, and if you want the same workload, install Ollama
+   and the same model you normally run (optional; the stornvme resets happened even without
+   GPU load, so ordinary use is enough).
+6. Use the machine normally for 2-3 days. Then check for Event 129 and crashes with the commands
+   under "HOW TO CHECK THE RESULT".
+7. Also note whether AMD_WATCHDOG/WATCHDOG live dumps appear in C:\Windows\LiveKernelReports.
+
+METHOD B (if you buy a new NVMe) - install/clone to a new known-good NVMe
+-------------------------------------------------------------------------
+1. Get a reputable NVMe SSD with at least the capacity of your current C: usage (>= 2 TB to
+   restore everything; or clone to a same-or-larger drive using disk-imaging software, e.g.
+   Acronis True Image is already installed on the machine, or Macrium/Clonezilla).
+2. Shut down, unplug, remove the NX-2TB NVMe, install the new NVMe in its slot.
+3. Restore your step-1 backup/image to the new drive, or install Windows fresh.
+4. Use the PC normally for 2-3 days and check the result. Keep the NX-2TB out of the machine
+   during the test so it cannot cause resets.
+
+METHOD C (quick swap test, no extra hardware, keeps existing Windows)
+---------------------------------------------------------------------
+If both M.2 slots are populated (NX-2TB + FireCuda):
+1. Back up anything you care about on D: first (you will still boot Windows from NX, but slot
+   changes can affect drive letters/BIOS boot order).
+2. Power off/unplug; swap the positions of the NX-2TB and FireCuda (or move only the NX-2TB to
+   the other M.2 slot, removing the FireCuda temporarily).
+3. Boot from the NX-2TB (change BIOS boot order if needed). If Windows asks for a BitLocker key,
+   use your saved key.
+4. Use normally for 2-3 days and check Event 129 / 0x133.
+   - Resets continue with NX-2TB in the other slot -> NX-2TB drive/firmware is faulty.
+   - Resets stop in the other slot -> original M.2 slot/BIOS/ASPM problem, not the drive itself.
+   NOTE: if the two slots have different PCIe lane wiring/speed, check BIOS/link info in the
+   Step-2 report; but the test result above is still useful.
+
+HOW TO CHECK THE RESULT
+-----------------------
+Run these in PowerShell on the test Windows (or use Event Viewer > Windows Logs > System):
+
+Count stornvme reset events (the main indicator):
+  Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='stornvme'; Id=129} -MaxEvents 50 |
+    Format-Table TimeCreated, Id, Message -AutoSize
+
+Count them per day:
+  Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='stornvme'; Id=129} -ErrorAction SilentlyContinue |
+    Group-Object { $_.TimeCreated.ToString('yyyy-MM-dd') } | Sort-Object Name | Format-Table Name, Count -AutoSize
+
+Check for new 0x133 bugchecks:
+  Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WER-SystemErrorReporting'; Id=1001} |
+    Select-Object TimeCreated, Message | Format-List
+
+Check for new crash dumps / GPU watchdog live dumps:
+  Get-ChildItem C:\Windows\Minidump\*.dmp -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending
+  Get-ChildItem C:\Windows\LiveKernelReports -Recurse -Filter *.dmp -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object FullName, Length, LastWriteTime
+
+Windows Event Viewer equivalent:
+  Event Viewer (eventvwr) -> Windows Logs -> System -> Filter Current Log -> Event IDs: 129
+  (Source stornvme)  and Event ID 1001 (BugCheck).
+
+Use the machine normally for at least 2-3 days (the old setup had reset events on most days:
+12/4, 5, 6, 7, 9, 12, 13, 15, 17, 18, 20, 22, 23, 24). Also do whatever workload normally runs
+(including Ollama/llama-server if you want to check the GPU TDRs too).
+
+WHAT THE RESULT MEANS
+---------------------
+- Test drive (NX-2TB removed) shows NO Event 129, NO 0x133 BugCheck, NO AMD_WATCHDOG/WATCHDOG
+  live dumps for 2-3 days of normal use:
+      -> The NX-2TB 2280 drive or its firmware is the culprit. Replace it (or RMA/warranty it)
+         and restore your backup to a known-good drive. Do not keep using it as the boot drive.
+- Test drive (NX-2TB removed) STILL shows stornvme 129 resets and/or 0x133 crashes:
+      -> The problem is not only the NX-2TB drive. Re-check Step 2: latest BIOS + defaults,
+         ASPM Off, try the other M.2 slot, Windows/chipset updates; if the test drive is the
+         FireCuda, try another known-good NVMe, then inspect the M.2 slot/board.
+- Slot swap: resets follow the NX-2TB to the other slot -> drive faulty.
+              resets disappear when NX-2TB is in the other slot -> original slot/BIOS/ASPM issue.
+- If Step 2 changes (reseat/ASPM off/BIOS) made Event 129 stop on the NX-2TB, keep that
+  configuration and keep monitoring; you may not need to replace the drive.
+
+AFTER THE TEST
+--------------
+- Power off/unplug before reconnecting drives.
+- If you replace the NX-2TB: restore your backup to the new drive, verify Windows boots, then
+  re-enable your usual apps. Keep the old drive out of the boot path.
+- Bring back: which method you used, how many days you tested, whether Event 129 / BugCheck 1001
+  / LiveKernelReports occurred on the test drive, and the Step-2 report(s).
