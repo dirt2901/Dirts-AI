@@ -25,6 +25,7 @@ packs, reviewed grades, and reports.
 | `eval-skip.txt` | Optional run-folder substrings to leave out of text grading; execution-required tests go to `grade-vm-testing` instead |
 | `grade-vm-testing.ps1` / `.bat` + `grade-vm-testing.README.md` | VM execution testing workflow for tests that must compile/generate/translate/run programs off the host; snapshots, VMConnect login pauses, HTTP bootstrap, result polling, 75/50 smoke grades, workflow refresh |
 | `step-1.bat` ... `step-5.bat`, `step-3-server.py`, `step-5-build.ps1`, `test-vm-grading.*`, `verify-steps-1-5.*`, `cleanup-step6.*` | VM test setup, debug, verification, and cleanup helpers; plan in `2026-12-26-gforth-compiler-vm-test-plan.md` |
+| `install-ai-eval.ps1` / `.bat` | Dependency checker/installer for this workflow; asks permission before any installation and publishes the portable copy to `Z:\AI-Eval` (`-CheckOnly`, `-PortableOnly`, `-NoPortableCopy`) |
 | `enter-prompt-*.ps1` / `.bat`, `ollama-bench.py`, tier launchers | The hardened benchmark runners (`docs/README.md` explains every runner file) |
 | `get-ollama-models`, `ollama-clean-models`, `ollama-dont-have`, `ollama-sorted`, `pull-ollama-models`, `update-model-lists`, `verify-ollama-models`, `remove-model-bloat`, `trim-models`, `get-updates` | Model catalog, pull, verify, prune, and monthly update helpers (each with platform launchers) |
 | `docs/` | Runner documentation plus `evaluate-results.md` |
@@ -101,3 +102,22 @@ not host execution and not deferred text grading via `eval-skip.txt`.
 - Run the benchmark runners from `docs/windows.md`, `docs/linux.md`, or
   `docs/macos.md`; their shared contract is in `docs/runner-unix.md` and
   `docs/safety.md`.
+
+## Installer and portable copy
+
+Run **`install-ai-eval.bat`** on Windows 11 (it self-elevates) to check all
+dependencies and publish/refresh the portable copy at `Z:\AI-Eval`. It checks
+Windows 11/PowerShell 5.1+, Python 3.7+, the Hyper-V feature and module, the
+`Win11`/`Linux`/`GhostBSD` VMs, the Default Switch, `tar.exe`, and optional
+Git/Ollama. It **asks permission before any installation** and never installs
+silently.
+
+The portable copy at `Z:\AI-Eval` is a **small payload** by default: only
+`install-ai-eval.ps1`, `install-ai-eval.bat`, and `PORTABLE-MANIFEST.txt`.
+When run, the installer pulls any missing workflow files from GitHub
+(`https://github.com/dirt2901/Dirts-AI`, branch `AI-Eval`) into its own folder
+before checking dependencies. Use `-PullLatest` to refresh existing files,
+`-FetchOnly` to just download, `-NoGitHubFetch` to stay offline, and
+`-FullPortable` to publish all workflow files into `Z:\AI-Eval` instead. Other
+switches: `-CheckOnly` (report only), `-PortableOnly` (copy only),
+`-NoPortableCopy`, `-RepoUrl`, `-Branch`.
