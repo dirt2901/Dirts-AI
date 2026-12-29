@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # ===========================================================================
 #  niah.sh - Linux launcher for niah.py
 #

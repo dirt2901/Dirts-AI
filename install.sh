@@ -1,6 +1,6 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # ===========================================================================
-#  install.sh - NIAH installer for Linux and macOS (also works from Git Bash)
+#  install.sh - NIAH installer for Linux, macOS, FreeBSD/GhostBSD (and Git Bash)
 #
 #  Pulls the NIAH files from the GitHub branch "niah", checks for required
 #  and optional dependencies, asks permission before installing anything,
@@ -23,6 +23,15 @@
 # ===========================================================================
 set -u
 
+# FreeBSD/GhostBSD and some package-based systems keep tools in /usr/local.
+for _extra in /usr/local/bin /usr/local/sbin /opt/homebrew/bin; do
+    case ":$PATH:" in
+        *":$_extra:"*) ;;
+        *) [ -d "$_extra" ] && PATH="$PATH:$_extra" ;;
+    esac
+done
+export PATH
+
 REPO_RAW="${NIAH_REPO_RAW:-https://raw.githubusercontent.com/dirt2901/Dirts-AI/niah}"
 FILES="niah.py niah-probe.ps1 niah.bat niah.sh niah.mac test-niah.py NIAH.md"
 OS=""
@@ -34,7 +43,7 @@ NO_PATH=0
 
 usage() {
     cat <<'EOF'
-NIAH installer for Linux and macOS (Git Bash can also use this script)
+NIAH installer for Linux, macOS, FreeBSD/GhostBSD (Git Bash can also use this script)
 Usage: bash install.sh [options]
   --dir PATH    Install folder
   --src PATH    Use a local NIAH folder instead of downloading from GitHub
@@ -89,6 +98,7 @@ confirm() {
 uname_s=$(uname -s 2>/dev/null || echo unknown)
 case "$uname_s" in
     Linux*) OS=linux ;;
+    FreeBSD*|GhostBSD*|DragonFly*) OS=freebsd ;;
     Darwin*) OS=macos ;;
     MINGW*|MSYS*|CYGWIN*) OS=posix ;;
     *)
@@ -101,7 +111,7 @@ if [ -z "$INSTALL_DIR" ]; then
     case "$OS" in
         linux) INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/niah" ;;
         macos) INSTALL_DIR="$HOME/Library/Application Support/niah" ;;
-        posix) INSTALL_DIR="$HOME/.local/share/niah" ;;
+        freebsd|posix) INSTALL_DIR="$HOME/.local/share/niah" ;;
     esac
 fi
 
@@ -118,18 +128,24 @@ export PATH
 
 PM=""
 SUDO=""
-if [ "$OS" = "linux" ]; then
+if [ "$OS" = "linux" ] || [ "$OS" = "freebsd" ]; then
     if [ "$(id -u)" -ne 0 ]; then
         if command -v sudo >/dev/null 2>&1; then
             SUDO="sudo"
+        elif command -v doas >/dev/null 2>&1; then
+            SUDO="doas"
         fi
     fi
-    if command -v apt-get >/dev/null 2>&1; then PM=apt
-    elif command -v dnf >/dev/null 2>&1; then PM=dnf
-    elif command -v yum >/dev/null 2>&1; then PM=yum
-    elif command -v pacman >/dev/null 2>&1; then PM=pacman
-    elif command -v zypper >/dev/null 2>&1; then PM=zypper
-    elif command -v apk >/dev/null 2>&1; then PM=apk
+    if [ "$OS" = "freebsd" ]; then
+        if command -v pkg >/dev/null 2>&1; then PM=pkg; fi
+    else
+        if command -v apt-get >/dev/null 2>&1; then PM=apt
+        elif command -v dnf >/dev/null 2>&1; then PM=dnf
+        elif command -v yum >/dev/null 2>&1; then PM=yum
+        elif command -v pacman >/dev/null 2>&1; then PM=pacman
+        elif command -v zypper >/dev/null 2>&1; then PM=zypper
+        elif command -v apk >/dev/null 2>&1; then PM=apk
+        fi
     fi
 fi
 
@@ -157,8 +173,21 @@ run_pm_install() {
         pacman) $SUDO pacman -S --noconfirm "$pkg" ;;
         zypper) $SUDO zypper --non-interactive install "$pkg" ;;
         apk) $SUDO apk add "$pkg" ;;
+        pkg) $SUDO pkg install -y "$pkg" ;;
         *) return 1 ;;
     esac
+}
+
+install_python_with_pm() {
+    if [ "$PM" = "pkg" ]; then
+        for pkg_name in python3 python313 python312 python311; do
+            if run_pm_install "$pkg_name"; then
+                return 0
+            fi
+        done
+        return 1
+    fi
+    run_pm_install "$(python_pkg_name)"
 }
 
 PYTHON=""
@@ -200,15 +229,21 @@ if ! find_python; then
             echo "Homebrew not found. Install Python 3 manually:"
             echo "  xcode-select --install   (Command Line Tools)  or  https://www.python.org/downloads/"
         fi
-    elif [ "$OS" = "linux" ]; then
+    elif [ "$OS" = "linux" ] || [ "$OS" = "freebsd" ]; then
         if [ -n "$PM" ] && can_install_pm; then
             if confirm "Install Python 3 now using $PM?"; then
-                run_pm_install "$(python_pkg_name)"
+                install_python_with_pm
                 installed_hint=1
             fi
         elif [ -n "$PM" ]; then
-            echo "Package manager $PM found, but root/sudo is needed. Run:"
-            echo "  sudo $( [ "$PM" = "apt" ] && echo "apt-get update && sudo apt-get install -y python3" || echo "$PM install python3" )"
+            echo "Package manager $PM found, but root/sudo is needed. Run the install command manually:"
+            if [ "$PM" = "apt" ]; then
+                echo "  sudo apt-get update && sudo apt-get install -y python3"
+            elif [ "$PM" = "pkg" ]; then
+                echo "  sudo pkg install -y python3"
+            else
+                echo "  sudo $PM install -y python3"
+            fi
         else
             echo "No supported package manager found. Install Python 3.7+ manually and run the installer again."
         fi
@@ -240,7 +275,7 @@ if [ "$NO_DEPS" != 1 ] && ! command -v smartctl >/dev/null 2>&1; then
         else
             echo "Homebrew not found; install smartmontools manually if you want disk-health checks."
         fi
-    elif [ "$OS" = "linux" ]; then
+    elif [ "$OS" = "linux" ] || [ "$OS" = "freebsd" ]; then
         if [ -n "$PM" ] && can_install_pm; then
             if confirm "Install smartmontools (optional) now using $PM?"; then
                 run_pm_install smartmontools || echo "Optional smartmontools install did not complete; continuing without it."
@@ -335,7 +370,7 @@ if [ "$NO_PATH" != 1 ]; then
     if confirm "Add 'niah' command to $HOME/.local/bin?"; then
         if mkdir -p "$HOME/.local/bin"; then
             escaped_path=$(printf '%s' "$INSTALL_DIR/niah.sh" | sed "s/'/'\\\\''/g")
-            printf '#!/bin/sh\nexec bash '\''%s'\'' "$@"\n' "$escaped_path" > "$HOME/.local/bin/niah"
+            printf '#!/bin/sh\nexec sh '\''%s'\'' "$@"\n' "$escaped_path" > "$HOME/.local/bin/niah"
             chmod +x "$HOME/.local/bin/niah"
             echo "Created $HOME/.local/bin/niah"
             case ":$PATH:" in

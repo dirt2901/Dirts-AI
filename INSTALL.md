@@ -45,6 +45,12 @@ bash install.sh
 bash install.mac
 ```
 
+**FreeBSD / GhostBSD:**
+
+```sh
+sh install.sh
+```
+
 The installed default folders are:
 
 | OS | Install folder | Optional command |
@@ -52,12 +58,13 @@ The installed default folders are:
 | Windows | `%LOCALAPPDATA%\Programs\niah` | add that folder to the user PATH so `niah` runs `niah.bat` |
 | Linux | `~/.local/share/niah` (`$XDG_DATA_HOME/niah` if set) | `~/.local/bin/niah` |
 | macOS | `~/Library/Application Support/niah` | `~/.local/bin/niah` |
+| FreeBSD / GhostBSD | `~/.local/share/niah` | `~/.local/bin/niah` |
 
 ## Dependencies
 
 | Dependency | Required? | Used for | If missing |
 | --- | --- | --- | --- |
-| **Python 3.7+** | Yes | Runs `niah.py` | Installer asks permission, then installs via `winget`/`choco`/`scoop` (Windows), the detected Linux package manager (`apt-get`, `dnf`, `yum`, `pacman`, `zypper`, `apk`), or Homebrew on macOS. If no supported package manager exists, it prints exact manual instructions. |
+| **Python 3.7+** | Yes | Runs `niah.py` | Installer asks permission, then installs via `winget`/`choco`/`scoop` (Windows), the detected Linux package manager (`apt-get`, `dnf`, `yum`, `pacman`, `zypper`, `apk`), `pkg` on FreeBSD/GhostBSD, or Homebrew on macOS. If no supported package manager exists, it prints exact manual instructions. |
 | `smartctl` (`smartmontools`) | Optional | Disk SMART health check on Linux/macOS/Windows | Installer reports the check will be skipped and asks permission to install it via the same package manager/Homebrew. Failure to install is not fatal. |
 | PowerShell 5.1+ | Built in on Windows | Windows system probe (`niah-probe.ps1`) and installer | No download; Windows 10/11 include it. |
 | `systemctl`, `journalctl`, `timedatectl`, `resolvectl`/`systemd-resolve` | Built in with systemd on Linux | Failed units, error journal, NTP sync, DNS cache flush | Optional; missing tools are skipped and the scan continues. |
@@ -89,7 +96,7 @@ Example without prompts that touches no system settings:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Dir C:\Tools\niah -NoDeps -NoPath
 ```
 
-### Linux / macOS (`install.sh`, `install.mac`)
+### Linux / macOS / FreeBSD (`install.sh`, `install.mac`)
 
 | Option | Meaning |
 | --- | --- |
