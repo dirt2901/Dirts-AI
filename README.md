@@ -15,12 +15,13 @@ the repository overview and branch guide.
 | [`results`](https://github.com/dirt2901/Dirts-AI/tree/results) | Benchmark output archive (`ai-results/`) and generated `grading.txt` model ranking | [`results` README](https://github.com/dirt2901/Dirts-AI/blob/results/README.md), `ai-results/README.md` |
 | [`ai-vm-framework`](https://github.com/dirt2901/Dirts-AI/tree/ai-vm-framework) | Hypervisor comparisons and per-hypervisor VM setup guides | [`ai-vm-framework` README](https://github.com/dirt2901/Dirts-AI/blob/ai-vm-framework/README.md), `vm-guides/README.txt` |
 | [`finder`](https://github.com/dirt2901/Dirts-AI/tree/finder) | Draft implementation plan for Finder (planning only; no implementation yet) | [`finder` README](https://github.com/dirt2901/Dirts-AI/blob/finder/README.md), `PLAN.md` |
+| [`niah`](https://github.com/dirt2901/Dirts-AI/tree/niah) | NIAH (Needle In A Haystack): system scanner, report, and sandbox-tested fixes with a cross-platform installer and VM test harness | [`niah` README](https://github.com/dirt2901/Dirts-AI/blob/niah/README.md), `NIAH.md`, `INSTALL.md` |
 
 ## Branch explanations
 
 ### `main` — repository overview
 
-The default branch is the front door. It introduces the project, maps all six
+The default branch is the front door. It introduces the project, maps all seven
 branches, and points to the right branch for each task. It is intentionally the
 high-level guide rather than the detailed Ollama runner manual; the hardened
 benchmark documentation lives on `ai-tester`.
@@ -61,3 +62,12 @@ approval) and a README summary. Finder is planned as a local, cross-platform
 tool that indexes folders into a Fossil repository and serves a searchable
 web page with change checks, duplicate detection, and empty/archive
 highlighting. Start here to review or implement the plan.
+
+### `niah` — NIAH (Needle In A Haystack)
+
+NIAH scans the computer it is installed on, reports errors and recommendations,
+and offers fixes. Every automatic fix is rehearsed first in a temporary `niah`
+sandbox; if the rehearsal fails, nothing on the real system changes. The branch
+has Windows, Linux, and macOS probes, a cross-platform dependency-aware
+installer, a Hyper-V VM installer test harness, and the archived debugging
+scripts and findings. Start here to install, run, or test NIAH.
