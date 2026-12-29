@@ -18,7 +18,7 @@ folder, and needs no Git installation.
 
 ## Windows
 
-Double-click `install.cmd`, or run from PowerShell:
+Double-click `install.bat` (or `install.cmd`), or run from PowerShell:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -93,6 +93,6 @@ folder is not empty, answer `y` to update same-name files from the latest
 
 A ready-to-use portable copy lives in `Z:\ai-tester` (the installer scripts,
 all scripts, catalogs, and docs with no `results/` folder). On another machine
-you can run `install.cmd` / `install.ps1` (Windows) or `bash install.sh`
+you can run `install.bat` / `install.ps1` (Windows) or `bash install.sh`
 (Linux/macOS) from that folder to install the current `ai-tester` branch from
 GitHub, or run the scripts directly from the portable folder.

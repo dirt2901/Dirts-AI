@@ -38,6 +38,12 @@ Run the installer from this branch (or from the portable copy):
 
 Windows:
 
+```bat
+install.bat
+```
+
+or from PowerShell:
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
