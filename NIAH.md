@@ -21,27 +21,47 @@ Linux / macOS:
 bash niah.mac --dry-run
 ```
 
-`niah.py` runs directly with Python 3.7+ and uses only the standard library.
+`niah.py` runs directly with Python 3.7+ and uses only the standard library on
+Windows, Linux, and macOS. The same Python code and fix framework run on all
+three platforms; each platform uses its own read-only probe.
 
 ## What a scan checks
 
 | Check | Platform | What it reports | Recommendation / fix |
 | --- | --- | --- | --- |
-| Pending reboot | Windows | CBS reboot pending, Windows Update reboot required, pending file renames | Restart when convenient (manual) |
-| Disk/volume health | Windows | Physical disk health not `Healthy` | Back up, check cables/firmware, vendor diagnostics (manual) |
-| Free disk space | Windows / POSIX | Fixed volumes below 10% free (below 5% is an error) | Free space, Disk Cleanup (manual) |
+| Pending reboot | Windows / Linux | Windows CBS/Windows Update/pending renames; Linux `/var/run/reboot-required` | Restart when convenient (manual) |
+| Disk/volume health | Windows / Linux / macOS | Windows physical disk health; Linux `smartctl` health; macOS `diskutil` SMART failure | Back up, check cables/firmware, vendor diagnostics (manual) |
+| Free disk space | Windows / Linux / macOS | Windows fixed volumes; Linux real mounts (`/proc/self/mounts` + `statvfs`); macOS `df -Pk`; below 10% free (below 5% is an error) | Free space / clean up (manual) |
 | Problem devices | Windows | Device Manager error codes from `Win32_PnPEntity` | Update/reinstall the device driver (manual) |
 | Stopped automatic services | Windows | Automatic services not running | Review and start in `services.msc` (manual) |
+| Failed systemd units | Linux | `systemctl --failed` units | `systemctl status` / `journalctl -xeu` (manual) |
 | Windows Time | Windows | `W32Time` stopped or disabled | `net start w32time` / `w32tm /resync` (manual) |
+| Time sync | Linux | `timedatectl` reports `NTPSynchronized=no` | `sudo timedatectl set-ntp true` (manual) |
 | System event log | Windows | Critical/error events in the last 7 days (capped at 300) | Inspect repeated provider + event ID (manual) |
+| Journal errors | Linux | `journalctl -p err..emerg` entries in the last 7 days (capped at 300) | Review with `journalctl` (manual) |
+| Crash reports | Linux / macOS | Recent `/var/crash` files (Linux) or DiagnosticReports `.crash`/`.ips`/`.diag` files (macOS) | Inspect report, update app/OS (manual) |
 | Microsoft Defender | Windows | Disabled AV, real-time protection off, signatures older than 7 days | Turn on in Windows Security / update signatures (manual) |
-| Stale temp files | All | Files older than 7 days (default threshold 100 MB or 500 files) | **Auto-fix `clean-temp`** |
-| DNS lookup | All | Lookup of `www.msftconnecttest.com` fails | Check connection/DNS; **auto-fix `flush-dns`** first |
+| Stale temp files | Windows / Linux / macOS | Files older than 7 days (default threshold 100 MB or 500 files) | **Auto-fix `clean-temp`** |
+| DNS lookup | Windows / Linux / macOS | Lookup of `www.msftconnecttest.com` fails | Check connection/DNS; **auto-fix `flush-dns`** first |
 
 Additional facts in the report: hostname, OS, admin status, memory, latest
-hotfix, active adapters, and the sandbox path. The Windows probe
-(`niah-probe.ps1`) is read-only: no registry writes, service changes, file
-deletion, or uploads.
+hotfix (Windows), active adapters, and the sandbox path. Every platform probe
+is read-only: no registry writes, service changes, file deletion, or uploads.
+
+### Platform requirements
+
+| Platform | Launcher | Probe dependencies |
+| --- | --- | --- |
+| Windows | `niah.bat` (or `py -3 niah.py`) | PowerShell 5.1+ (built in) for `niah-probe.ps1`; deep checks use built-in CIM, Event Log, Storage, Defender cmdlets |
+| Linux | `./niah.sh` (or `python3 niah.py`) | Python 3.7+ stdlib; optional `smartctl`, `systemctl`, `timedatectl`, `journalctl`, `resolvectl`/`systemd-resolve` — missing tools are skipped, not errors |
+| macOS | `bash niah.mac` (or `python3 niah.py`) | Python 3.7+ stdlib (Xcode CLT, Homebrew, or python.org); built-in `df`, `sysctl`, `diskutil`, `vm_stat`, `dscacheutil`/`killall` |
+
+On Linux/macOS, if an optional tool is unavailable or permissions block it,
+that check is skipped and the rest of the scan still runs. On all platforms
+the `clean-temp` and `flush-dns` fixes work portably; `flush-dns` uses
+`ipconfig /flushdns` on Windows, `resolvectl flush-caches` /
+`systemd-resolve --flush-caches` on Linux, and `dscacheutil -flushcache` plus
+`killall -HUP mDNSResponder` on macOS.
 
 ## Automatic fixes and the sandbox safety net
 
@@ -90,9 +110,12 @@ nothing.
 - The scan never modifies system state. Only an accepted automatic fix changes
   anything, and only after a passing sandbox rehearsal.
 - Raw evidence and private data are not uploaded anywhere.
-- Deep Windows checks require PowerShell 5.1+ (built in). Linux/macOS scans
-  cover the portable checks only.
+- Platform-specific tools that are not installed or need root (for example
+  `smartctl` or `journalctl` access) are skipped gracefully; they never abort
+  the scan.
 - `--temp-min-mb 0` lowers the stale-temp threshold to zero for testing.
+- macOS uses `bash niah.mac` (or `python3 niah.py`) because `.mac` files are
+  plain bash scripts; Linux uses `./niah.sh`; Windows uses `niah.bat`.
 
 ## Files
 
@@ -113,4 +136,7 @@ python test-niah.py
 Tests cover the sandbox path naming, clean-temp rehearsal (old removed, new
 kept, protected folder untouched), real deletion safety, blocked apply after a
 failed rehearsal, dry-run not touching real files, DNS rehearsal command
-handling, stale-temp scan skipping the sandbox, and report content.
+handling, stale-temp scan skipping the sandbox, report content, platform
+detection for Windows/Linux/macOS, Linux/macOS probe parsing (`/etc/os-release`,
+`/proc/meminfo`, `journalctl`, `df`, `vm_stat`), and simulated Linux/macOS
+scans producing platform-appropriate findings and recommendations.

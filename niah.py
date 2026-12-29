@@ -21,12 +21,14 @@ import ctypes
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -196,6 +198,452 @@ def run_windows_probe() -> Tuple[dict, str]:
         return {}, "probe returned invalid JSON (first 200 chars: %s)" % text[:200].replace("\n", " ")
 
 
+def os_family() -> str:
+    """Return 'windows', 'linux', 'macos', or another platform.system() value."""
+    name = platform.system().lower()
+    if name.startswith("win"):
+        return "windows"
+    if name == "darwin":
+        return "macos"
+    if name == "linux":
+        return "linux"
+    return name or "unknown"
+
+
+def _read_text(path: str) -> str:
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# Linux read-only probe (uses /proc, /sys, and optional standard CLI tools)
+# ---------------------------------------------------------------------------
+
+def _parse_os_release(text: str) -> Dict[str, str]:
+    data = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        data[key.strip()] = value
+    return data
+
+
+def _parse_meminfo(text: str) -> Tuple[float, float]:
+    values = {}
+    for line in text.splitlines():
+        if ":" not in line:
+            continue
+        key, rest = line.split(":", 1)
+        parts = rest.strip().split()
+        if parts and parts[0].isdigit():
+            values[key.strip()] = int(parts[0])
+    total_kb = values.get("MemTotal", 0)
+    avail_kb = values.get("MemAvailable", values.get("MemFree", 0))
+    return (round(total_kb / 1024.0 / 1024.0, 2), round(avail_kb / 1024.0 / 1024.0, 2))
+
+
+def _unescape_mount_path(value: str) -> str:
+    return value.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\")
+
+
+_LINUX_REAL_FS = {
+    "ext2", "ext3", "ext4", "xfs", "btrfs", "vfat", "exfat", "ntfs", "ntfs3",
+    "fuseblk", "zfs", "f2fs", "jfs", "reiserfs",
+}
+
+
+def _linux_volumes() -> List[Dict[str, object]]:
+    mounts = _read_text("/proc/self/mounts") or _read_text("/proc/mounts")
+    volumes = []
+    seen = set()
+    for line in mounts.splitlines():
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        source, mountpoint, fstype = parts[0], _unescape_mount_path(parts[1]), parts[2]
+        if fstype not in _LINUX_REAL_FS:
+            continue
+        if not (source.startswith("/dev/") or fstype == "zfs"):
+            continue
+        if mountpoint in seen:
+            continue
+        try:
+            st = os.statvfs(mountpoint)
+        except OSError:
+            continue
+        total = st.f_blocks * st.f_frsize
+        free = st.f_bavail * st.f_frsize
+        if total <= 0:
+            continue
+        seen.add(mountpoint)
+        volumes.append({
+            "letter": mountpoint,
+            "label": mountpoint,
+            "fs": fstype,
+            "health": "",
+            "size_gb": round(total / 1024.0 / 1024.0 / 1024.0, 1),
+            "free_gb": round(free / 1024.0 / 1024.0 / 1024.0, 1),
+        })
+        if len(volumes) >= 30:
+            break
+    return volumes
+
+
+def _linux_smart_disks() -> List[Dict[str, object]]:
+    exe = shutil.which("smartctl")
+    if not exe:
+        return []
+    code, out = run_command([exe, "--scan-open"], timeout=15)
+    devices = []
+    for line in out.splitlines():
+        parts = line.split()
+        if parts and parts[0].startswith("/dev/"):
+            devices.append(parts[0])
+    disks = []
+    seen = set()
+    for device in devices[:8]:
+        if device in seen:
+            continue
+        seen.add(device)
+        code, info = run_command([exe, "-H", device], timeout=15)
+        status = ""
+        match = re.search(r"SMART overall-health self-assessment test result:\s*(\S+)", info, re.IGNORECASE)
+        if not match:
+            match = re.search(r"SMART Health Status:\s*(\S+)", info, re.IGNORECASE)
+        if match:
+            status = match.group(1).strip()
+        if status and status.upper() not in ("PASSED", "OK", "GOOD"):
+            disks.append({
+                "name": device,
+                "media": "",
+                "health": status,
+                "operational": "",
+                "size_gb": None,
+                "firmware": "",
+            })
+    return disks
+
+
+def _linux_failed_units() -> List[Dict[str, str]]:
+    exe = shutil.which("systemctl")
+    if not exe:
+        return []
+    code, out = run_command([exe, "--failed", "--no-legend", "--plain"], timeout=10)
+    if code != 0:
+        return []
+    units = []
+    for line in out.splitlines():
+        parts = line.split(None, 4)
+        if len(parts) < 4:
+            continue
+        unit, load, active, sub = parts[:4]
+        if "failed" not in (active.lower(), sub.lower()):
+            continue
+        units.append({"name": unit, "state": "failed", "detail": parts[4] if len(parts) > 4 else ""})
+    return units[:50]
+
+
+def _linux_time_sync() -> Optional[Dict[str, object]]:
+    exe = shutil.which("timedatectl")
+    if not exe:
+        return None
+    code, out = run_command([exe, "show", "-p", "NTPSynchronized", "--value"], timeout=8)
+    if code == 0 and out.strip().lower() in ("yes", "no"):
+        return {"synchronized": out.strip().lower() == "yes", "source": "timedatectl"}
+    code, out = run_command([exe, "status"], timeout=8)
+    if code == 0:
+        match = re.search(r"System clock synchronized:\s*(yes|no)", out, re.IGNORECASE)
+        if match:
+            return {"synchronized": match.group(1).lower() == "yes", "source": "timedatectl status"}
+    return None
+
+
+def _parse_journal_errors(text: str, limit: int = 300) -> Dict[str, object]:
+    lines = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith("--"):
+            continue
+        lines.append(s)
+    capped = len(lines) >= limit
+    if len(lines) > limit:
+        lines = lines[:limit]
+    counts = Counter()
+    examples = {}
+    pattern = re.compile(r"^\S+\s+\d+\s+\d+:\d+:\d+\s+\S+\s+([^\s\[:]+)(?:\[\d+\])?:\s*(.*)$")
+    for line in lines:
+        match = pattern.match(line)
+        if match:
+            provider = match.group(1)
+            message = match.group(2).strip()
+        else:
+            provider = "journal"
+            message = line
+        counts[provider] += 1
+        if provider not in examples:
+            examples[provider] = message[:220]
+    top = [{
+        "provider": provider,
+        "id": "",
+        "count": count,
+        "level": "error",
+        "message": examples.get(provider, ""),
+    } for provider, count in counts.most_common(8)]
+    return {"count": len(lines), "top": top, "capped": capped, "source": "journalctl"}
+
+
+def _linux_journal_events() -> Dict[str, object]:
+    exe = shutil.which("journalctl")
+    if not exe:
+        return {"count": 0, "top": [], "available": False, "source": "journalctl"}
+    code, out = run_command(
+        [exe, "-p", "err..emerg", "--since", "7 days ago", "-n", "300", "--no-pager", "-o", "short"],
+        timeout=20,
+    )
+    if code != 0:
+        return {"count": 0, "top": [], "available": False, "source": "journalctl"}
+    result = _parse_journal_errors(out)
+    result["available"] = True
+    return result
+
+
+def _linux_adapters() -> List[Dict[str, str]]:
+    adapters = []
+    base = "/sys/class/net"
+    try:
+        names = sorted(os.listdir(base))
+    except OSError:
+        return adapters
+    for name in names[:20]:
+        if name == "lo":
+            continue
+        state = _read_text(os.path.join(base, name, "operstate")).strip() or "unknown"
+        adapters.append({"name": name, "description": "Linux network interface", "status": state, "link_speed": ""})
+    return adapters
+
+
+def _collect_crash_reports(dirs: Sequence[str], days: int = 7) -> Dict[str, object]:
+    cutoff = time.time() - days * 86400
+    found = []
+    existing_dirs = []
+    for directory in dirs:
+        try:
+            entries = list(os.scandir(directory))
+        except OSError:
+            continue
+        existing_dirs.append(directory)
+        for entry in entries:
+            try:
+                if entry.is_symlink() or not entry.is_file(follow_symlinks=False):
+                    continue
+                if entry.name.lower().endswith((".crash", ".ips", ".diag")) or "/var/crash" in directory:
+                    stat = entry.stat(follow_symlinks=False)
+                    if stat.st_mtime >= cutoff:
+                        found.append((stat.st_mtime, entry.name))
+            except OSError:
+                continue
+    found.sort(reverse=True)
+    return {"count": len(found), "recent": [name for _, name in found[:8]], "dirs": existing_dirs}
+
+
+def run_linux_probe() -> Dict[str, object]:
+    out: Dict[str, object] = {}
+    release = _parse_os_release(_read_text("/etc/os-release"))
+    caption = release.get("PRETTY_NAME") or release.get("NAME") or "Linux"
+    total_gb, free_gb = _parse_meminfo(_read_text("/proc/meminfo"))
+    uptime_text = _read_text("/proc/uptime").split()
+    last_boot = None
+    if uptime_text:
+        try:
+            uptime_seconds = float(uptime_text[0])
+            last_boot = datetime.utcfromtimestamp(time.time() - uptime_seconds).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except (ValueError, OSError):
+            pass
+    out["os"] = {
+        "caption": caption,
+        "version": platform.release(),
+        "build": "",
+        "hostname": socket.gethostname(),
+        "last_boot": last_boot,
+        "total_mem_gb": total_gb,
+        "free_mem_gb": free_gb,
+    }
+    out["pending_reboot"] = {
+        "linux_reboot_required": any(os.path.exists(p) for p in (
+            "/var/run/reboot-required", "/run/reboot-required",
+        )),
+    }
+    out["volumes"] = _linux_volumes()
+    out["disks"] = _linux_smart_disks()
+    out["failed_services"] = _linux_failed_units()
+    time_sync = _linux_time_sync()
+    if time_sync:
+        out["time_sync"] = time_sync
+    out["events"] = _linux_journal_events()
+    crash = _collect_crash_reports(["/var/crash"], days=7)
+    if crash.get("count"):
+        out["crash_reports"] = crash
+    adapters = _linux_adapters()
+    if adapters:
+        out["adapters"] = adapters
+    return out
+
+
+# ---------------------------------------------------------------------------
+# macOS read-only probe (uses native statvfs, sysctl, df, diskutil, crash logs)
+# ---------------------------------------------------------------------------
+
+def _parse_df_posix(text: str) -> List[Dict[str, object]]:
+    volumes = []
+    for line in text.splitlines()[1:]:
+        parts = line.split(None, 5)
+        if len(parts) < 6:
+            continue
+        fs, total_kb, used, avail_kb, capacity, mount = parts
+        if not fs.startswith("/dev/"):
+            continue
+        try:
+            total = int(total_kb)
+            free = int(avail_kb)
+        except ValueError:
+            continue
+        if total <= 0:
+            continue
+        volumes.append({
+            "letter": mount,
+            "label": mount,
+            "fs": "",
+            "health": "",
+            "size_gb": round(total / 1024.0 / 1024.0, 1),
+            "free_gb": round(free / 1024.0 / 1024.0, 1),
+        })
+        if len(volumes) >= 30:
+            break
+    return volumes
+
+
+def _macos_volumes() -> List[Dict[str, object]]:
+    exe = shutil.which("df")
+    if not exe:
+        return []
+    code, out = run_command([exe, "-Pk"], timeout=15)
+    if code != 0:
+        return []
+    return _parse_df_posix(out)
+
+
+def _parse_vm_stat_free_gb(text: str) -> Optional[float]:
+    page_size = 4096
+    match = re.search(r"page size of\s+(\d+)\s+bytes", text)
+    if match:
+        page_size = int(match.group(1))
+
+    def pages(label: str) -> int:
+        m = re.search(r"%s:\s+(\d+)\.?" % re.escape(label), text)
+        return int(m.group(1)) if m else 0
+
+    free_pages = pages("Pages free") + pages("Pages inactive") + pages("Pages speculative")
+    if not free_pages:
+        return None
+    return round(free_pages * page_size / 1024.0 / 1024.0 / 1024.0, 2)
+
+
+def _macos_memory() -> Tuple[Optional[float], Optional[float]]:
+    total = None
+    free = None
+    sysctl = shutil.which("sysctl")
+    if sysctl:
+        code, out = run_command([sysctl, "-n", "hw.memsize"], timeout=8)
+        if code == 0 and out.strip().isdigit():
+            total = round(int(out.strip()) / 1024.0 / 1024.0 / 1024.0, 2)
+    vm_stat = shutil.which("vm_stat")
+    if vm_stat:
+        code, out = run_command([vm_stat], timeout=8)
+        if code == 0:
+            free = _parse_vm_stat_free_gb(out)
+    return total, free
+
+
+def _macos_last_boot() -> Optional[str]:
+    sysctl = shutil.which("sysctl")
+    if not sysctl:
+        return None
+    code, out = run_command([sysctl, "-n", "kern.boottime"], timeout=8)
+    if code != 0:
+        return None
+    match = re.search(r"sec\s*=\s*(\d+)", out)
+    if not match:
+        return None
+    try:
+        return datetime.utcfromtimestamp(int(match.group(1))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, OSError):
+        return None
+
+
+def _macos_disks() -> List[Dict[str, object]]:
+    exe = shutil.which("diskutil")
+    if not exe:
+        return []
+    code, out = run_command([exe, "list"], timeout=15)
+    if code != 0:
+        return []
+    devices = []
+    for line in out.splitlines():
+        match = re.match(r"^(/dev/disk\d+)\s+\(.*physical", line.strip(), re.IGNORECASE)
+        if match and match.group(1) not in devices:
+            devices.append(match.group(1))
+    disks = []
+    for device in devices[:8]:
+        code, info = run_command([exe, "info", device], timeout=15)
+        if code != 0:
+            continue
+        status_match = re.search(r"^\s*SMART Status:\s*(.+)$", info, re.MULTILINE)
+        status = status_match.group(1).strip() if status_match else ""
+        if status and "fail" in status.lower():
+            disks.append({
+                "name": device,
+                "media": "",
+                "health": status,
+                "operational": "",
+                "size_gb": None,
+                "firmware": "",
+            })
+    return disks
+
+
+def run_macos_probe() -> Dict[str, object]:
+    out: Dict[str, object] = {}
+    mac_ver = platform.mac_ver()[0] or platform.release()
+    total_gb, free_gb = _macos_memory()
+    out["os"] = {
+        "caption": "macOS %s" % mac_ver,
+        "version": platform.release(),
+        "build": "",
+        "hostname": socket.gethostname(),
+        "last_boot": _macos_last_boot(),
+        "total_mem_gb": total_gb,
+        "free_mem_gb": free_gb,
+    }
+    out["volumes"] = _macos_volumes()
+    out["disks"] = _macos_disks()
+    crash_dirs = [
+        os.path.expanduser("~/Library/Logs/DiagnosticReports"),
+        "/Library/Logs/DiagnosticReports",
+    ]
+    crash = _collect_crash_reports(crash_dirs, days=7)
+    if crash.get("count"):
+        out["crash_reports"] = crash
+    return out
+
+
 def scan_stale_temp(temp_dir: str, days: int, protect_root: str) -> Dict[str, object]:
     """Read-only count of old files in the user temp directory."""
     cutoff = time.time() - days * 86400
@@ -317,16 +765,11 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
         temp_protect=sandbox_root,
     )
     facts = result.facts
-
-    # Generic OS info available on every platform.
-    boot_time = None
-    try:
-        boot_time = time.time() - time.monotonic()  # monotonic is boot-relative on Windows
-    except Exception:
-        pass
+    family = os_family()
+    facts["family"] = family
 
     probe = {}
-    if os.name == "nt":
+    if family == "windows":
         probe, probe_error = run_windows_probe()
         result.probe_ok = bool(probe)
         result.probe_error = probe_error
@@ -339,6 +782,12 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
                 detail="The read-only Windows probe did not return data: %s" % probe_error,
                 recommendation="Run niah again from PowerShell 5.1+ or PowerShell 7, then investigate System/Application logs manually if the problem persists.",
             ))
+    elif family == "linux":
+        probe = run_linux_probe()
+        result.probe_ok = True
+    elif family == "macos":
+        probe = run_macos_probe()
+        result.probe_ok = True
 
     os_info = probe.get("os") if isinstance(probe.get("os"), dict) else {}
     if os_info:
@@ -356,32 +805,37 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
 
     # Pending reboot
     pending = probe.get("pending_reboot") if isinstance(probe.get("pending_reboot"), dict) else {}
-    if pending and any(bool(pending.get(k)) for k in ("cbs_reboot_pending", "windows_update_reboot_required", "pending_file_rename")):
-        reasons = []
-        if pending.get("cbs_reboot_pending"):
-            reasons.append("component servicing (CBS) reboot pending")
-        if pending.get("windows_update_reboot_required"):
-            reasons.append("Windows Update reboot required")
-        if pending.get("pending_file_rename"):
-            reasons.append("pending file rename operations")
+    reasons = []
+    if pending.get("cbs_reboot_pending"):
+        reasons.append("component servicing (CBS) reboot pending")
+    if pending.get("windows_update_reboot_required"):
+        reasons.append("Windows Update reboot required")
+    if pending.get("pending_file_rename"):
+        reasons.append("pending file rename operations")
+    if pending.get("linux_reboot_required"):
+        reasons.append("package manager requested a reboot (/var/run/reboot-required)")
+    if reasons:
+        if family == "windows":
+            reboot_advice = "Save open work and restart Windows when convenient so pending updates/fixes finish installing."
+        else:
+            reboot_advice = "Save open work and restart the computer when convenient (for example: sudo reboot) so pending updates/fixes finish installing."
         result.findings.append(Finding(
             id="pending-reboot",
             severity="warning",
             category="updates",
             title="A reboot is pending",
-            detail="Windows has queued changes waiting for a restart: %s." % "; ".join(reasons),
-            recommendation="Save open work and restart Windows when convenient so pending updates/fixes finish installing.",
+            detail="Queued changes are waiting for a restart: %s." % "; ".join(reasons),
+            recommendation=reboot_advice,
         ))
 
-    # Disks / volumes
-    low_space_found = False
+    # Disks / volumes (Windows volumes, Linux mounts, macOS df)
     volumes = as_list(probe.get("volumes"))
     if volumes:
         facts["volumes"] = volumes
         for vol in volumes:
             if not isinstance(vol, dict):
                 continue
-            letter = vol.get("letter") or "?"
+            label = str(vol.get("letter") or vol.get("name") or "?")
             size = float(vol.get("size_gb") or 0)
             free = float(vol.get("free_gb") or 0)
             pct = (free / size * 100.0) if size > 0 else 100.0
@@ -392,21 +846,30 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
             else:
                 severity = None
             if severity:
-                low_space_found = True
+                if label == "/":
+                    disk_id = "root"
+                else:
+                    disk_id = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or "volume"
+                if family == "windows":
+                    advice = ("Free space on %s: remove unneeded downloads/large files, empty the Recycle Bin, "
+                              "or run Disk Cleanup (cleanmgr). Keep at least 10-15%% free for updates and temp files." % label)
+                else:
+                    advice = ("Free space on %s: remove unneeded downloads/large files, empty the Trash, and clean "
+                              "application caches/logs. Keep at least 10-15%% free for updates and temp files." % label)
                 result.findings.append(Finding(
-                    id="low-disk-%s" % letter.rstrip(":").lower(),
+                    id="low-disk-%s" % disk_id,
                     severity=severity,
                     category="storage",
-                    title="Low free space on %s" % letter,
-                    detail="%s has %.1f GB free of %.1f GB (%.1f%% free)." % (letter, free, size, pct),
-                    recommendation="Free space on %s: remove unneeded downloads/large files, empty the Recycle Bin, or run Disk Cleanup (cleanmgr). Keep at least 10-15%% free for updates and temp files." % letter,
+                    title="Low free space on %s" % label,
+                    detail="%s has %.1f GB free of %.1f GB (%.1f%% free)." % (label, free, size, pct),
+                    recommendation=advice,
                 ))
-    elif os.name != "nt":
+    elif family != "windows":
         try:
             usage = shutil.disk_usage("/")
             pct = usage.free / usage.total * 100.0 if usage.total else 100.0
             facts["root_disk"] = {"total_gb": round(usage.total / 1e9, 1), "free_gb": round(usage.free / 1e9, 1)}
-            if pct < 5.0 or pct < 10.0:
+            if pct < 10.0:
                 result.findings.append(Finding(
                     id="low-disk-root",
                     severity="error" if pct < 5.0 else "warning",
@@ -427,8 +890,9 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
             health = str(disk.get("health") or "")
             name = disk.get("name") or "disk"
             if health and health.lower() != "healthy":
+                disk_slug = re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-") or "disk"
                 result.findings.append(Finding(
-                    id="disk-health-%s" % name.lower().replace(" ", "-"),
+                    id="disk-health-%s" % disk_slug,
                     severity="error",
                     category="storage",
                     title="Disk reports health '%s'" % health,
@@ -471,7 +935,23 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
             recommendation="Check each service in Services (services.msc): review why it stopped, then start it or set its startup type appropriately. Do not start services you do not recognize without checking what they belong to.",
         ))
 
-    # Time service
+    # Failed systemd units (Linux)
+    failed_units = as_list(probe.get("failed_services"))
+    if failed_units:
+        names = []
+        for unit in failed_units[:10]:
+            if isinstance(unit, dict):
+                names.append(str(unit.get("name") or "?"))
+        result.findings.append(Finding(
+            id="failed-systemd-units",
+            severity="warning",
+            category="services",
+            title="%d systemd unit(s) failed" % len(failed_units),
+            detail="; ".join(names) + ("; ..." if len(failed_units) > 10 else ""),
+            recommendation="Inspect each failed unit with 'systemctl status <unit>' and 'journalctl -xeu <unit>'. Fix the cause, then restart or re-enable it; do not restart unknown units blindly.",
+        ))
+
+    # Time service (Windows)
     time_svc = probe.get("time_service") if isinstance(probe.get("time_service"), dict) else {}
     if time_svc:
         facts["time_service"] = time_svc
@@ -485,7 +965,21 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
                 recommendation="Enable/start the Windows Time service (w32time) and resync the clock: run 'net start w32time' and 'w32tm /resync' from an Administrator prompt; set the service to Automatic if it is Disabled.",
             ))
 
-    # Recent System critical/error events
+    # Time synchronization (Linux timedatectl)
+    time_sync = probe.get("time_sync") if isinstance(probe.get("time_sync"), dict) else {}
+    if time_sync:
+        facts["time_sync"] = time_sync
+        if time_sync.get("synchronized") is False:
+            result.findings.append(Finding(
+                id="time-sync",
+                severity="warning",
+                category="services",
+                title="System clock is not NTP-synchronized",
+                detail="timedatectl reports NTPSynchronized=no.",
+                recommendation="Enable automatic time synchronization: run 'sudo timedatectl set-ntp true' and check 'timedatectl status'. Ensure the systemd-timesyncd (or chrony/ntp) service is running.",
+            ))
+
+    # Recent System critical/error events (Windows) or error-priority journal entries (Linux)
     events = probe.get("events") if isinstance(probe.get("events"), dict) else {}
     if events:
         count = int(events.get("count") or 0)
@@ -495,15 +989,54 @@ def collect_scan(temp_days: int, temp_min_mb: int, sandbox_root: str) -> ScanRes
             bits = []
             for item in top[:5]:
                 if isinstance(item, dict):
-                    bits.append("%s id %s (%s x%s)" % (
-                        item.get("provider") or "?", item.get("id") or "?", item.get("level") or "error", item.get("count") or "?"))
+                    provider = item.get("provider") or "?"
+                    if item.get("id"):
+                        bits.append("%s id %s (%s x%s)" % (
+                            provider, item.get("id"), item.get("level") or "error", item.get("count") or "?"))
+                    else:
+                        bits.append("%s (x%s)" % (provider, item.get("count") or "?"))
+            if family == "linux":
+                title = "Recent error-priority journal entries (%d%s in 7 days)" % (
+                    count, "+" if events.get("capped") else "")
+                detail = "Top sources: " + ("; ".join(bits) if bits else "see journalctl")
+                rec = ("Review the errors with: journalctl -p err..emerg --since \"7 days ago\" --no-pager. "
+                       "Inspect repeated services/units; if a storage/NVMe driver repeats, back up data and check the drive first.")
+            else:
+                title = "Recent critical/error events in the System log (%d in 7 days)" % count
+                detail = "Top sources: " + ("; ".join(bits) if bits else "see Event Viewer")
+                rec = ("Open Event Viewer -> Windows Logs -> System, filter Level Critical/Error, and inspect the repeated source(s). "
+                       "Search the provider name and event ID together. If a storage/disk provider repeats, back up data and check the drive first.")
             result.findings.append(Finding(
                 id="system-event-errors",
                 severity="error" if count >= 20 else "warning",
                 category="events",
-                title="Recent critical/error events in the System log (%d in 7 days)" % count,
-                detail="Top sources: " + ("; ".join(bits) if bits else "see Event Viewer"),
-                recommendation="Open Event Viewer -> Windows Logs -> System, filter Level Critical/Error, and inspect the repeated source(s). Search the provider name and event ID together. If a storage/disk provider repeats, back up data and check the drive first.",
+                title=title,
+                detail=detail,
+                recommendation=rec,
+            ))
+
+    # Recent crash reports (macOS DiagnosticReports / Linux /var/crash)
+    crash = probe.get("crash_reports") if isinstance(probe.get("crash_reports"), dict) else {}
+    if crash:
+        crash_count = int(crash.get("count") or 0)
+        if crash_count > 0:
+            facts["crash_reports"] = crash
+            recent = as_list(crash.get("recent"))
+            dirs = as_list(crash.get("dirs"))
+            if family == "macos":
+                crash_rec = ("Open Console or ~/Library/Logs/DiagnosticReports and inspect the named crash report. "
+                             "Update the affected app and macOS; if crashes repeat, report the report to the app vendor.")
+            else:
+                crash_rec = ("Inspect the crash files in /var/crash (or the listed folder), check which program crashed, "
+                             "and update or remove the affected package.")
+            result.findings.append(Finding(
+                id="crash-reports",
+                severity="warning",
+                category="events",
+                title="Recent crash reports found (%d in 7 days)" % crash_count,
+                detail="Recent: " + ("; ".join(str(x) for x in recent[:6]) if recent else "see folders") +
+                       ((" | folders: " + ", ".join(str(d) for d in dirs)) if dirs else ""),
+                recommendation=crash_rec,
             ))
 
     # Defender status
