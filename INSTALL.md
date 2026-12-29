@@ -18,11 +18,16 @@ NIAH application files from GitHub itself.
 
 **Windows (PowerShell 5.1+):**
 
+Double-click **`install.bat`** — no options or command line needed. It runs the
+installer and keeps the window open at the end so the result is readable.
+
+Or from a Command Prompt:
+
 ```bat
-install.cmd
+install.bat
 ```
 
-Or directly:
+`install.cmd` is kept as an alternate launcher without the end-of-run pause, or run PowerShell directly:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
@@ -64,7 +69,7 @@ install cleanly with instructions.
 
 ## Installer options
 
-### Windows (`install.ps1` / `install.cmd`)
+### Windows (`install.ps1` / `install.bat` / `install.cmd`)
 
 | Option | Meaning |
 | --- | --- |
@@ -73,6 +78,10 @@ install cleanly with instructions.
 | `-Yes` | Answer yes to all prompts (dependency installs and PATH) |
 | `-NoDeps` | Do not offer to install missing dependencies |
 | `-NoPath` | Do not offer to add the install folder to the user PATH |
+
+`install.bat` forwards any of these options, or just double-click it for the
+default interactive install. Set `NIAH_NO_PAUSE=1` to skip its final
+"Press any key" when calling it from automation.
 
 Example without prompts that touches no system settings:
 

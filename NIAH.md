@@ -12,8 +12,10 @@ checks dependencies, and asks permission before installing any missing
 program (Python 3.7+ is required; `smartctl` is optional). See
 [`INSTALL.md`](INSTALL.md).
 
+Double-click `install.bat` (or run it from a terminal):
+
 ```bat
-install.cmd
+install.bat
 ```
 
 Linux / macOS:
