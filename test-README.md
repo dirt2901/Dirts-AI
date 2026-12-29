@@ -1,4 +1,6 @@
-# test - NIAH installer VM test
+# test - NIAH (Needle In A Haystack) installer VM test
+
+NIAH stands for **Needle In A Haystack**.
 
 Runs the NIAH installer inside every Hyper-V VM on this computer, one VM at a
 time, using the ai-vm-framework Hyper-V conventions:

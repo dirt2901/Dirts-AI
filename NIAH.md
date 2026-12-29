@@ -1,4 +1,6 @@
-# NIAH - system scan, report, and tested fixes
+# NIAH (Needle In A Haystack) - system scan, report, and tested fixes
+
+**NIAH** stands for **Needle In A Haystack**.
 
 NIAH scans the computer it is installed on, reports problems with a
 recommendation for each one, and asks before applying an automatic fix. Every

@@ -1,4 +1,6 @@
-# Installing NIAH
+# Installing NIAH (Needle In A Haystack)
+
+NIAH stands for **Needle In A Haystack**.
 
 NIAH installs with a small native installer for each OS. The installer:
 
