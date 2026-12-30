@@ -100,6 +100,16 @@ the total 3-hour timeout is aborted and recorded as an error row with a specific
 one stuck or runaway model cannot block the rest of the batch. Progress lines print while a
 model is streaming.
 
+Before the 3-hour ceiling, guardrails catch typical early failures:
+- `guardrail: repetition loop detected after N tokens (...)` when the normalized rolling window
+  shows sustained repeated 4-word shingles, lines/sentences, template tokens, or number chains.
+- `guardrail: low output rate X tok/s < 1.00 tok/s after N tokens in Ts` when streaming stays
+  below `-MinTokensPerSec` / `--min-tokens-per-sec` (default 1.0; `0` disables) after
+  `-SlowMinSeconds` / `--slow-min-seconds` (default 60) and `-SlowMinTokens` /
+  `--slow-min-tokens` (default 5).
+
+The 3-hour total timeout remains as the safety net for anything that slips past the filters.
+
 ## The 29 CSV columns
 
 | Column | Meaning | Source |
