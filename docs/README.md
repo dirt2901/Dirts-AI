@@ -77,7 +77,10 @@ This sequence is identical in `enter-prompt-models-spreadsheet-safe.ps1` and
     disables). Startup (`-StartupTimeoutSec` / `--startup-timeout`, default 900 s), idle
     (`-IdleTimeoutSec` / `--idle-timeout`, default 180 s), and total (`-TimeoutSec` /
     `--timeout`, default 10800 s = 3 hours) limits bound the request; a timeout becomes
-    an ordinary error row. Wall time is measured around the call.
+    an ordinary error row. Before those limits fire, guardrails abort sustained
+    repetition loops and streams below `-MinTokensPerSec` / `--min-tokens-per-sec`
+    (default 1.0 tok/s) after `-SlowMinSeconds` / `--slow-min-seconds` (60) and
+    `-SlowMinTokens` / `--slow-min-tokens` (5). Wall time is measured around the call.
 12. **`GET /api/ps`** to record where the model actually ran: size, VRAM share,
     processor label, context length, parameter size, quantisation.
 13. **Unload**: `POST /api/generate` with `keep_alive: 0`, then poll `/api/ps` for

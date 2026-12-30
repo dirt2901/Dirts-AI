@@ -52,6 +52,9 @@ a command.
   reply. Timing columns are computed only from the final response's numeric fields
   `load_duration`, `total_duration`, `prompt_eval_duration`, `eval_duration`,
   `prompt_eval_count`, `eval_count`. Startup, idle and total timeouts bound the request.
+  Guardrails abort sustained repetition loops and sustained streams below 1 token/sec
+  (configurable) before the 3-hour total ceiling; each stop is an ordinary error row with
+  the guardrail reason in `notes`.
 - `done` must be `true`. Each field must be a non-negative number; a missing,
   text-valued, boolean or negative field makes the row `error` with
   `metrics rejected: …` and empty timing cells.
