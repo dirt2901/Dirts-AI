@@ -75,7 +75,8 @@ bonsai-2:27b, 100.0, 100.0, 99.5, 99.5, tested, tested, tested, 7, 7, 99.5
 | Cell | Meaning |
 | --- | --- |
 | a number | that model's average score on that prompt across every run it appears in |
-| `tested` | the model ran on that prompt but produced no scored answer (ungradable, or a run never graded - e.g. the deferred gforth runs) |
+| failure label | `loop`, `slow`, `timeout`, `startup`, `idle`, `repeat-limit`, `metrics` or `error` - stamped from the run CSV for a failed attempt |
+| `tested` | the model ran on that prompt but produced no scored answer and no classified failure (ungradable, or a run never graded - e.g. the deferred gforth runs) |
 | blank | never tested on that prompt |
 
 - Prompt labels come from each run's `prompt.txt`. Runs with no `prompt.txt` go in `unknown-prompt`.
@@ -164,7 +165,18 @@ Requests stream (`stream=true`), with three independent limits:
 - **Total** (`-TimeoutSec` / `--timeout`, default 10800s = 3h): still streaming past the wall
   clock -> `notes: timed out after 10800s total; still streaming (N tokens received)`.
 
-Any timeout becomes an `error` row and the batch moves on to the next model. Progress lines
+Early guardrails run before the 3-hour safety net:
+- **Repetition loop:** normalized rolling window (last ~60 words; 4-word shingles, repeated
+  lines/sentences, template tokens, number chains) confirmed across consecutive checks ->
+  `notes: guardrail: repetition loop detected after N tokens (...)`.
+- **Low output rate:** streaming below `-MinTokensPerSec` / `--min-tokens-per-sec` (default `1.0`
+  tok/s) after `-SlowMinSeconds` / `--slow-min-seconds` (default `60s`) and `-SlowMinTokens` /
+  `--slow-min-tokens` (default `5` tokens) ->
+  `notes: guardrail: low output rate X tok/s < 1.00 tok/s after N tokens in Ts`. Set the rate to
+  `0` to disable this low-rate guardrail.
+
+Any timeout or guardrail stop becomes an `error` row and the batch moves on to the next model;
+the 3-hour total limit remains for cases that slip past the filters. Progress lines
 (`progress [i/n] model: N tokens in Xs (...)`) print every `-ProgressSec` / `--progress-interval`
 seconds (default 30; set 0 to disable) and do not change the CSV.
 

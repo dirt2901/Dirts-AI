@@ -8,7 +8,8 @@ tests through the normal benchmark runner (enter-prompt-models-spreadsheet-safe.
 Windows, ollama-bench.py elsewhere).
 
 What counts as tested:
-    - a number or 'tested' in the matrix cell means tested (scored, or ran with no usable answer)
+    - a number, 'tested', or a failure label (loop, slow, timeout, startup, idle,
+      repeat-limit, metrics, error) means tested and is not repeated
     - a blank cell, or a model missing from the matrix, means not tested
 
 Which prompts count as active:

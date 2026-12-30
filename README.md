@@ -311,6 +311,9 @@ Parameters, same meaning on both runners:
 | `-StartupTimeoutSec N` | `--startup-timeout N` | abort when no stream data arrives at all, default `900` |
 | `-IdleTimeoutSec N` | `--idle-timeout N` | abort when streaming goes silent, default `180` |
 | `-ProgressSec N` | `--progress-interval N` | print streaming progress every N seconds, default `30`; `0` disables |
+| `-MinTokensPerSec R` | `--min-tokens-per-sec R` | abort sustained output below this rate, default `1.0`; `0` disables the low-rate guardrail |
+| `-SlowMinSeconds N` | `--slow-min-seconds N` | seconds of generation before the low-rate guardrail can trigger, default `60` |
+| `-SlowMinTokens N` | `--slow-min-tokens N` | tokens received before the low-rate guardrail can trigger, default `5` |
 | `-Api URL` | `--api URL` | endpoint, loopback by default |
 | `-AllowRemote` | `--allow-remote` | permit a non-loopback endpoint |
 | `-LogPrompt` | `--log-prompt` | store the prompt text in `.done` |
@@ -398,6 +401,15 @@ model that stayed loaded for the next one.
   continues with the next model. `-ProgressSec` / `--progress-interval` defaults to
   `30` and logs token count/rate while streaming (`0` disables it); progress is console
   output only and the 29 CSV columns are unchanged.
+- **Early guardrails run before the 3-hour safety net.** Sustained repetition (4-word
+  shingle duplicate ratio, repeated lines/sentences, repeated template tokens or number
+  chains, confirmed across consecutive checks) aborts with
+  `guardrail: repetition loop detected after N tokens (...)`. Output that stays below
+  `-MinTokensPerSec` / `--min-tokens-per-sec` (default `1.0` tok/s) after
+  `-SlowMinSeconds` / `--slow-min-seconds` (default `60`) and `-SlowMinTokens` /
+  `--slow-min-tokens` (default `5`) aborts with `guardrail: low output rate ...`. Both
+  become normal `error` rows so the batch continues; the 3-hour cap remains for runs
+  that slip past the guardrails.
 
 Exit codes: `0` every model reached, every row written, every unload verified,
 and the `.done` marker written; `1` anything else — a run failed, a model stayed
