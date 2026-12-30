@@ -137,6 +137,17 @@
     Print a streaming progress line every N seconds (token count, rate, time
     since last token). Default 30. Set 0 to disable progress output.
 
+.PARAMETER MinTokensPerSec
+    Low-output guardrail: abort a request when streaming stays below this many
+    tokens per second (default 1.0) after SlowMinSeconds and SlowMinTokens. Set
+    0 to disable this guardrail.
+
+.PARAMETER SlowMinSeconds
+    Minimum generation time before the low-rate guardrail can trigger (default 60).
+
+.PARAMETER SlowMinTokens
+    Minimum tokens received before the low-rate guardrail can trigger (default 5).
+
 .PARAMETER Api
     One explicit Ollama base URL. Defaults to http://127.0.0.1:11434. Anything
     that is not a loopback address is refused unless -AllowRemote is given.
@@ -181,6 +192,9 @@ param(
     [ValidateRange(1, 2147483647)][int]$StartupTimeoutSec = 900,
     [ValidateRange(1, 2147483647)][int]$IdleTimeoutSec = 180,
     [ValidateRange(0, 2147483647)][int]$ProgressSec = 30,
+    [ValidateRange(0.0, 1000000.0)][double]$MinTokensPerSec = 1.0,
+    [ValidateRange(0, 2147483647)][int]$SlowMinSeconds = 60,
+    [ValidateRange(0, 2147483647)][int]$SlowMinTokens = 5,
     [string]$Api = 'http://127.0.0.1:11434',
     [ValidateSet('Chat', 'Generate')][string]$Mode = 'Chat',
     [switch]$AllowRemote,
@@ -316,12 +330,96 @@ function Get-InnermostErrorText([object]$errorOrException) {
     return [string]$ex
 }
 
+# Guardrail thresholds (kept in step with ollama-bench.py).
+$script:LoopCheckEvery = 20
+$script:LoopConfirmChecks = 3
+$script:LoopTailKeep = 4000
+$script:LoopTailMax = 8000
+
+function Normalize-GuardText([string]$text) {
+    $t = $text.ToLowerInvariant()
+    $t = [regex]::Replace($t, '\d+', '#')
+    return [regex]::Replace($t, '[^\S\n]+', ' ')
+}
+
+function Get-LoopGuardSignal([string]$RawTail) {
+    # Return a short reason when the recent stream looks like a repetition loop.
+    if ($RawTail.Length -lt 160) { return '' }
+    $norm = Normalize-GuardText $RawTail
+    $flat = ([regex]::Replace($norm, '[^a-z0-9#]+', ' ')).Trim()
+    $words = @($flat -split '\s+' | Where-Object { $_ })
+    if ($words.Count -gt 60) {
+        $words = $words[($words.Count - 60)..($words.Count - 1)]
+    }
+    $shingles = @()
+    if ($words.Count -ge 24) {
+        for ($i = 0; $i -le $words.Count - 4; $i++) {
+            $shingles += (($words[$i..($i + 3)]) -join ' ')
+        }
+    }
+    $shingleRatio = 0.0
+    if ($shingles.Count -ge 15) {
+        $unique = @($shingles | Select-Object -Unique).Count
+        $shingleRatio = 1.0 - ($unique / [double]$shingles.Count)
+        if ($shingleRatio -ge 0.50) {
+            return ("repeated 4-word shingles {0:F2}" -f $shingleRatio)
+        }
+    }
+
+    $lineCounts = @{}
+    foreach ($rawLine in ($norm -split "`n")) {
+        $line = (($rawLine -replace '\s+', ' ').Trim())
+        if ($line.Length -ge 20) {
+            if ($lineCounts.ContainsKey($line)) { $lineCounts[$line]++ } else { $lineCounts[$line] = 1 }
+        }
+    }
+    $maxLine = 0
+    foreach ($count in $lineCounts.Values) { if ($count -gt $maxLine) { $maxLine = $count } }
+    if ($maxLine -ge 6 -and $shingleRatio -ge 0.35) {
+        return "repeated line x$maxLine"
+    }
+
+    $sentenceCounts = @{}
+    foreach ($rawSentence in [regex]::Split($norm, '[.!?\n]+')) {
+        $sentence = (($rawSentence -replace '\s+', ' ').Trim())
+        if ($sentence.Length -ge 20) {
+            if ($sentenceCounts.ContainsKey($sentence)) { $sentenceCounts[$sentence]++ } else { $sentenceCounts[$sentence] = 1 }
+        }
+    }
+    $maxSentence = 0
+    foreach ($count in $sentenceCounts.Values) { if ($count -gt $maxSentence) { $maxSentence = $count } }
+    if ($maxSentence -ge 6 -and $shingleRatio -ge 0.35) {
+        return "repeated sentence x$maxSentence"
+    }
+
+    $tokens = [regex]::Matches($RawTail.ToLowerInvariant(), '<\|\s*[a-z0-9_]+\s*\|>')
+    if ($tokens.Count -gt 0) {
+        $counts = @{}
+        foreach ($m in $tokens) {
+            $tok = $m.Value
+            if ($counts.ContainsKey($tok)) { $counts[$tok]++ } else { $counts[$tok] = 1 }
+        }
+        $maxToken = 0
+        foreach ($count in $counts.Values) { if ($count -gt $maxToken) { $maxToken = $count } }
+        if ($maxToken -ge 4 -or $tokens.Count -ge 6) {
+            return "repeated template tokens x$($tokens.Count)"
+        }
+    }
+
+    if ($norm -match '(?:#\s*[-\u2013\u2014,]\s*){4,}#') {
+        return 'repeated number chain'
+    }
+    return ''
+}
+
 function Invoke-OllamaStream {
     # POST stream=true and read the NDJSON stream, merging chunks into the final
     # response object. Three independent limits tell slow models from failures:
     # startup (no data yet / model load), idle (generation went silent), and
-    # total wall clock (runaway that keeps producing tokens). Progress lines go
-    # to the console only when ProgressSec > 0; the CSV layout is unchanged.
+    # total wall clock (runaway that keeps producing tokens). Guardrails abort
+    # repetition loops and sustained low output rates before the 3-hour cap.
+    # Progress lines go to the console only when ProgressSec > 0; CSV layout is
+    # unchanged.
     param(
         [string]$Uri,
         [string]$Json,
@@ -330,6 +428,9 @@ function Invoke-OllamaStream {
         [int]$IdleTimeoutSec,
         [int]$TotalTimeoutSec,
         [int]$ProgressSec,
+        [double]$MinTokensPerSec = 1.0,
+        [int]$SlowMinSeconds = 60,
+        [int]$SlowMinTokens = 5,
         [string]$Label = 'model'
     )
     Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
@@ -396,6 +497,10 @@ function Invoke-OllamaStream {
         $gotChunk = $false
         $lastChunk = 0.0
         $lastLog = 0.0
+        $loopTail = ''
+        $loopStreak = 0
+        $loopReason = ''
+        $firstTokenAt = -1.0
         $final = $null
         $readTask = $null
         while ($true) {
@@ -477,7 +582,36 @@ function Invoke-OllamaStream {
             }
             if ($c) { [void]$content.Append($c) }
             if ($t) { [void]$thinking.Append($t) }
-            if ($c -or $t) { $tokens++ }
+            if ($c -or $t) {
+                $tokens++
+                $nowToken = $sw.Elapsed.TotalSeconds
+                $loopTail += $t + $c
+                if ($loopTail.Length -gt $script:LoopTailMax) {
+                    $loopTail = $loopTail.Substring($loopTail.Length - $script:LoopTailKeep)
+                }
+                if ($firstTokenAt -lt 0) { $firstTokenAt = $nowToken }
+                if (($tokens % $script:LoopCheckEvery) -eq 0) {
+                    $reason = Get-LoopGuardSignal $loopTail
+                    if ($reason) {
+                        $loopStreak++
+                        $loopReason = $reason
+                    } else {
+                        $loopStreak = 0
+                    }
+                    if ($loopStreak -ge $script:LoopConfirmChecks) {
+                        throw ("guardrail: repetition loop detected after $tokens tokens ($loopReason)")
+                    }
+                }
+                if ($MinTokensPerSec -gt 0) {
+                    $elapsed = $nowToken - $firstTokenAt
+                    if ($elapsed -ge $SlowMinSeconds -and $tokens -ge $SlowMinTokens) {
+                        $rate = if ($elapsed -gt 0) { $tokens / $elapsed } else { 0.0 }
+                        if ($rate -lt $MinTokensPerSec) {
+                            throw ("guardrail: low output rate {0:F2} tok/s < {1:F2} tok/s after {2} tokens in {3:F1}s" -f $rate, $MinTokensPerSec, $tokens, $elapsed)
+                        }
+                    }
+                }
+            }
             if ($chunk.done -eq $true) { $final = $chunk; break }
         }
         if ($null -eq $final) { throw "stream ended before done=true ($tokens tokens received)" }
@@ -881,7 +1015,9 @@ foreach ($item in $plan) {
         # is detected quickly instead of waiting for the whole 3-hour ceiling.
         $response = Invoke-OllamaStream -Uri $requestUri -Json $json -Mode $Mode `
             -StartupTimeoutSec $StartupTimeoutSec -IdleTimeoutSec $IdleTimeoutSec `
-            -TotalTimeoutSec $TimeoutSec -ProgressSec $ProgressSec -Label $label
+            -TotalTimeoutSec $TimeoutSec -ProgressSec $ProgressSec -Label $label `
+            -MinTokensPerSec $MinTokensPerSec -SlowMinSeconds $SlowMinSeconds `
+            -SlowMinTokens $SlowMinTokens
     } catch {
         $errorText = Get-RequestErrorText $_
     }

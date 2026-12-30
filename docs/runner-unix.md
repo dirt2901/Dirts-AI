@@ -22,6 +22,9 @@ python3 ollama-bench.py --list-file models-tiny.txt --prompt "Say ok" --yes
 | `--startup-timeout SECONDS` | abort when no stream data arrives at all, default `900` |
 | `--idle-timeout SECONDS` | abort when the stream goes silent after generation starts, default `180` |
 | `--progress-interval SECONDS` | print streaming progress every N seconds, default `30`; `0` disables |
+| `--min-tokens-per-sec RATE` | abort sustained output below this rate, default `1.0` tok/s; `0` disables the low-rate guardrail |
+| `--slow-min-seconds SECONDS` | generation time before the low-rate guardrail can trigger, default `60` |
+| `--slow-min-tokens N` | tokens received before the low-rate guardrail can trigger, default `5` |
 | `--api URL` | endpoint, default `http://127.0.0.1:11434` |
 | `--allow-remote` | permit a non-loopback endpoint |
 | `--log-prompt` | store the prompt text in `.done` |
@@ -33,7 +36,10 @@ working directory, so a launcher and a manual call behave the same.
 Model responses stream (`stream=true` NDJSON) and are merged into the final
 response object. The startup, idle, and total timeouts above bound one request;
 progress lines go to stdout only (never the CSV) every `--progress-interval`
-seconds, with `0` disabling them.
+seconds, with `0` disabling them. Before those limits fire, guardrails abort
+sustained repetition loops (`guardrail: repetition loop detected...`) and
+streams below `--min-tokens-per-sec` (`guardrail: low output rate...`); the
+3-hour total timeout remains the safety net.
 
 ## Reading the file, in order
 

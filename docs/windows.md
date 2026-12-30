@@ -137,6 +137,9 @@ Parameters:
 | `-StartupTimeoutSec N` | abort when no stream data arrives at all, default `900` |
 | `-IdleTimeoutSec N` | abort when the stream goes silent after generation starts, default `180` |
 | `-ProgressSec N` | print streaming progress every N seconds, default `30`; `0` disables |
+| `-MinTokensPerSec R` | abort sustained output below this rate, default `1.0` tok/s; `0` disables the low-rate guardrail |
+| `-SlowMinSeconds N` | generation time before the low-rate guardrail can trigger, default `60` |
+| `-SlowMinTokens N` | tokens received before the low-rate guardrail can trigger, default `5` |
 | `-Api URL` | endpoint, default `http://127.0.0.1:11434` |
 | `-AllowRemote` | permit a non-loopback endpoint |
 | `-LogPrompt` | store the prompt text in `.done` |
@@ -145,6 +148,9 @@ Parameters:
 Text responses stream (`stream=true` NDJSON) and are merged into the final response
 object. The three timeout parameters above bound startup, idle, and total request
 time; progress lines are console output only and never change the CSV columns.
+Before those limits fire, guardrails abort sustained repetition loops
+(`guardrail: repetition loop detected...`) and streams below `-MinTokensPerSec`
+(`guardrail: low output rate...`); the 3-hour total timeout remains the safety net.
 
 Line endings matter: `.bat` files must stay CRLF. The repository's
 `.gitattributes` enforces that (`*.bat text eol=crlf`), so a clone on any platform

@@ -30,7 +30,9 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import os
+import re
 import secrets
 import socket
 import ssl
@@ -301,8 +303,101 @@ def _non_negative_int(name: str):
     return parse_value
 
 
+def _non_negative_float(name: str):
+    def parse_value(value: str) -> float:
+        try:
+            number = float(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError("%s must be a number" % name)
+        if not math.isfinite(number) or number < 0:
+            raise argparse.ArgumentTypeError("%s must be 0 or greater" % name)
+        return number
+    return parse_value
+
+
+# ---------------------------------------------------------------------------
+# Guardrails: catch repetition loops and low-rate streams before the 3h cap
+# ---------------------------------------------------------------------------
+
+LOOP_CHECK_EVERY = 20          # tokens between loop checks
+LOOP_CONFIRM_CHECKS = 3        # consecutive checks before aborting
+LOOP_TAIL_KEEP = 4000          # raw characters kept for analysis
+LOOP_TAIL_MAX = 8000           # trim point for the rolling raw tail
+LOOP_WINDOW_WORDS = 60
+LOOP_SHINGLE_SIZE = 4
+LOOP_SHINGLE_MIN_WORDS = 24
+LOOP_SHINGLE_MIN_COUNT = 15
+LOOP_SHINGLE_THRESHOLD = 0.50
+LOOP_COMBINE_SHINGLE = 0.35
+LOOP_LINE_MIN_LEN = 20
+LOOP_SENTENCE_MIN_LEN = 20
+LOOP_REPEAT_COUNT = 6
+LOOP_TEMPLATE_COUNT = 6
+
+
+def normalize_guard_text(raw: str) -> str:
+    """Lowercase, turn digit runs into '#', and collapse spaces while keeping lines."""
+    text = raw.lower()
+    text = re.sub(r"\d+", "#", text)
+    return re.sub(r"[^\S\n]+", " ", text)
+
+
+def loop_guard_signal(raw_tail: str) -> str:
+    """Return a short reason when the recent stream looks like a repetition loop."""
+    if len(raw_tail) < 160:
+        return ""
+    norm = normalize_guard_text(raw_tail)
+    flat = re.sub(r"[^a-z0-9#]+", " ", norm).strip()
+    words = flat.split()
+    if len(words) > LOOP_WINDOW_WORDS:
+        words = words[-LOOP_WINDOW_WORDS:]
+    shingles = []
+    if len(words) >= LOOP_SHINGLE_MIN_WORDS:
+        shingles = [" ".join(words[i:i + LOOP_SHINGLE_SIZE])
+                    for i in range(len(words) - LOOP_SHINGLE_SIZE + 1)]
+    shingle_ratio = 0.0
+    if len(shingles) >= LOOP_SHINGLE_MIN_COUNT:
+        shingle_ratio = 1.0 - (len(set(shingles)) / float(len(shingles)))
+        if shingle_ratio >= LOOP_SHINGLE_THRESHOLD:
+            return "repeated 4-word shingles %.2f" % shingle_ratio
+
+    line_counts = {}
+    for raw_line in norm.splitlines():
+        line = " ".join(raw_line.split())
+        if len(line) >= LOOP_LINE_MIN_LEN:
+            line_counts[line] = line_counts.get(line, 0) + 1
+    if line_counts:
+        line, count = max(line_counts.items(), key=lambda item: item[1])
+        if count >= LOOP_REPEAT_COUNT and shingle_ratio >= LOOP_COMBINE_SHINGLE:
+            return "repeated line x%d" % count
+
+    sentence_counts = {}
+    for raw_sentence in re.split(r"[.!?\n]+", norm):
+        sentence = " ".join(raw_sentence.split())
+        if len(sentence) >= LOOP_SENTENCE_MIN_LEN:
+            sentence_counts[sentence] = sentence_counts.get(sentence, 0) + 1
+    if sentence_counts:
+        sentence, count = max(sentence_counts.items(), key=lambda item: item[1])
+        if count >= LOOP_REPEAT_COUNT and shingle_ratio >= LOOP_COMBINE_SHINGLE:
+            return "repeated sentence x%d" % count
+
+    template_tokens = re.findall(r"<\|\s*[a-z0-9_]+\s*\|>", raw_tail.lower())
+    if template_tokens:
+        counts = {}
+        for token in template_tokens:
+            counts[token] = counts.get(token, 0) + 1
+        if max(counts.values()) >= 4 or len(template_tokens) >= LOOP_TEMPLATE_COUNT:
+            return "repeated template tokens x%d" % len(template_tokens)
+
+    if re.search(r"(?:#\s*[-–—,]\s*){4,}#", norm):
+        return "repeated number chain"
+    return ""
+
+
 def stream_chat(request_uri: str, body: dict, *, timeout: int, startup_timeout: int,
-                idle_timeout: int, progress_interval: int, label: str) -> dict:
+                idle_timeout: int, progress_interval: int, label: str,
+                min_tokens_per_sec: float = 1.0, slow_min_seconds: int = 60,
+                slow_min_tokens: int = 5) -> dict:
     """POST with stream=true, returning the final JSON object with the full text merged.
 
     Three independent limits catch trouble without mistaking a slow model for a dead one:
@@ -350,6 +445,10 @@ def stream_chat(request_uri: str, body: dict, *, timeout: int, startup_timeout: 
     got_chunk = False
     last_chunk = started
     last_log = started
+    loop_tail = ""
+    loop_streak = 0
+    loop_reason = ""
+    first_token_at = None
     try:
         payload = json.dumps(body).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/x-ndjson"}
@@ -460,6 +559,31 @@ def stream_chat(request_uri: str, body: dict, *, timeout: int, startup_timeout: 
                 thinking_parts.append(t)
             if c or t:
                 tokens += 1
+                now = time.monotonic()
+                loop_tail += t + c
+                if len(loop_tail) > LOOP_TAIL_MAX:
+                    loop_tail = loop_tail[-LOOP_TAIL_KEEP:]
+                if first_token_at is None:
+                    first_token_at = now
+                if tokens % LOOP_CHECK_EVERY == 0:
+                    reason = loop_guard_signal(loop_tail)
+                    if reason:
+                        loop_streak += 1
+                        loop_reason = reason
+                    else:
+                        loop_streak = 0
+                    if loop_streak >= LOOP_CONFIRM_CHECKS:
+                        raise RunError("guardrail: repetition loop detected after %d tokens (%s)"
+                                       % (tokens, loop_reason))
+                if min_tokens_per_sec > 0:
+                    elapsed = now - first_token_at
+                    if elapsed >= slow_min_seconds and tokens >= slow_min_tokens:
+                        rate = tokens / elapsed if elapsed > 0 else 0.0
+                        if rate < min_tokens_per_sec:
+                            raise RunError(
+                                "guardrail: low output rate %.2f tok/s < %.2f tok/s "
+                                "after %d tokens in %.1fs"
+                                % (rate, min_tokens_per_sec, tokens, elapsed))
             if chunk.get("done") is True:
                 final = chunk
                 break
@@ -615,6 +739,18 @@ def build_parser() -> argparse.ArgumentParser:
                         default=30, metavar="SECONDS",
                         help="Print a streaming progress line every N seconds "
                              "(default: %(default)s; 0 disables).")
+    parser.add_argument("--min-tokens-per-sec", type=_non_negative_float("--min-tokens-per-sec"),
+                        default=1.0, metavar="RATE",
+                        help="Abort when streaming output stays below this many tokens/sec "
+                             "(default: %(default)s; 0 disables the low-rate guardrail).")
+    parser.add_argument("--slow-min-seconds", type=_non_negative_int("--slow-min-seconds"),
+                        default=60, metavar="SECONDS",
+                        help="Only apply the low-rate guardrail after this many seconds of "
+                             "generation (default: %(default)s).")
+    parser.add_argument("--slow-min-tokens", type=_non_negative_int("--slow-min-tokens"),
+                        default=5, metavar="N",
+                        help="Only apply the low-rate guardrail after this many tokens "
+                             "(default: %(default)s).")
     parser.add_argument("--mode", type=str.lower, choices=("chat", "generate"),
                         default="chat",
                         help="chat (default) posts one user message to /api/chat; "
@@ -838,7 +974,10 @@ def main(argv=None) -> int:
             response = stream_chat(
                 request_uri, body, timeout=args.timeout,
                 startup_timeout=args.startup_timeout, idle_timeout=args.idle_timeout,
-                progress_interval=args.progress_interval, label=label)
+                progress_interval=args.progress_interval, label=label,
+                min_tokens_per_sec=args.min_tokens_per_sec,
+                slow_min_seconds=args.slow_min_seconds,
+                slow_min_tokens=args.slow_min_tokens)
         except RunError as exc:
             error_text = str(exc)
         wall = time.monotonic() - started
