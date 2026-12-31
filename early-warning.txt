@@ -1,0 +1,203 @@
+EARLY WARNING SIGNS FOR TIMED-OUT MODELS
+Generated 2026-12-30
+================================================================================
+
+SCOPE
+-----
+Examined all saved runs across:
+  - C:\Users\dirt\tests\results
+  - C:\Users\dirt\projects\results\ai-results
+  - Z:\ai-results
+
+Deduplicating runs across those locations gives 120 unique runs / 8,888 rows.
+
+Timeout totals: 120 timeout rows across 55 distinct models.
+
+  Timeout kind                                                       Rows  Models
+  -----------------------------------------------------------------  ----  ------
+  timed out after 10800s total; still streaming (N tokens received)    60      28
+  Legacy "The request was aborted: The operation has timed out."       50      29
+  (also 10,800s wall time)
+  HTTP 500 ... timed out waiting for llama-server to start             10       8
+
+Also found 14 "prediction aborted, token repeat limit reached" rows
+across 13 models. These overlap heavily with the timed-out models.
+
+Note: The current runner does not save partial response text for failed
+requests, so timeout rows themselves only contain token counts and notes.
+This analysis uses the saved outputs those same models produced in other
+runs (35 unique outputs over 50 KB from the 28 still-streaming timeout
+models) plus the timeout token counts.
+
+MAIN FINDING: MOST TIMEOUTS ARE RUNAWAY REPETITION LOOPS
+---------------------------------------------------------
+For the 28 models that hit the 3-hour "still streaming" timeout:
+  - 25 of 28 produced more than 100,000 tokens before the timeout.
+  - Range: 122,733 to 556,308 tokens.
+  - Average rates while timing out: roughly 11 to 52 tokens/sec for 3 hours.
+
+Their saved outputs show the same pattern: repetition, usually starting
+very early in the stream.
+
+REPETITION ONSET IN 35 LARGE OUTPUTS FROM THOSE MODELS
+-------------------------------------------------------
+  - 34/35 contained repeated normalized lines/sentences (digits replaced
+    with # so incrementing counters still match).
+  - The 35th was a numeric-range loop (...2020-2021-2022-...) starting at
+    character 370.
+  - Earliest repeated line/sentence position:
+      median: 463 characters (~120 tokens)
+      p90:    2,241 characters (~560 tokens)
+      max:    3,465 characters (~870 tokens, only 3.6% into final output)
+  - Median onset was 0.11% of the final output stream.
+
+COMMON LOOP SHAPES OBSERVED
+----------------------------
+1. Numbered template with incrementing count
+   - internlm2:1.8b-chat-v2.5-q3_K_S alternates two identical steps,
+     numbering past "146."
+   - Starts around char 380.
+
+2. Repeated headings/steps
+   - qwen2.5-coder:1.5b-instruct-q4_K_S repeats
+     "### 7. Check for Malware or Viruses" past "### 6318."
+   - Starts around char 2,241.
+
+3. Inline sentence loop with no newlines
+   - qwen2.5-coder:1.5b-base-q4_0 repeats
+     "I am not looking for a list..." /
+     "I am not looking for a site..." endlessly.
+   - Starts around char 383.
+
+4. Prompt-echo loop
+   - qwen2.5:0.5b-base-q2_K repeats
+     "write about 200 words on cachingodynamics..."
+     (starts around char 409).
+   - deepseek-coder:1.3b-base repeats the prompt plus <|im_end|>
+     (starts around char 133).
+
+5. Link/image boilerplate loop
+   - reader-lm variants repeat the same Microsoft/CrowdStrike/zenfolio
+     links. Starts around chars 104-1,827.
+
+6. Chat-template token loop
+   - llama3.2:1b-text repeats "<|im_start|>siteadmin" / "<|im_end|>"
+     (starts around char 78-93).
+   - deepseek-coder:1.3b-base repeats "assistant ->user: i am not sure"
+     (starts around char 149).
+
+7. Number-chain loop
+   - qwen2.5-coder:1.5b-base-q3_K_M repeats a URL number range
+     "...2020-2021-...-50000". Starts around char 370.
+
+Additional examples:
+  - granite3.1-moe:1b-instruct-q3_K_L repeats
+    "- Copy the backup of your current posts..." from char 2,192 into a
+    2.79 MB output.
+  - granite3.1-moe:1b-instruct-q5_K_S repeats quiz items
+    ("33. Q: In which month...") from char 2,245.
+  - qwen2.5:1.5b-instruct-q2_K repeats
+    "What's The Great and The Small..." from char 1,877.
+  - reader-lm:0.5b-fp16 repeats the same download link from char 312 into
+    a 1.39 MB output.
+
+Earliest warning is not length or speed; it is content degenerating into
+repeated lines, sentences, or templates within the first few hundred to
+about 900 tokens.
+
+IMPORTANT EXCEPTION: SLOW LARGE MODELS WITHOUT REPETITION
+----------------------------------------------------------
+Three models timed out while producing few tokens and showed no loop
+evidence in their saved outputs:
+
+  Model                        Timeout tokens  Timeout rate  Typical healthy
+  ---------------------------  --------------  ------------  ---------------
+  mistral-medium-3.5:latest    659-784         ~0.07 tok/s   0.07-0.13 tok/s;
+    (8 timeouts)                                               slow runs take
+                                                               6,300-10,500s
+  deepseek-r1:70b              7,598           ~0.70 tok/s   0.69-1.8 tok/s
+  ornith-1.5:122b              39,807          ~3.69 tok/s   4.4-8.6 tok/s
+                                                              (heavy thinking)
+
+These are slowness/long-reasoning timeouts, not repetition loops. A
+repetition detector will not catch them. They need a separate warning based
+on low rolling token rate / projected completion time.
+
+Also, the 8 models with llama-server startup timeouts produced no stream at
+all; only the startup timeout can catch those.
+
+PRACTICAL EARLY-WARNING RULE
+----------------------------
+For loop-type timeouts, a cheap stream watcher could check every ~20-50
+chunks:
+
+1. Normalize streamed text: lowercase, collapse whitespace, replace digit
+   runs with "#".
+2. Track a rolling window of the last ~60 words / ~500 characters.
+3. Flag a probable loop if ANY of:
+   - 4/5-word shingle duplicate ratio in the rolling window >= ~0.45-0.5;
+   - the same normalized line (>=12 chars) or sentence (>=20 chars) appears
+     >=6-8 times;
+   - repeated "-#-#" number chains or repeated URL/template patterns;
+   - repeated chat-template tokens such as <|im_start|> / <|im_end|>.
+4. Require the signal to persist across two consecutive windows to avoid
+   false alarms from normal prose repetition.
+5. Do not use "repetition happened once" alone: duplicate sentences occur in
+   about 28% of normal small outputs too. Use it as a warning score, then
+   confirm with sustained repetition or output volume (e.g. >8K tokens /
+   >50 KB and still repeating).
+
+For the slow-model class, add a separate rule based on elapsed time x
+rolling tok/s vs remaining budget rather than content repetition.
+
+TO CALIBRATE AGAINST ACTUAL TIMEOUT STREAMS
+-------------------------------------------
+The runner (ollama-bench.py) currently discards partial stream text when
+stream_chat raises. Tee the partial stream text to a sidecar file on error
+to validate and tune these thresholds against real timeout streams.
+
+No repository files were changed for this analysis.
+
+
+GUARDRAIL METRICS UPDATE - 2026-12-31
+=====================================
+Audited the 3-hour-timeout rows (wall >= 10800s) and the saved outputs of the
+models that reached that limit. The 2026-12-30 guardrails missed long-period
+loop conditions; both runners (ollama-bench.py and
+enter-prompt-models-spreadsheet-safe.ps1) now use these updated metrics:
+
+  - Rolling raw tail kept for checking: 12,000 chars (trim at 24,000), up
+    from 4,000/8,000. Longer repeated paragraphs/article cycles stay in view.
+  - Local rolling 4-word shingle duplicate ratio: >= 0.50 over the last
+    60 words (unchanged).
+  - Whole-tail 4-word shingle duplicate ratio: >= 0.55 over the retained
+    tail. Catches long inline loops whose local 60-word window is below
+    threshold (for example repeated narration phrases with changing numbers).
+  - Repeated normalized line/sentence count >= 6 is now gated by the
+    whole-tail shingle ratio >= 0.35 instead of the local 60-word ratio.
+    This catches repeated sentences separated by long unique gaps.
+  - Raw repeated short-unit pattern: a unit of 2-16 characters repeated at
+    least 8 times covering >= 60 chars (unit must have >= 2 distinct
+    non-whitespace characters). Catches digit/URL loops such as
+    ...001001001... that digit normalization ("123" -> "#") would collapse.
+  - Existing template-token and number-chain checks remain.
+  - Low-output-rate guardrail remains 1.0 tok/s after 60s and 5 tokens
+    (configurable); it catches slow models such as mistral-medium (0.07
+    tok/s) and deepseek-r1:70b (0.70 tok/s). Slow large models above 1 tok/s
+    (ornith-1.5:122b at ~3.7 tok/s in its timeout run) still need the
+    repetition guard to catch them.
+
+Validation: against the 63 saved timeout-model outputs >= 50 KB, the updated
+detector flags 63/63 (previous metrics missed 10 long-period/digit-collapse
+cases). A random 600-file sample of short outputs triggered increased false
+positives to about 5.7%; most flagged files are themselves repetitive list or
+loop outputs. The 3-hour total cap remains the safety net.
+
+Persistent update files (written/updated by test-grade step 4):
+  - early-warning-metrics.json : guardrail metric values read by the runners
+    plus the recorded 3-hour-timeout audit.
+  - early-warning-updates.txt  : human-readable append-only log of each
+    3-hour-timeout audit update.
+
+On the portable copy, grading.txt is input-only and step 5 is skipped; these
+metric updates are still written beside the portable script.

@@ -1,0 +1,733 @@
+#!/usr/bin/env python3
+"""Run the full local Ollama benchmark test-and-grade cycle (TESTING-WORKFLOW steps 1-6).
+
+This script is for the main machine only (Windows paths: C:\\Users\\dirt\\tests,
+C:\\Users\\dirt\\projects\\results, C:\\Users\\dirt\\projects\\AI-Eval and the portable
+copy at Z:\\ai-test-scripts).
+
+Steps, in order:
+  1. update-test        refresh catalogs\\tested-matrix.csv
+  2. make-tests         regenerate run-new-tests.py from the matrix
+  3. run-new-tests      run the missing tests (asks y/N unless --yes)
+  4. grade new runs     evaluate-results.py prepare + OpenCode grader + --accept-all + check/report
+  5. update-grades      refresh projects\\results\\grading.txt and copy it to Z:\\ai-test-scripts
+  6. remove-omits       update omit-models.txt, prune tier lists, optional remove prompt
+
+Portable version note:
+  If this script is run from a portable copy (for example Z:\\ai-test-scripts) it uses
+  the portable scripts there. On the portable copy, grading.txt is a READ-ONLY input
+  at Z:\\ai-test-scripts\\grading.txt: step 4 reads/uses it without writing back, and
+  step 5 (update-grades) is skipped. Grading.txt is refreshed only on the main machine.
+
+Early-warning audit (in step 4):
+  After grading, step 4 scans the runs for rows that reached the 3-hour total timeout
+  limit, records their metrics in early-warning-metrics.json beside this script, and
+  appends a human-readable update to early-warning-updates.txt. The guardrail metrics
+  used by the benchmark runners are stored in the same JSON and are read by the
+  runners so long-condition misses are carried forward to future runs.
+
+Usage:
+    python test-grade.py                 # run all six steps
+    python test-grade.py --dry-run       # preview every step; writes nothing
+    python test-grade.py --yes           # no y/N prompts (never uninstalls models)
+    python test-grade.py --skip-tests    # skip step 3, still grade/update steps 4-6
+    python test-grade.py --only say-ok   # pass --only to run-new-tests (step 3)
+"""
+import argparse
+import csv
+import datetime
+import importlib.util
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+LOCAL_TESTS_DIR = Path(r"C:\Users\dirt\tests")
+AI_EVAL_DIR = Path(r"C:\Users\dirt\projects\AI-Eval")
+EVAL_SCRIPT = AI_EVAL_DIR / "evaluate-results.py"
+WORKTREE_RESULTS = Path(r"C:\Users\dirt\projects\results\ai-results")
+WORKTREE_ROOT = Path(r"C:\Users\dirt\projects\results")
+WORKTREE_GRADING = WORKTREE_ROOT / "grading.txt"
+PORTABLE_DIR = Path(r"Z:\ai-test-scripts")
+PORTABLE_GRADING = PORTABLE_DIR / "grading.txt"
+
+PACK_FILE = "eval-input.md"
+KEY_FILE = "eval-key.csv"
+PROPOSAL_FILE = "eval-proposals.csv"
+TEMPLATE_FILE = "eval-template.md"
+GRADE_FILE = "eval-grades.csv"
+
+EARLY_METRICS_FILE = "early-warning-metrics.json"
+EARLY_UPDATES_FILE = "early-warning-updates.txt"
+THREE_HOUR_SECONDS = 10800.0
+DEFAULT_EARLY_METRICS = {
+    "loop_tail_keep": 12000,
+    "loop_tail_max": 24000,
+    "loop_window_words": 60,
+    "loop_shingle_size": 4,
+    "loop_shingle_threshold": 0.50,
+    "loop_tail_shingle_threshold": 0.55,
+    "loop_combine_shingle": 0.35,
+    "loop_repeat_count": 6,
+    "loop_short_unit_min_chars": 60,
+    "low_rate_min_tokens_per_sec": 1.0,
+    "slow_min_seconds": 60,
+    "slow_min_tokens": 5,
+}
+
+
+def log(message=""):
+    print(message, flush=True)
+
+
+def heading(step, title):
+    log("")
+    log("=" * 78)
+    log("STEP %d/6: %s" % (step, title))
+    log("=" * 78)
+
+
+def run_cmd(cmd, cwd=None, label=None):
+    if label:
+        log(label)
+    log("$ " + subprocess.list2cmdline([str(x) for x in cmd]))
+    return subprocess.call([str(x) for x in cmd], cwd=str(cwd) if cwd else None)
+
+
+def is_portable(args):
+    if args.portable:
+        return True
+    try:
+        resolved = SCRIPT_DIR.resolve()
+        if resolved == LOCAL_TESTS_DIR.resolve():
+            return False
+        if Path(r"C:\Users\dirt\projects").resolve() in resolved.parents:
+            # A project worktree (for example projects\\ai-tester) is the source
+            # copy on this machine, not a portable folder.
+            return False
+        if resolved == PORTABLE_DIR.resolve():
+            return True
+    except OSError:
+        pass
+    return (SCRIPT_DIR / "README-PORTABLE.md").is_file()
+
+
+def results_root_for(portable):
+    if portable:
+        local_results = SCRIPT_DIR / "results"
+        if local_results.is_dir():
+            return local_results
+        if WORKTREE_RESULTS.is_dir():
+            return WORKTREE_RESULTS
+        return local_results
+    return WORKTREE_RESULTS
+
+
+def portable_grading_input(portable):
+    """Portable mode: grading.txt is an input only; never copy or write it back."""
+    if not portable:
+        return 0
+    if PORTABLE_GRADING.is_file():
+        log("Portable mode: using %s as read-only input (not written back)." % PORTABLE_GRADING)
+    else:
+        log("Portable mode: %s not found; continuing without a grading.txt input." % PORTABLE_GRADING)
+    return 0
+
+
+def early_metrics_path():
+    return SCRIPT_DIR / EARLY_METRICS_FILE
+
+
+def early_updates_path():
+    return SCRIPT_DIR / EARLY_UPDATES_FILE
+
+
+def load_early_metrics_data():
+    """Load early-warning-metrics.json, filling in the current defaults."""
+    data = {
+        "version": 1,
+        "source": "early-warning.txt + 3-hour timeout audit",
+        "updated": "",
+        "metrics": dict(DEFAULT_EARLY_METRICS),
+        "timeout_audit": {"records": {}, "summary": {}},
+        "updates": [],
+    }
+    path = early_metrics_path()
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                metrics = dict(DEFAULT_EARLY_METRICS)
+                metrics.update(loaded.get("metrics") or {})
+                audit = loaded.get("timeout_audit") or {}
+                records = audit.get("records") or {}
+                if not isinstance(records, dict):
+                    records = {}
+                data["metrics"] = metrics
+                data["timeout_audit"] = {
+                    "records": records,
+                    "summary": audit.get("summary") or {},
+                }
+                data["updates"] = loaded.get("updates") or []
+                data["updated"] = loaded.get("updated") or ""
+                data["version"] = loaded.get("version") or 1
+                data["source"] = loaded.get("source") or data["source"]
+        except (OSError, ValueError) as exc:
+            log("Warning: could not read %s (%s); using defaults." % (path, exc))
+    return data
+
+
+def scan_three_hour_timeouts(results_root):
+    """Return rows whose request reached the 3-hour total timeout limit."""
+    found = []
+    csv_files = sorted(results_root.rglob("ollama-run-*.csv"))
+    for csv_path in csv_files:
+        try:
+            with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+        except (OSError, csv.Error):
+            continue
+        run_id = csv_path.stem
+        try:
+            rel_csv = csv_path.relative_to(results_root).as_posix()
+        except ValueError:
+            rel_csv = str(csv_path)
+        for row in rows:
+            note = row.get("notes") or ""
+            status = row.get("status") or ""
+            low_note = note.lower()
+            low_status = status.lower()
+            if "timed out" not in low_note and "timed out" not in low_status:
+                continue
+            try:
+                wall_s = float(row.get("wall_s") or 0)
+            except ValueError:
+                wall_s = 0.0
+            # Exclude startup timeouts (~300s) and idle stalls; keep rows whose
+            # wall clock reached the 3-hour total limit (or notes say so).
+            reached_3h = wall_s >= THREE_HOUR_SECONDS * 0.99
+            if not reached_3h and "timed out after 10800s" not in low_note:
+                continue
+            match = re.search(r"\((\d+)\s+tokens", low_note)
+            tokens = int(match.group(1)) if match else None
+            rate = (tokens / wall_s) if (tokens is not None and wall_s > 0) else None
+            model = row.get("model") or ""
+            run_index = row.get("run_index") or ""
+            key = "%s|%s|%s" % (rel_csv, run_index, model)
+            found.append({
+                "key": key,
+                "run_id": run_id,
+                "csv": rel_csv,
+                "run_index": run_index,
+                "model": model,
+                "status": status,
+                "wall_s": round(wall_s, 2),
+                "tokens_received": tokens,
+                "tokens_per_sec": round(rate, 3) if rate is not None else None,
+                "notes": note,
+            })
+    return len(csv_files), found
+
+
+def audit_three_hour_timeouts(results_root, dry_run=False, portable=False):
+    """Step 4 audit: record 3-hour timeout rows and save the early-warning update."""
+    if not results_root.is_dir():
+        log("3-hour timeout audit skipped: results root not found: %s" % results_root)
+        return 0
+    try:
+        run_count, rows = scan_three_hour_timeouts(results_root)
+    except Exception as exc:
+        log("3-hour timeout audit failed to scan %s: %s" % (results_root, exc))
+        return 1
+
+    data = load_early_metrics_data()
+    metrics = data["metrics"]
+    records = data["timeout_audit"]["records"]
+    new_records = [rec for rec in rows if rec["key"] not in records]
+    threshold = float(metrics.get("low_rate_min_tokens_per_sec") or 0.0)
+
+    log("")
+    log("--- 3-hour timeout audit ---")
+    log("Scanned %d run CSV(s): %d row(s) reached the 3-hour total limit, %d new."
+        % (run_count, len(rows), len(new_records)))
+    for rec in rows:
+        rate = rec["tokens_per_sec"]
+        rate_text = ("%.3f tok/s" % rate) if rate is not None else "rate unknown"
+        log("  %-38s wall=%ss tokens=%s rate=%s"
+            % (rec["model"], rec["wall_s"], rec["tokens_received"], rate_text))
+
+    if dry_run:
+        if new_records:
+            log("Dry run: would record %d new 3-hour timeout row(s) in %s"
+                % (len(new_records), early_metrics_path()))
+        else:
+            log("Dry run: timeout audit is already up to date.")
+        return 0
+
+    now = datetime.datetime.now().isoformat(timespec="seconds")
+    for rec in new_records:
+        rec = dict(rec)
+        rec["recorded_at"] = now
+        records[rec["key"]] = rec
+
+    # Recompute audit metrics from every recorded 3-hour timeout.
+    all_records = list(records.values())
+    rates = [r.get("tokens_per_sec") for r in all_records
+             if isinstance(r.get("tokens_per_sec"), (int, float))]
+    summary = {
+        "runs_scanned": run_count,
+        "total_3h_timeout_rows": len(all_records),
+        "distinct_models": len({r.get("model") for r in all_records}),
+        "min_tokens_per_sec": round(min(rates), 3) if rates else None,
+        "median_tokens_per_sec": round(statistics.median(rates), 3) if rates else None,
+        "max_tokens_per_sec": round(max(rates), 3) if rates else None,
+        "low_rate_guard_threshold": threshold,
+        "low_rate_guard_cases": sum(1 for r in rates if threshold > 0 and r < threshold),
+        "repetition_guard_cases": sum(1 for r in rates if r >= threshold),
+        "last_scan": now,
+        "latest_update_models": sorted({rec["model"] for rec in new_records}),
+        "needs_guardrail_review": any(
+            r >= threshold for r in rates) if threshold > 0 else False,
+    }
+    data["metrics"] = metrics
+    data["timeout_audit"] = {"records": records, "summary": summary}
+    data["updated"] = now
+
+    if new_records:
+        entered = []
+        for rec in sorted(new_records, key=lambda r: (r["run_id"], r["model"])):
+            rate = rec.get("tokens_per_sec")
+            if rate is None:
+                guard = "unknown-rate"
+            elif threshold > 0 and rate < threshold:
+                guard = "low-rate guard (<%.2f tok/s)" % threshold
+            else:
+                guard = "repetition guard expected (rate %.3f >= %.2f)" % (rate, threshold)
+            entered.append({
+                "timestamp": now,
+                "type": "3h_timeout_audit",
+                "model": rec.get("model"),
+                "run": rec.get("run_id"),
+                "wall_s": rec.get("wall_s"),
+                "tokens_received": rec.get("tokens_received"),
+                "tokens_per_sec": rate,
+                "guard_class": guard,
+                "metrics": dict(metrics),
+            })
+        data.setdefault("updates", []).extend(entered)
+        try:
+            early_metrics_path().write_text(
+                json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+        except OSError as exc:
+            log("FAILED to save %s: %s" % (early_metrics_path(), exc))
+            return 1
+
+        lines = [
+            "",
+            "=" * 78,
+            "[%s] 3-hour timeout audit update" % now,
+            "=" * 78,
+            "Scanned %d run CSV(s); %d row(s) at the 3-hour limit; %d new record(s)."
+            % (run_count, len(rows), len(new_records)),
+            "Guardrail metrics: loop_tail_keep=%s loop_tail_max=%s "
+            "loop_tail_shingle_threshold=%s loop_combine_shingle=%s "
+            "low_rate_min_tokens_per_sec=%s"
+            % (metrics.get("loop_tail_keep"), metrics.get("loop_tail_max"),
+               metrics.get("loop_tail_shingle_threshold"),
+               metrics.get("loop_combine_shingle"),
+               metrics.get("low_rate_min_tokens_per_sec")),
+        ]
+        for rec in sorted(new_records, key=lambda r: (r["run_id"], r["model"])):
+            rate = rec.get("tokens_per_sec")
+            lines.append(
+                "  NEW %-38s run=%s wall=%ss tokens=%s rate=%s notes=%s"
+                % (rec.get("model"), rec.get("run_id"), rec.get("wall_s"),
+                   rec.get("tokens_received"),
+                   ("%.3f tok/s" % rate) if rate is not None else "unknown",
+                   rec.get("notes")))
+        try:
+            with early_updates_path().open("a", encoding="utf-8", newline="\n") as handle:
+                handle.write("\n".join(lines).rstrip() + "\n")
+        except OSError as exc:
+            log("FAILED to append %s: %s" % (early_updates_path(), exc))
+            return 1
+        log("Saved early-warning metrics update: %s" % early_metrics_path())
+        log("Appended early-warning update log: %s" % early_updates_path())
+    elif not early_metrics_path().is_file():
+        try:
+            early_metrics_path().write_text(
+                json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8")
+            log("Saved early-warning metrics: %s" % early_metrics_path())
+        except OSError as exc:
+            log("FAILED to save %s: %s" % (early_metrics_path(), exc))
+            return 1
+    else:
+        log("No new 3-hour timeout rows; %s is already current."
+            % early_metrics_path())
+
+    if new_records:
+        log("Audit summary: %d recorded 3h timeout row(s), %d model(s); "
+            "low-rate cases=%d, repetition-expected cases=%d."
+            % (summary["total_3h_timeout_rows"], summary["distinct_models"],
+               summary["low_rate_guard_cases"], summary["repetition_guard_cases"]))
+    return 0
+
+
+def step1_update_test(dry_run, results_root):
+    heading(1, "update-test - refresh tested-matrix.csv")
+    cmd = [
+        sys.executable,
+        str(SCRIPT_DIR / "update-test.py"),
+        "--root", str(results_root),
+        "--out", str(SCRIPT_DIR / "catalogs" / "tested-matrix.csv"),
+    ]
+    if dry_run:
+        cmd.append("--dry-run")
+    return run_cmd(cmd, cwd=SCRIPT_DIR)
+
+
+def step2_make_tests(dry_run, results_root):
+    heading(2, "make-tests - regenerate run-new-tests.py")
+    cmd = [
+        sys.executable,
+        str(SCRIPT_DIR / "make-tests.py"),
+        "--matrix", str(SCRIPT_DIR / "catalogs" / "tested-matrix.csv"),
+        "--runs-root", str(results_root),
+        "--omit", str(SCRIPT_DIR / "omit-models.txt"),
+        "--out", str(SCRIPT_DIR / "run-new-tests.py"),
+    ]
+    if dry_run:
+        cmd.append("--dry-run")
+    return run_cmd(cmd, cwd=SCRIPT_DIR)
+
+
+def step3_run_new_tests(args):
+    heading(3, "run-new-tests - run the missing tests")
+    if args.skip_tests:
+        log("Skipped step 3 (--skip-tests).")
+        return 0, False
+    cmd = [sys.executable, str(SCRIPT_DIR / "run-new-tests.py")]
+    if args.dry_run:
+        cmd.append("--dry-run")
+    else:
+        if args.only:
+            cmd.extend(["--only", args.only])
+        if args.yes:
+            cmd.append("--yes")
+    rc = run_cmd(cmd, cwd=SCRIPT_DIR)
+    if args.dry_run:
+        return (0 if rc == 0 else rc), False
+    if rc != 0:
+        # A completed runner can exit 1 when some models timed out/errored; those
+        # runs still have valid rows and must be graded. Continue, with a warning.
+        log("")
+        log("WARNING: run-new-tests exited %d (some models may have timed out or errored)." % rc)
+        log("         New run folders are still graded in step 4.")
+        return 0, True
+    return 0, False
+
+
+def load_evaluator():
+    if not EVAL_SCRIPT.is_file():
+        raise RuntimeError("evaluate-results.py not found: %s" % EVAL_SCRIPT)
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("ai_eval_results_for_test_grade", str(EVAL_SCRIPT))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def find_opencode_cli(explicit=""):
+    if explicit:
+        path = Path(explicit).expanduser()
+        if path.is_file():
+            return path
+        found = shutil.which(explicit)
+        if found:
+            return Path(found)
+        return None
+    for name in ("opencode-cli", "opencode", "opencode-cli.exe", "opencode.exe"):
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    candidates = []
+    appdata = os.environ.get("APPDATA", "")
+    localappdata = os.environ.get("LOCALAPPDATA", "")
+    if appdata:
+        root = Path(appdata)
+        candidates.extend(root.glob("rune-opencode*/cli/*/opencode-cli.exe"))
+        candidates.extend(root.glob("opencode*/cli/*/opencode-cli.exe"))
+    if localappdata:
+        root = Path(localappdata)
+        candidates.extend(root.glob("Programs/ai.opencode.desktop/**/opencode-cli.exe"))
+    candidates = [p for p in candidates if p.is_file()]
+    if not candidates:
+        return None
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0]
+
+
+def grader_prompt(folder):
+    return (
+        "You are the grader for one Ollama benchmark run. Work ONLY inside this folder: %s\n"
+        "\n"
+        "Read `eval-input.md` completely. Do NOT open or read `eval-key.csv`.\n"
+        "\n"
+        "Write two files in that folder:\n"
+        "1. `eval-template.md`: the reference answer you would want for the prompt.\n"
+        "2. `eval-proposals.csv`: header exactly `blind,score,verdict,reason`, then one row for\n"
+        "   EVERY model section (`### Model NN`) in `eval-input.md`, using the blind label\n"
+        "   exactly as shown (for example `Model 01`). `verdict` must be one of\n"
+        "   correct, partial, incorrect, ungradable. `score` is a whole number 0-100 for\n"
+        "   correct/partial/incorrect and blank for ungradable. `reason` is one concise line.\n"
+        "\n"
+        "Follow the grading scale in `eval-input.md`. Judge the answer, not its length or\n"
+        "speed. A model with no output is ungradable. Cover every listed model; do not\n"
+        "invent models. Do not modify any other files. When both files are written, reply\n"
+        "GRADING_DONE.\n"
+    ) % folder
+
+
+def run_grader(folder, args):
+    cli = find_opencode_cli(args.grader)
+    if cli is None:
+        log("FAILED: OpenCode CLI not found. Pass --grader <path-to-opencode-cli> or set")
+        log("        TEST_GRADE_OPENCODE. Could not grade: %s" % folder)
+        return 1
+    cmd = [str(cli), "run", "--auto", "--format", "default", grader_prompt(folder)]
+    log("Grading pack with OpenCode grader: %s" % folder)
+    rc = run_cmd(cmd, cwd=folder)
+    if rc != 0:
+        log("FAILED: grader exited %d for %s" % (rc, folder))
+        return rc
+    missing = [name for name in (PROPOSAL_FILE, TEMPLATE_FILE)
+               if not (folder / name).is_file()]
+    if missing:
+        log("FAILED: grader did not write %s in %s" % (", ".join(missing), folder))
+        return 1
+    return 0
+
+
+def step4_grade(args, results_root, portable):
+    heading(4, "grade new runs - evaluate-results.py + OpenCode grader")
+    if portable_grading_input(portable) != 0:
+        return 1
+
+    if not EVAL_SCRIPT.is_file():
+        log("FAILED: evaluator not found: %s" % EVAL_SCRIPT)
+        return 1
+    if not results_root.is_dir():
+        log("FAILED: results root not found: %s" % results_root)
+        return 1
+    try:
+        ev = load_evaluator()
+        runs = ev.discover([results_root.resolve()])
+        ev.apply_skips(runs, ev.load_skips())
+        pickable, tested, blocked, skipped = ev.partition(runs)
+    except Exception as exc:
+        log("FAILED: could not inspect runs with evaluate-results.py: %s" % exc)
+        return 1
+
+    log("Runs root : %s" % results_root.resolve())
+    log("Runs      : %d total, %d already graded, %d to grade, %d no prompt, %d deferred"
+        % (len(runs), len(tested), len(pickable), len(blocked), len(skipped)))
+
+    if not pickable and not blocked:
+        log("Nothing to grade.")
+        return audit_three_hour_timeouts(results_root, dry_run=args.dry_run, portable=portable)
+
+    if args.dry_run:
+        for run in pickable:
+            log("  would prepare and grade: %s" % run.folder)
+        for run in blocked:
+            log("  would mark ungradable (no prompt.txt): %s" % run.folder)
+        log("Dry run: no grading performed.")
+        return audit_three_hour_timeouts(results_root, dry_run=True, portable=portable)
+
+    failed = 0
+    for run in blocked:
+        log("")
+        log("No prompt.txt - marking ungradable: %s" % run.folder)
+        rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(run.folder)])
+        if rc != 0:
+            failed += 1
+            log("FAILED: could not mark ungradable: %s (exit %d)" % (run.folder, rc))
+
+    for run in pickable:
+        folder = run.folder
+        log("")
+        log("--- Grading %s ---" % folder)
+        if not (folder / PACK_FILE).is_file():
+            rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(folder)])
+            if rc != 0:
+                failed += 1
+                log("FAILED: could not prepare grading pack for %s (exit %d)" % (folder, rc))
+                continue
+        if not (folder / PROPOSAL_FILE).is_file():
+            rc = run_grader(folder, args)
+            if rc != 0:
+                failed += 1
+                continue
+        rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(folder), "--accept-all"])
+        if rc != 0:
+            failed += 1
+            log("FAILED: --accept-all failed for %s (exit %d)" % (folder, rc))
+            continue
+        rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(folder), "--check", "--report"])
+        if rc != 0:
+            failed += 1
+            log("FAILED: --check --report failed for %s (exit %d)" % (folder, rc))
+            continue
+        log("Graded: %s" % folder)
+
+    audit_rc = audit_three_hour_timeouts(results_root, dry_run=False, portable=portable)
+    if failed:
+        log("")
+        log("Step 4 finished with %d failed run(s); stopping before update-grades." % failed)
+        return 1
+    return audit_rc
+
+
+def step5_update_grades(args, results_root, portable):
+    heading(5, "update-grades - refresh grading.txt on the main machine")
+    if portable:
+        log("Skipped step 5 on the portable copy: grading.txt is input-only there;")
+        log("refresh it on the main machine (update-grades writes the worktree copy "
+            "and syncs Z:\\ai-test-scripts\\grading.txt).")
+        return 0
+    cmd = [
+        sys.executable,
+        str(SCRIPT_DIR / "update-grades.py"),
+        "--root", str(results_root),
+        "--out", str(WORKTREE_GRADING),
+        "--portable-dir", str(PORTABLE_DIR),
+    ]
+    if args.dry_run:
+        cmd.append("--dry-run")
+    return run_cmd(cmd, cwd=SCRIPT_DIR)
+
+
+def step6_remove_omits(args, portable):
+    heading(6, "remove-omits - update omit-models.txt and prune tier lists")
+    script = SCRIPT_DIR / "remove-low-scoring-models.py"
+    if args.dry_run:
+        fd, temp_name = tempfile.mkstemp(prefix="test-grade-omit-", suffix=".txt")
+        os.close(fd)
+        # Seed the temporary copy with the real cumulative list so the preview
+        # shows accurate new/kept counts without touching the real file.
+        existing = SCRIPT_DIR / "omit-models.txt"
+        if existing.is_file():
+            try:
+                shutil.copy2(existing, temp_name)
+            except OSError:
+                pass
+        grading = PORTABLE_GRADING if portable else WORKTREE_GRADING
+        cmd = [
+            sys.executable, str(script),
+            "--grading", str(grading),
+            "--out", temp_name,
+            "--dry-run", "--no-prune", "--no-sync",
+        ]
+        try:
+            rc = run_cmd(cmd, cwd=SCRIPT_DIR)
+        finally:
+            try:
+                os.unlink(temp_name)
+            except OSError:
+                pass
+        return rc
+
+    cmd = [sys.executable, str(script)]
+    if portable:
+        cmd.extend(["--grading", str(PORTABLE_GRADING)])
+    if args.yes:
+        # Safe automation: --yes alone skips the removal prompt and only writes
+        # omit-models.txt/prunes the tier lists (never uninstalls models).
+        cmd.append("--yes")
+    return run_cmd(cmd, cwd=SCRIPT_DIR)
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="test-grade.py",
+        description="Run TESTING-WORKFLOW steps 1-6 on this machine: update-test, "
+                    "make-tests, run-new-tests, grade new runs, update-grades, remove-omits.")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="preview every step without writing files or running tests")
+    parser.add_argument("--yes", action="store_true",
+                        help="do not ask y/N prompts in steps 3 and 6 (never uninstalls models)")
+    parser.add_argument("--skip-tests", action="store_true",
+                        help="skip step 3 (run-new-tests) and continue with grading/updating")
+    parser.add_argument("--only", default="",
+                        help="comma-separated prompt group labels passed to run-new-tests")
+    parser.add_argument("--portable", action="store_true",
+                        help="force portable mode (pull/store grading.txt in Z:\\ai-test-scripts)")
+    parser.add_argument("--grader", default=os.environ.get("TEST_GRADE_OPENCODE", ""),
+                        help="path to opencode-cli for grading (default: auto-detect)")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    portable = is_portable(args)
+    results_root = results_root_for(portable)
+
+    log("test-grade - full local test/grade cycle")
+    log("Script folder : %s" % SCRIPT_DIR)
+    log("Mode          : %s" % ("portable" if portable else "local machine"))
+    log("Results root  : %s" % results_root)
+    if portable:
+        log("Grading input : %s (read-only; step 5 skipped on portable)" % PORTABLE_GRADING)
+    else:
+        log("Grading file  : %s" % WORKTREE_GRADING)
+    if args.dry_run:
+        log("DRY RUN       : nothing will be written or run")
+
+    rc = step1_update_test(args.dry_run, results_root)
+    if rc != 0:
+        log("FAILED at step 1 (update-test), exit %d" % rc)
+        return rc
+
+    rc = step2_make_tests(args.dry_run, results_root)
+    if rc != 0:
+        log("FAILED at step 2 (make-tests), exit %d" % rc)
+        return rc
+
+    rc, runner_warned = step3_run_new_tests(args)
+    if rc != 0:
+        log("FAILED at step 3 (run-new-tests), exit %d" % rc)
+        return rc
+
+    rc = step4_grade(args, results_root, portable)
+    if rc != 0:
+        log("FAILED at step 4 (grade new runs), exit %d" % rc)
+        return rc
+
+    rc = step5_update_grades(args, results_root, portable)
+    if rc != 0:
+        log("FAILED at step 5 (update-grades), exit %d" % rc)
+        return rc
+
+    rc = step6_remove_omits(args, portable)
+    if rc != 0:
+        log("FAILED at step 6 (remove-omits), exit %d" % rc)
+        return rc
+
+    log("")
+    log("=" * 78)
+    log("test-grade finished: steps 1-6 completed%s."
+        % (" with runner warnings" if runner_warned else ""))
+    log("=" * 78)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
