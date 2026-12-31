@@ -66,6 +66,7 @@ Z_RESULTS = Path(r"Z:\ai-results")
 PORTABLE_DIR = Path(r"Z:\ai-test-scripts")
 PORTABLE_GRADING = PORTABLE_DIR / "grading.txt"
 PORTABLE_MATRIX = PORTABLE_DIR / "catalogs" / "tested-matrix.csv"
+PORTABLE_TEST_MATRIX = LOCAL_TESTS_DIR / "catalogs" / "tested-matrix.csv"
 RUN_ID_RE = re.compile(r"^ollama-run-\d{8}-\d{9}-[0-9a-f]{4}(?:-outputs)?(?:\.csv|\.done|-failed\.txt)?$")
 
 PACK_FILE = "eval-input.md"
@@ -111,6 +112,15 @@ def run_cmd(cmd, cwd=None, label=None):
     return subprocess.call([str(x) for x in cmd], cwd=str(cwd) if cwd else None)
 
 
+def has_local_machine_layout():
+    """Main-machine mode requires the actual results worktree, not just a path."""
+    try:
+        return ((WORKTREE_ROOT / ".git").exists()
+                and WORKTREE_RESULTS.is_dir())
+    except OSError:
+        return False
+
+
 def is_portable(args):
     if args.portable:
         return True
@@ -127,26 +137,19 @@ def is_portable(args):
             return True
         if resolved == PORTABLE_DIR.resolve():
             return True
-        if resolved == LOCAL_TESTS_DIR.resolve():
-            # Same path can exist on another machine. Treat it as the main machine
-            # only when the local results/AI-Eval folders are present; otherwise
-            # its layout is portable-only.
-            if WORKTREE_ROOT.is_dir() or AI_EVAL_DIR.is_dir():
-                return False
-            return True
+        if has_local_machine_layout():
+            return False
     except OSError:
         pass
-    return (SCRIPT_DIR / "README-PORTABLE.md").is_file()
+    # No main-machine results worktree here: this is a portable copy, even if
+    # someone created a projects folder or an older copy sits at tests\.
+    return True
 
 
 def results_root_for(portable):
     if portable:
-        local_results = SCRIPT_DIR / "results"
-        if local_results.is_dir():
-            return local_results
-        if WORKTREE_RESULTS.is_dir():
-            return WORKTREE_RESULTS
-        return local_results
+        # Portable mode never borrows the main-machine results worktree.
+        return SCRIPT_DIR / "results"
     return WORKTREE_RESULTS
 
 
@@ -608,7 +611,8 @@ def copy_file_if_changed(source, destination, dry_run, label):
 def step1_update_test(dry_run, results_root, portable=False):
     if portable:
         heading(1, "tested-matrix.csv - copy from Z:\\ai-test-scripts")
-        log("Portable mode: using canonical tested-matrix.csv from %s" % PORTABLE_MATRIX)
+        log("Portable source : %s" % PORTABLE_MATRIX)
+        log("Portable target : %s" % PORTABLE_TEST_MATRIX)
         if not PORTABLE_MATRIX.is_file():
             local_matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
             if local_matrix.is_file():
@@ -618,9 +622,23 @@ def step1_update_test(dry_run, results_root, portable=False):
             log("FAILED: tested-matrix.csv not found at %s or %s"
                 % (PORTABLE_MATRIX, local_matrix))
             return 1
-        return copy_file_if_changed(
-            PORTABLE_MATRIX, SCRIPT_DIR / "catalogs" / "tested-matrix.csv",
+        rc = copy_file_if_changed(
+            PORTABLE_MATRIX, PORTABLE_TEST_MATRIX,
             dry_run, "tested-matrix.csv")
+        if rc != 0:
+            return rc
+        local_matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
+        try:
+            same_path = local_matrix.resolve() == PORTABLE_TEST_MATRIX.resolve()
+        except OSError:
+            same_path = False
+        if not same_path:
+            rc = copy_file_if_changed(
+                PORTABLE_TEST_MATRIX, local_matrix,
+                dry_run, "local portable tested-matrix.csv")
+            if rc != 0:
+                return rc
+        return 0
 
     heading(1, "update-test - refresh tested-matrix.csv")
     cmd = [
@@ -643,12 +661,13 @@ def step1_update_test(dry_run, results_root, portable=False):
     return 0
 
 
-def step2_make_tests(dry_run, results_root):
+def step2_make_tests(dry_run, results_root, portable=False):
     heading(2, "make-tests - regenerate run-new-tests.py")
+    matrix_path = PORTABLE_TEST_MATRIX if portable else SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
     cmd = [
         sys.executable,
         str(SCRIPT_DIR / "make-tests.py"),
-        "--matrix", str(SCRIPT_DIR / "catalogs" / "tested-matrix.csv"),
+        "--matrix", str(matrix_path),
         "--runs-root", str(results_root),
         "--omit", str(SCRIPT_DIR / "omit-models.txt"),
         "--out", str(SCRIPT_DIR / "run-new-tests.py"),
@@ -977,7 +996,7 @@ def main(argv=None):
         log("FAILED at step 1 (tested-matrix), exit %d" % rc)
         return rc
 
-    rc = step2_make_tests(args.dry_run, results_root)
+    rc = step2_make_tests(args.dry_run, results_root, portable)
     if rc != 0:
         log("FAILED at step 2 (make-tests), exit %d" % rc)
         return rc
