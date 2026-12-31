@@ -6,12 +6,16 @@ C:\\Users\\dirt\\projects\\results, C:\\Users\\dirt\\projects\\AI-Eval and the p
 copy at Z:\\ai-test-scripts).
 
 Steps, in order:
+  0. import new runs    copy new ollama-run-* families from Z:\\ai-results into the results worktree
   1. update-test        refresh catalogs\\tested-matrix.csv
   2. make-tests         regenerate run-new-tests.py from the matrix
   3. run-new-tests      run the missing tests (asks y/N unless --yes)
   4. grade new runs     evaluate-results.py prepare + OpenCode grader + --accept-all + check/report
   5. update-grades      refresh projects\\results\\grading.txt and copy it to Z:\\ai-test-scripts
+     commit+push        stage ai-results + grading.txt on the results branch and push origin/results
   6. remove-omits       update omit-models.txt, prune tier lists, optional remove prompt
+
+Import/commit/push run on the main machine only; portable mode skips them.
 
 Portable version note:
   If this script is run from a portable copy (for example Z:\\ai-test-scripts) it uses
@@ -27,10 +31,11 @@ Early-warning audit (in step 4):
   runners so long-condition misses are carried forward to future runs.
 
 Usage:
-    python test-grade.py                 # run all six steps
+    python test-grade.py                 # run all steps
     python test-grade.py --dry-run       # preview every step; writes nothing
     python test-grade.py --yes           # no y/N prompts (never uninstalls models)
     python test-grade.py --skip-tests    # skip step 3, still grade/update steps 4-6
+    python test-grade.py --import-only   # import Z runs + commit/push results branch, then exit
     python test-grade.py --only say-ok   # pass --only to run-new-tests (step 3)
 """
 import argparse
@@ -56,8 +61,10 @@ EVAL_SCRIPT = AI_EVAL_DIR / "evaluate-results.py"
 WORKTREE_RESULTS = Path(r"C:\Users\dirt\projects\results\ai-results")
 WORKTREE_ROOT = Path(r"C:\Users\dirt\projects\results")
 WORKTREE_GRADING = WORKTREE_ROOT / "grading.txt"
+Z_RESULTS = Path(r"Z:\ai-results")
 PORTABLE_DIR = Path(r"Z:\ai-test-scripts")
 PORTABLE_GRADING = PORTABLE_DIR / "grading.txt"
+RUN_ID_RE = re.compile(r"^ollama-run-\d{8}-\d{9}-[0-9a-f]{4}(?:-outputs)?(?:\.csv|\.done|-failed\.txt)?$")
 
 PACK_FILE = "eval-input.md"
 KEY_FILE = "eval-key.csv"
@@ -381,6 +388,178 @@ def audit_three_hour_timeouts(results_root, dry_run=False, portable=False):
     return 0
 
 
+def scan_run_families(root):
+    """Map 'relative/parent|run-id' -> list of run-family file paths."""
+    root = Path(root)
+    families = {}
+    if not root.is_dir():
+        return families
+    for dirpath, _dirs, files in os.walk(str(root)):
+        for name in files:
+            path = Path(dirpath) / name
+            if path.is_symlink():
+                continue
+            try:
+                rel = path.relative_to(root)
+            except ValueError:
+                continue
+            parts = rel.parts
+            run_index = None
+            run_id = None
+            for index, part in enumerate(parts):
+                match = RUN_ID_RE.match(part)
+                if match:
+                    run_index = index
+                    run_id = re.match(r"ollama-run-\d{8}-\d{9}-[0-9a-f]{4}", part).group(0)
+                    break
+            if run_id is None:
+                continue
+            parent = "/".join(parts[:run_index])
+            key = (parent + "|" if parent else "|") + run_id
+            families.setdefault(key, []).append(rel)
+    return families
+
+
+def step0_import_from_z(results_root, dry_run=False, z_root=None):
+    heading(0, "import new runs from Z:\\ai-results")
+    z_root = Path(z_root) if z_root else Z_RESULTS
+    if not z_root.is_dir():
+        log("Z results root not reachable (%s); skipping import." % z_root)
+        return 0, 0
+    if not results_root.is_dir():
+        log("FAILED: local results root not found: %s" % results_root)
+        return 1, 0
+    z_families = scan_run_families(z_root)
+    local_families = scan_run_families(results_root)
+    new_keys = sorted(set(z_families) - set(local_families))
+    skipped = len(set(z_families) & set(local_families))
+    files_to_copy = sum(len(z_families[key]) for key in new_keys)
+    bytes_to_copy = sum((z_root / rel).stat().st_size
+                        for key in new_keys for rel in z_families[key]
+                        if (z_root / rel).is_file())
+    per_machine = {}
+    for key in new_keys:
+        parent = key.split("|", 1)[0]
+        machine = parent.split("/", 1)[0] if parent else "(root)"
+        per_machine[machine] = per_machine.get(machine, 0) + 1
+    machine_text = ", ".join("%s=%d" % (m, per_machine[m]) for m in sorted(per_machine)) or "none"
+    log("Z source : %s" % z_root)
+    log("Z runs   : %d families (%d already local, %d new) | by machine: %s"
+        % (len(z_families), skipped, len(new_keys), machine_text))
+    log("New runs : %d family(ies), %d files, %.2f MiB"
+        % (len(new_keys), files_to_copy, bytes_to_copy / (1024.0 * 1024.0)))
+    if dry_run:
+        log("Dry run: would copy %d new run famil%s into %s"
+            % (len(new_keys), "y" if len(new_keys) == 1 else "ies", results_root))
+        return 0, len(new_keys)
+
+    copied_files = 0
+    copied_bytes = 0
+    copied_runs = 0
+    failures = []
+    for key in new_keys:
+        run_files = z_families[key]
+        run_ok = True
+        for rel in run_files:
+            src = z_root / rel
+            dst = results_root / rel
+            if ".." in rel.parts:
+                failures.append("%s (unsafe path)" % rel)
+                run_ok = False
+                continue
+            if dst.exists():
+                continue
+            try:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(str(src), str(dst))
+                copied_files += 1
+                copied_bytes += src.stat().st_size
+            except OSError as exc:
+                failures.append("%s (%s)" % (rel, exc))
+                run_ok = False
+        if run_ok:
+            copied_runs += 1
+    log("Imported : %d run(s), %d files, %.2f MiB into %s"
+        % (copied_runs, copied_files, copied_bytes / (1024.0 * 1024.0), results_root))
+    if failures:
+        log("FAILED: %d file(s) could not be imported." % len(failures))
+        for item in failures[:10]:
+            log("  " + item)
+        return 1, copied_runs
+    return 0, copied_runs
+
+
+def normalize_git_repo_root(repo_root=None):
+    return Path(repo_root) if repo_root else WORKTREE_ROOT
+
+
+def commit_and_push_results(args, imported_runs=0, repo_root=None, results_name="ai-results"):
+    """Stage imported results + grading.txt on the results branch, commit, push."""
+    log("")
+    log("=" * 78)
+    log("RESULTS GIT: commit and push results branch")
+    log("=" * 78)
+    if args.portable:
+        log("Skipped results git commit/push on the portable copy.")
+        return 0
+    repo = normalize_git_repo_root(repo_root)
+    if not (repo / ".git").exists() and not (repo / "HEAD").exists():
+        log("FAILED: results git worktree not found: %s" % repo)
+        return 1
+    branch = subprocess.check_output(
+        ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+        text=True).strip()
+    if branch != "results":
+        log("FAILED: %s is on branch %r, expected 'results'; refusing to commit/push."
+            % (repo, branch))
+        return 1
+    paths = [results_name, "grading.txt"]
+    if args.dry_run:
+        status = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain", "--"] + paths,
+            capture_output=True, text=True, check=False)
+        changes = [line for line in status.stdout.splitlines() if line.strip()]
+        log("Dry run: would %scommit and push results branch (%d changed path line(s))"
+            % ("stage, " if changes else "", len(changes)))
+        return 0
+
+    rc = run_cmd(["git", "-C", str(repo), "add", "-A", "--"] + paths, cwd=repo)
+    if rc != 0:
+        log("FAILED: git add failed for results.")
+        return rc
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "--cached", "--quiet"],
+                          capture_output=True, text=True, check=False)
+    if diff.returncode == 0:
+        log("No results changes to commit or push.")
+        return 0
+    if diff.returncode != 1:
+        log("FAILED: git diff --cached failed for results.")
+        return 1
+    staged = subprocess.check_output(
+        ["git", "-C", str(repo), "diff", "--cached", "--name-only"],
+        text=True).splitlines()
+    has_grading = any(line.strip() == "grading.txt" for line in staged)
+    if imported_runs:
+        message = "Import %d new test run%s from Z:\\ai-results" % (
+            imported_runs, "" if imported_runs == 1 else "s")
+        if has_grading:
+            message += " and refresh grading.txt"
+    elif has_grading:
+        message = "Refresh grading.txt"
+    else:
+        message = "Update results after test-grade"
+    rc = run_cmd(["git", "-C", str(repo), "commit", "-m", message], cwd=repo)
+    if rc != 0:
+        log("FAILED: git commit failed for results.")
+        return rc
+    rc = run_cmd(["git", "-C", str(repo), "push", "origin", "results"], cwd=repo)
+    if rc != 0:
+        log("FAILED: git push origin results failed.")
+        return rc
+    log("Committed and pushed results branch: %s" % message)
+    return 0
+
+
 def step1_update_test(dry_run, results_root):
     heading(1, "update-test - refresh tested-matrix.csv")
     cmd = [
@@ -666,6 +845,8 @@ def build_parser():
                         help="do not ask y/N prompts in steps 3 and 6 (never uninstalls models)")
     parser.add_argument("--skip-tests", action="store_true",
                         help="skip step 3 (run-new-tests) and continue with grading/updating")
+    parser.add_argument("--import-only", action="store_true",
+                        help="import new runs from Z:\\ai-results, commit and push results branch, then exit")
     parser.add_argument("--only", default="",
                         help="comma-separated prompt group labels passed to run-new-tests")
     parser.add_argument("--portable", action="store_true",
@@ -691,6 +872,33 @@ def main(argv=None):
     if args.dry_run:
         log("DRY RUN       : nothing will be written or run")
 
+    if args.import_only:
+        if portable:
+            log("FAILED: --import-only is for the main machine only.")
+            return 1
+        rc, imported_runs = step0_import_from_z(results_root, args.dry_run)
+        if rc != 0:
+            log("FAILED at import from Z:\\ai-results, exit %d" % rc)
+            return rc
+        rc = commit_and_push_results(args, imported_runs)
+        if rc != 0:
+            log("FAILED at results commit/push, exit %d" % rc)
+            return rc
+        log("")
+        log("=" * 78)
+        log("test-grade import-only finished: %d new run(s)." % imported_runs)
+        log("=" * 78)
+        return 0
+
+    imported_runs = 0
+    if portable:
+        log("Import/git   : skipped on the portable copy (runs stay local; results branch is main-machine only)")
+    else:
+        rc, imported_runs = step0_import_from_z(results_root, args.dry_run)
+        if rc != 0:
+            log("FAILED at step 0 (import from Z:\\ai-results), exit %d" % rc)
+            return rc
+
     rc = step1_update_test(args.dry_run, results_root)
     if rc != 0:
         log("FAILED at step 1 (update-test), exit %d" % rc)
@@ -715,6 +923,12 @@ def main(argv=None):
     if rc != 0:
         log("FAILED at step 5 (update-grades), exit %d" % rc)
         return rc
+
+    if not portable:
+        rc = commit_and_push_results(args, imported_runs)
+        if rc != 0:
+            log("FAILED at results commit/push, exit %d" % rc)
+            return rc
 
     rc = step6_remove_omits(args, portable)
     if rc != 0:
