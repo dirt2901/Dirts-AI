@@ -331,10 +331,38 @@ function Get-InnermostErrorText([object]$errorOrException) {
 }
 
 # Guardrail thresholds (kept in step with ollama-bench.py).
+# Updated 2026-12-31 after the 3-hour-timeout audit; early-warning-metrics.json
+# beside this script can override the values without editing code.
 $script:LoopCheckEvery = 20
 $script:LoopConfirmChecks = 3
-$script:LoopTailKeep = 4000
-$script:LoopTailMax = 8000
+$script:LoopTailKeep = 12000
+$script:LoopTailMax = 24000
+$script:LoopWindowWords = 60
+$script:LoopShingleSize = 4
+$script:LoopShingleThreshold = 0.50
+$script:LoopTailShingleThreshold = 0.55
+$script:LoopCombineShingle = 0.35
+$script:LoopRepeatCount = 6
+$script:LoopShortUnitMinChars = 60
+
+$script:EarlyMetricsPath = Join-Path $PSScriptRoot 'early-warning-metrics.json'
+if (Test-Path -LiteralPath $script:EarlyMetricsPath) {
+    try {
+        $early = Get-Content -LiteralPath $script:EarlyMetricsPath -Raw -ErrorAction Stop | ConvertFrom-Json
+        if ($early -and $early.metrics) {
+            $m = $early.metrics
+            if ($null -ne $m.loop_tail_keep) { $script:LoopTailKeep = [int]$m.loop_tail_keep }
+            if ($null -ne $m.loop_tail_max) { $script:LoopTailMax = [int]$m.loop_tail_max }
+            if ($null -ne $m.loop_window_words) { $script:LoopWindowWords = [int]$m.loop_window_words }
+            if ($null -ne $m.loop_shingle_size) { $script:LoopShingleSize = [int]$m.loop_shingle_size }
+            if ($null -ne $m.loop_shingle_threshold) { $script:LoopShingleThreshold = [double]$m.loop_shingle_threshold }
+            if ($null -ne $m.loop_tail_shingle_threshold) { $script:LoopTailShingleThreshold = [double]$m.loop_tail_shingle_threshold }
+            if ($null -ne $m.loop_combine_shingle) { $script:LoopCombineShingle = [double]$m.loop_combine_shingle }
+            if ($null -ne $m.loop_repeat_count) { $script:LoopRepeatCount = [int]$m.loop_repeat_count }
+            if ($null -ne $m.loop_short_unit_min_chars) { $script:LoopShortUnitMinChars = [int]$m.loop_short_unit_min_chars }
+        }
+    } catch { }
+}
 
 function Normalize-GuardText([string]$text) {
     $t = $text.ToLowerInvariant()
@@ -342,28 +370,53 @@ function Normalize-GuardText([string]$text) {
     return [regex]::Replace($t, '[^\S\n]+', ' ')
 }
 
+function Get-GuardShingleRatio([string[]]$Words) {
+    if ($Words.Count -lt 24) { return 0.0 }
+    $set = New-Object 'System.Collections.Generic.HashSet[string]'
+    $total = 0
+    for ($i = 0; $i -le ($Words.Count - $script:LoopShingleSize); $i++) {
+        $key = ($Words[$i..($i + $script:LoopShingleSize - 1)] -join ' ')
+        [void]$set.Add($key)
+        $total++
+    }
+    if ($total -lt 15) { return 0.0 }
+    return 1.0 - ($set.Count / [double]$total)
+}
+
 function Get-LoopGuardSignal([string]$RawTail) {
     # Return a short reason when the recent stream looks like a repetition loop.
     if ($RawTail.Length -lt 160) { return '' }
+
+    # Raw repeated short unit catches digit/URL loops that digit normalization
+    # would collapse (for example a URL carrying "001001001...").
+    if ($script:LoopShortUnitMinChars -gt 0) {
+        $unitMatch = [regex]::Match($RawTail, '(?s)(.{2,16})\1{7,}')
+        if ($unitMatch.Success -and $unitMatch.Length -ge $script:LoopShortUnitMinChars) {
+            $unit = ($unitMatch.Groups[1].Value -replace '\s', '')
+            if (($unit.ToCharArray() | Select-Object -Unique).Count -ge 2) {
+                return 'repeated short unit'
+            }
+        }
+    }
+
     $norm = Normalize-GuardText $RawTail
     $flat = ([regex]::Replace($norm, '[^a-z0-9#]+', ' ')).Trim()
     $words = @($flat -split '\s+' | Where-Object { $_ })
-    if ($words.Count -gt 60) {
-        $words = $words[($words.Count - 60)..($words.Count - 1)]
+
+    $localWords = $words
+    if ($localWords.Count -gt $script:LoopWindowWords) {
+        $localWords = $localWords[($localWords.Count - $script:LoopWindowWords)..($localWords.Count - 1)]
     }
-    $shingles = @()
-    if ($words.Count -ge 24) {
-        for ($i = 0; $i -le $words.Count - 4; $i++) {
-            $shingles += (($words[$i..($i + 3)]) -join ' ')
-        }
+    $localRatio = Get-GuardShingleRatio $localWords
+    if ($localRatio -ge $script:LoopShingleThreshold) {
+        return ("repeated 4-word shingles {0:F2}" -f $localRatio)
     }
-    $shingleRatio = 0.0
-    if ($shingles.Count -ge 15) {
-        $unique = @($shingles | Select-Object -Unique).Count
-        $shingleRatio = 1.0 - ($unique / [double]$shingles.Count)
-        if ($shingleRatio -ge 0.50) {
-            return ("repeated 4-word shingles {0:F2}" -f $shingleRatio)
-        }
+
+    # Whole-tail ratio catches long-period or inline loops where the last
+    # 60-word window alone is below the local threshold.
+    $tailRatio = Get-GuardShingleRatio $words
+    if ($tailRatio -ge $script:LoopTailShingleThreshold) {
+        return ("repeated 4-word tail shingles {0:F2}" -f $tailRatio)
     }
 
     $lineCounts = @{}
@@ -375,7 +428,7 @@ function Get-LoopGuardSignal([string]$RawTail) {
     }
     $maxLine = 0
     foreach ($count in $lineCounts.Values) { if ($count -gt $maxLine) { $maxLine = $count } }
-    if ($maxLine -ge 6 -and $shingleRatio -ge 0.35) {
+    if ($maxLine -ge $script:LoopRepeatCount -and $tailRatio -ge $script:LoopCombineShingle) {
         return "repeated line x$maxLine"
     }
 
@@ -388,7 +441,7 @@ function Get-LoopGuardSignal([string]$RawTail) {
     }
     $maxSentence = 0
     foreach ($count in $sentenceCounts.Values) { if ($count -gt $maxSentence) { $maxSentence = $count } }
-    if ($maxSentence -ge 6 -and $shingleRatio -ge 0.35) {
+    if ($maxSentence -ge $script:LoopRepeatCount -and $tailRatio -ge $script:LoopCombineShingle) {
         return "repeated sentence x$maxSentence"
     }
 
