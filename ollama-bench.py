@@ -317,21 +317,70 @@ def _non_negative_float(name: str):
 
 # ---------------------------------------------------------------------------
 # Guardrails: catch repetition loops and low-rate streams before the 3h cap
+#
+# Metrics updated 2026-12-31 after auditing 3-hour-timeout runs (see
+# early-warning.txt / early-warning-metrics.json beside this script):
+#   * longer rolling tail (12000 chars) so long-period repeated paragraphs,
+#     long article cycles and numbered-list loops are still in view;
+#   * whole-tail 4-word shingle ratio catches long inline loops whose local
+#     60-word window is below threshold;
+#   * repeated lines/sentences are gated by the whole-tail shingle ratio so
+#     legitimate lists are not aborted;
+#   * raw repeated short-unit pattern catches digit/URL loops that digit
+#     normalization ("123" -> "#") would otherwise collapse.
+# early-warning-metrics.json can override these values without editing code.
 # ---------------------------------------------------------------------------
 
+EARLY_METRICS_FILE = Path(__file__).resolve().parent / "early-warning-metrics.json"
+DEFAULT_EARLY_METRICS = {
+    "loop_tail_keep": 12000,
+    "loop_tail_max": 24000,
+    "loop_window_words": 60,
+    "loop_shingle_size": 4,
+    "loop_shingle_threshold": 0.50,
+    "loop_tail_shingle_threshold": 0.55,
+    "loop_combine_shingle": 0.35,
+    "loop_repeat_count": 6,
+    "loop_short_unit_min_chars": 60,
+}
+
+
+def load_early_metrics():
+    values = dict(DEFAULT_EARLY_METRICS)
+    try:
+        if EARLY_METRICS_FILE.is_file():
+            data = json.loads(EARLY_METRICS_FILE.read_text(encoding="utf-8"))
+            metrics = data.get("metrics") if isinstance(data, dict) else None
+            if isinstance(metrics, dict):
+                for key, default in DEFAULT_EARLY_METRICS.items():
+                    if key not in metrics:
+                        continue
+                    value = metrics[key]
+                    if isinstance(default, int):
+                        values[key] = int(value)
+                    else:
+                        values[key] = float(value)
+    except (OSError, ValueError, TypeError):
+        pass
+    return values
+
+
+_EARLY_METRICS = load_early_metrics()
 LOOP_CHECK_EVERY = 20          # tokens between loop checks
 LOOP_CONFIRM_CHECKS = 3        # consecutive checks before aborting
-LOOP_TAIL_KEEP = 4000          # raw characters kept for analysis
-LOOP_TAIL_MAX = 8000           # trim point for the rolling raw tail
-LOOP_WINDOW_WORDS = 60
-LOOP_SHINGLE_SIZE = 4
+LOOP_TAIL_KEEP = _EARLY_METRICS["loop_tail_keep"]       # raw chars kept
+LOOP_TAIL_MAX = _EARLY_METRICS["loop_tail_max"]         # trim point
+LOOP_WINDOW_WORDS = _EARLY_METRICS["loop_window_words"]
+LOOP_SHINGLE_SIZE = _EARLY_METRICS["loop_shingle_size"]
 LOOP_SHINGLE_MIN_WORDS = 24
 LOOP_SHINGLE_MIN_COUNT = 15
-LOOP_SHINGLE_THRESHOLD = 0.50
-LOOP_COMBINE_SHINGLE = 0.35
+LOOP_SHINGLE_THRESHOLD = _EARLY_METRICS["loop_shingle_threshold"]
+LOOP_TAIL_SHINGLE_THRESHOLD = _EARLY_METRICS["loop_tail_shingle_threshold"]
+LOOP_COMBINE_SHINGLE = _EARLY_METRICS["loop_combine_shingle"]
 LOOP_LINE_MIN_LEN = 20
 LOOP_SENTENCE_MIN_LEN = 20
-LOOP_REPEAT_COUNT = 6
+LOOP_REPEAT_COUNT = _EARLY_METRICS["loop_repeat_count"]
+LOOP_SHORT_UNIT_MIN_CHARS = _EARLY_METRICS["loop_short_unit_min_chars"]
 LOOP_TEMPLATE_COUNT = 6
 
 
@@ -342,24 +391,43 @@ def normalize_guard_text(raw: str) -> str:
     return re.sub(r"[^\S\n]+", " ", text)
 
 
+def _shingle_ratio(words: list) -> float:
+    if len(words) < LOOP_SHINGLE_MIN_WORDS:
+        return 0.0
+    shingles = [" ".join(words[i:i + LOOP_SHINGLE_SIZE])
+                for i in range(len(words) - LOOP_SHINGLE_SIZE + 1)]
+    if len(shingles) < LOOP_SHINGLE_MIN_COUNT:
+        return 0.0
+    return 1.0 - (len(set(shingles)) / float(len(shingles)))
+
+
 def loop_guard_signal(raw_tail: str) -> str:
     """Return a short reason when the recent stream looks like a repetition loop."""
     if len(raw_tail) < 160:
         return ""
+
+    # Raw repeated short unit: catches digit/URL loops that digit normalization
+    # would collapse (for example a URL carrying "001001001...").
+    if LOOP_SHORT_UNIT_MIN_CHARS > 0:
+        unit_match = re.search(r"(?s)(.{2,16})\1{7,}", raw_tail)
+        if unit_match and len(unit_match.group(0)) >= LOOP_SHORT_UNIT_MIN_CHARS:
+            unit = "".join(ch for ch in unit_match.group(1) if not ch.isspace())
+            if len(set(unit)) >= 2:
+                return "repeated short unit"
+
     norm = normalize_guard_text(raw_tail)
     flat = re.sub(r"[^a-z0-9#]+", " ", norm).strip()
     words = flat.split()
-    if len(words) > LOOP_WINDOW_WORDS:
-        words = words[-LOOP_WINDOW_WORDS:]
-    shingles = []
-    if len(words) >= LOOP_SHINGLE_MIN_WORDS:
-        shingles = [" ".join(words[i:i + LOOP_SHINGLE_SIZE])
-                    for i in range(len(words) - LOOP_SHINGLE_SIZE + 1)]
-    shingle_ratio = 0.0
-    if len(shingles) >= LOOP_SHINGLE_MIN_COUNT:
-        shingle_ratio = 1.0 - (len(set(shingles)) / float(len(shingles)))
-        if shingle_ratio >= LOOP_SHINGLE_THRESHOLD:
-            return "repeated 4-word shingles %.2f" % shingle_ratio
+
+    local_words = words[-LOOP_WINDOW_WORDS:]
+    if _shingle_ratio(local_words) >= LOOP_SHINGLE_THRESHOLD:
+        return "repeated 4-word shingles %.2f" % _shingle_ratio(local_words)
+
+    # Whole-tail ratio catches long-period or inline loops where the last 60
+    # words alone are below the local threshold.
+    tail_ratio = _shingle_ratio(words)
+    if tail_ratio >= LOOP_TAIL_SHINGLE_THRESHOLD:
+        return "repeated 4-word tail shingles %.2f" % tail_ratio
 
     line_counts = {}
     for raw_line in norm.splitlines():
@@ -368,7 +436,7 @@ def loop_guard_signal(raw_tail: str) -> str:
             line_counts[line] = line_counts.get(line, 0) + 1
     if line_counts:
         line, count = max(line_counts.items(), key=lambda item: item[1])
-        if count >= LOOP_REPEAT_COUNT and shingle_ratio >= LOOP_COMBINE_SHINGLE:
+        if count >= LOOP_REPEAT_COUNT and tail_ratio >= LOOP_COMBINE_SHINGLE:
             return "repeated line x%d" % count
 
     sentence_counts = {}
@@ -378,7 +446,7 @@ def loop_guard_signal(raw_tail: str) -> str:
             sentence_counts[sentence] = sentence_counts.get(sentence, 0) + 1
     if sentence_counts:
         sentence, count = max(sentence_counts.items(), key=lambda item: item[1])
-        if count >= LOOP_REPEAT_COUNT and shingle_ratio >= LOOP_COMBINE_SHINGLE:
+        if count >= LOOP_REPEAT_COUNT and tail_ratio >= LOOP_COMBINE_SHINGLE:
             return "repeated sentence x%d" % count
 
     template_tokens = re.findall(r"<\|\s*[a-z0-9_]+\s*\|>", raw_tail.lower())
@@ -389,7 +457,7 @@ def loop_guard_signal(raw_tail: str) -> str:
         if max(counts.values()) >= 4 or len(template_tokens) >= LOOP_TEMPLATE_COUNT:
             return "repeated template tokens x%d" % len(template_tokens)
 
-    if re.search(r"(?:#\s*[-–—,]\s*){4,}#", norm):
+    if re.search(r"(?:#\s*[-\u2013\u2014,]\s*){4,}#", norm):
         return "repeated number chain"
     return ""
 
