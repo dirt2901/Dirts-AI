@@ -1,0 +1,43 @@
+﻿--- response ---
+The task you're asking for involves gathering data from various online sources. As a language AI model, I'm unable to execute live actions or access databases directly. However, I can provide you with a general guide on how to do it. 
+
+Firstly, you will need a reliable source of data. You can use data scraping software like BeautifulSoup in Python, or APIs like Google's or Microsoft's.
+
+Here's a general Python script to scrape data from websites like eBay and Amazon:
+
+```python
+import requests
+from bs4 import BeautifulSoup
+import pandas as pd
+
+def scrape_data(url, selector):
+    response = requests.get(url)
+    soup = BeautifulSoup(response.text, 'html.parser')
+    data = []
+    for element in soup.select(selector):
+        data.append(element.text.strip())
+    return data
+
+
+# Scrape data from eBay
+ebay_url = 'https://www.ebay.com/sch/i.html?_fsm=1&_quickmatch=true&_nkw=minipc+ram&_rsid=1234567_d20191126804627&_tr=1609363800112000'
+ebay_selector = 'div[id^="item"] span[class*="s-item__price"]'
+ram_minipc = scrape_data(ebay_url, ebay_selector)
+
+# Scrape data from Amazon
+amazon_url = 'https://www.amazon.com/s?k=minipc+ram'
+amazon_selector = 'div[data-componentid="rvw_fln_cmp"] span[class*="a-price-large"]'
+ram_minipc_amazon = scrape_data(amazon_url, amazon_selector)
+
+# Combine and add links
+ram_minipc_combined = []
+for i in range(len(ram_minipc)):
+    ram_minipc_combined.append((ram_minipc[i], ram_minipc_amazon[i], f'https://www.ebay.com/itm/{ram_minipc[i]}'))
+
+df = pd.DataFrame(ram_minipc_combined, columns=['RAM', 'Minipc', 'Link'])
+df.to_csv('ram_minipc.csv', index=False)
+```
+
+This script will scrape the prices of RAM sold on Mini PC items from various online sources, including eBay and Amazon. It then combines these data points with the corresponding links to the items.
+
+Please note that this is a simplified version of how you can implement this. In reality, the data scraping might require more advanced techniques, including login to websites, handling Pagination, Captchas, and more.

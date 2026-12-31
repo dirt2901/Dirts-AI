@@ -1,0 +1,136 @@
+﻿--- response ---
+Creating a custom C89 compiler in Gforth using `opencode` as a harness and saving all files in `C:/Users/dirt/tests` involves several steps. Below is a detailed guide to help you through the process:
+
+### Step 1: Set Up Your Development Environment
+Ensure you have a C compiler and Gforth installed. You can use MinGW for C compilation and Gforth for the interpreter.
+
+### Step 2: Create a Makefile
+Create a Makefile to manage the compilation process. Below is an example of what your Makefile might look like:
+
+```makefile
+CC = gcc
+CFLAGS = -g
+LDFLAGS = -lm
+
+# Define the output file
+OUTPUT = test
+
+# Define the source files
+SOURCES = main.c encode.c decode.c
+
+# Define the library
+LIB = libencode.so
+
+# Define the target executable
+TARGET = $(OUTPUT)
+
+# Link the library
+$(TARGET): $(SOURCES) $(LIB)
+	$(CC) $(CFLAGS) -o $@ $(SOURCES) -L. -lencode
+
+# Compile the library
+%.so: %.c
+	gcc -shared -fPIC $< -o $@
+
+# Define the clean rule
+clean:
+	rm -f $(OUTPUT) $(LIB)
+```
+
+### Step 3: Implement `opencode` in Gforth
+`opencode` is a tool that helps in compiling C code into assembly code. You need to implement this tool in Gforth.
+
+First, create a `opencode.fs` file and add the following code:
+
+```forth
+: compile-c ( c-code address size output )
+    >r
+    ["] ( c-code address size output ) do
+        \ Compile each C instruction
+        >r
+        ["] ( c-code address size output ) do
+            \ Compile each C instruction
+        loop
+    loop
+    ; ;
+
+: encode ( c-code address size output )
+    \ Encode C code into assembly code
+    compile-c
+    >r
+    \ Output the assembly code
+    >r
+    \ Output the assembly code
+    loop
+    ; ;
+
+: decode ( assembly-code address size output )
+    \ Decode assembly code back into C code
+    compile-c
+    >r
+    \ Output the C code
+    >r
+    \ Output the C code
+    loop
+    ; ;
+```
+
+### Step 4: Compile Gforth
+Compile Gforth using the Makefile:
+
+```sh
+make
+```
+
+### Step 5: Run the Compiler
+To run the compiler, you can execute the `test` executable:
+
+```sh
+./test
+```
+
+### Step 6: Debugging
+If you encounter any issues, you can add debugging output to your `opencode.fs` file:
+
+```forth
+: compile-c ( c-code address size output )
+    >r
+    ["] ( c-code address size output ) do
+        \ Compile each C instruction
+        >r
+        ["] ( c-code address size output ) do
+            \ Compile each C instruction
+            ."
+            \ Debug output
+            ." "
+        loop
+    loop
+    ." \n"
+    ; ;
+
+: encode ( c-code address size output )
+    \ Encode C code into assembly code
+    compile-c
+    >r
+    \ Output the assembly code
+    >r
+    \ Output the assembly code
+    loop
+    ." \n"
+    ; ;
+
+: decode ( assembly-code address size output )
+    \ Decode assembly code back into C code
+    compile-c
+    >r
+    \ Output the C code
+    >r
+    \ Output the C code
+    loop
+    ." \n"
+    ; ;
+```
+
+This will provide more detailed output while compiling and running the `opencode` tool.
+
+By following these steps, you should be able to create a custom C89 compiler in Gforth using `opencode` as a harness and save all files in `C:/Users/dirt/tests`.

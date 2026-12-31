@@ -1,0 +1,77 @@
+﻿--- response ---
+Creating a compiler in Gforth is a complex task that requires a deep understanding of the language and its syntax. However, I can provide you with a basic structure and help you get started. 
+
+1. First, you need to install Gforth on your machine. You can download it from the official Gforth website.
+
+2. Install a C compiler. Gforth is a C-based language, so you'll need a C compiler to compile the Gforth code. GCC is a widely used C compiler, so it's an option.
+
+3. Setup the build environment. You will need to specify the C compiler and Gforth compiler as environment variables.
+
+Here is a basic structure for your compiler:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+#define MAX_TOKEN_LEN 100
+#define MAX_TOKENS 1000
+
+enum token_type {
+    TOKEN_INVALID,
+    TOKEN_NUMBER,
+    TOKEN_PLUS,
+    TOKEN_MINUS,
+    TOKEN_EOF
+};
+
+struct token {
+    enum token_type type;
+    char* start;
+    int length;
+};
+
+struct compiler {
+    struct token* tokens;
+    int token_count;
+    int cur_token;
+    char* source_start;
+    char* source_end;
+};
+
+struct compiler* new_compiler(char* source) {
+    struct compiler* c = malloc(sizeof(struct compiler));
+    c->tokens = malloc(sizeof(struct token) * MAX_TOKENS);
+    c->token_count = 0;
+    c->cur_token = 0;
+    c->source_start = source;
+    c->source_end = source;
+    return c;
+}
+
+struct token* next_token(struct compiler* c) {
+    if (c->cur_token >= c->token_count) {
+        // TODO: Lexical analysis
+    }
+    return &c->tokens[c->cur_token++];
+}
+
+int compile(struct compiler* c) {
+    // TODO: Parser
+}
+
+int main() {
+    char* source = "1 + 2 - 3";
+    struct compiler* c = new_compiler(source);
+    compile(c);
+    return 0;
+}
+```
+
+Please note that this is a very basic structure and doesn't include the lexical analysis (tokenization) and parsing sections. These will be your biggest challenges for a compiler. 
+
+In addition, you will need to implement the Gforth runtime, which is significantly more complex. The Gforth runtime is available as a part of the Gforth distribution, and you can find it in the 'runtime' directory of the Gforth source code.
+
+The Gforth compiler will take the source code, tokenize it (break it into individual tokens), and pass these tokens to the parser. The parser will then parse the tokens into a tree of AST (Abstract Syntax Tree), which is what you'll need to implement for your compiler.
+
+For the C89 compiler, you need to implement the opencode assembler and the Gforth assembly language. However, opencode is a Gforth assembly language that allows you to write Gforth programs directly. It's important to note that writing a compiler in Gforth involves a deep understanding of the language and its syntax, and this is a complex task.
+

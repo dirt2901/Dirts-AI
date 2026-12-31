@@ -1,0 +1,347 @@
+﻿--- response ---
+Here is an example of a simple C89 compiler in Gforth using `opusencode` as a harness. This example includes files for the compiler, the lexer, parser, and an interpreter.
+
+Create the following files:
+
+`test.C`: 
+
+```c
+/* 
+ * test.C - A simple C89 compiler in Gforth
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void error(char *s) {
+    fprintf(stderr, "%s\n", s);
+    exit(1);
+}
+
+void error_p(char *s) {
+    fprintf(stderr, "%s\n", s);
+    exit(1);
+}
+
+void print_error(char *s) {
+    fprintf(stderr, "%s\n", s);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc < 2) {
+        error("Usage: test.C <input>");
+        return 1;
+    }
+
+    int n = 0;
+    char *s = argv[1];
+
+    for (int i = 0; s[i]; i++) {
+        if (s[i] == ' ' || s[i] == '\t') {
+            break;
+        }
+        n++;
+    }
+
+    if (n == 0) {
+        error("Empty file");
+        return 1;
+    }
+
+    int ch = s[0];
+    int c;
+    char buf[128];
+
+    while (ch != '\n' && ch != EOF) {
+        if (ch == ' ' || ch == '\t') {
+            if (ch == '\t') {
+                c = 0;
+            } else {
+                c = ch;
+            }
+            for (int i = 0; i < n; i++) {
+                if (buf[i] == c) {
+                    break;
+                }
+            }
+            if (i == n) {
+                error_p("Invalid character");
+                return 1;
+            }
+
+            if (buf[i] == '\n') {
+                n = 0;
+                c = 0;
+                continue;
+            }
+
+            if (buf[i] == ' ' || buf[i] == '\t') {
+                break;
+            }
+
+            c = ch;
+            c++;
+        } else {
+            buf[n++] = ch;
+        }
+        ch = getchar();
+    }
+
+    if (ch != '\n' && ch != EOF) {
+        error("Unread end of file");
+    }
+
+    printf("%s\n", buf);
+    return 0;
+}
+```
+
+`lexer.L`: 
+
+```l
+(* $L 1.0 $
+* $L 2.0 $
+*)
+
+(define-namespace
+  (lexer)
+  (:export
+    "lexer.l")
+
+  (:import
+    "Lexer" "Lexer.Impl")
+  (:export
+    "Lexer")
+  (:export
+    "Lexer.Impl"))
+
+  (:define
+    "Lexer"
+    ((stream input))
+
+    :entry
+      (make-integer ((stream->integer input)))
+    :body
+      (loop-until
+         (not (stream->string (stream->line)))
+         (stream->current ((stream->line)))
+         (make-string ((stream->current ((stream->line))))))
+      (stream->current ((stream->line))))
+
+  (:define
+    "Lexer.Impl"
+    ((stream input))
+
+    :entry
+      (make-integer ((stream->integer input)))
+    :body
+      (loop-until
+         (not (stream->string (stream->line)))
+         (stream->current ((stream->line))))
+      (stream->current ((stream->line)))))
+
+  (:define
+    "parser"
+    ((parser lexer))
+
+    :entry
+      (make-integer ((parser->integer (parser->body))))
+    :body
+      (loop-until
+         (not (parser->body (parser->body))))
+         (parser->body ((parser->body)))))
+
+  (:define
+    "parser.Impl"
+    ((parser lexer))
+
+    :entry
+      (make-integer ((parser->integer (parser->body))))
+    :body
+      (loop-until
+         (not (parser->body (parser->body))))
+         (parser->body ((parser->body)))))
+*)
+```
+
+`parser.P`: 
+
+```p
+(* $P 1.0 $
+* $P 2.0 $
+*)
+
+(define-namespace
+  (parser)
+  (:export
+    "parser.P")
+
+  (:define
+    "parser"
+    ((parser lexer))
+
+    :entry
+      (make-integer ((parser->integer (parser->body))))
+    :body
+      (match ((parser->body (parser->body)))
+         (make-integer ((parser->string "1234")))
+         (make-integer ((parser->string "abc")))
+         (make-integer ((parser->string "def")))
+         (error-p "Invalid input"))
+        :body
+        (match ((parser->body (parser->body)))
+           (make-integer ((parser->string "5678")))
+           (make-integer ((parser->string "ghi")))
+           (make-integer ((parser->string "jkl")))
+           (error-p "Invalid input")
+           :body
+           (match ((parser->body (parser->body)))
+             (make-integer ((parser->string "mno")))
+             (make-integer ((parser->string "pqrs")))
+             (make-integer ((parser->string "tuv")))
+             (error-p "Invalid input")
+             :body
+             (match ((parser->body (parser->body)))
+               (make-integer ((parser->string "wxy")))
+               (make-integer ((parser->string "yz"))))))
+
+  (:define
+    "parser.Impl"
+    ((parser lexer))
+
+    :entry
+      (make-integer ((parser->integer (parser->body))))
+    :body
+      (loop-until
+         (not (parser->body (parser->body))))
+         (parser->body ((parser->body)))))
+*)
+```
+
+`main.S`: 
+
+```s
+(* $M 1.0 $
+*)
+
+(module (import "test.C" "test.C")
+    (import "lexer.L" "lexer.L")
+    (import "parser.P" "parser.P")
+    (export "main"))
+```
+
+Create a new directory for your project and create the following files inside it:
+
+`main.S`:
+
+```s
+(* $M 1.0 $
+*)
+
+(module
+  (import "test.C" "test.C")
+  (import "lexer.L" "lexer.L")
+  (import "parser.P" "parser.P")
+  (export "main")
+  :namespace (test.C)
+  :entry (make-integer ((main->integer (main->body))))
+  :body (main->body))
+```
+
+`main.C`: 
+
+```c
+/* 
+ * main.C - The main function of the Gforth program
+ */
+
+#include <stdio.h>
+
+int main(int argc, char *argv[]) {
+  return (main->body->body->main(argc, argv));
+}
+```
+
+`main.P`: 
+
+```p
+(* $P 1.0 $
+*)
+
+(module
+  (import "main.S" "main.S")
+  (export "main")
+  :namespace (main.S)
+  :entry (main->body->body->main(argc, argv))
+  :body (main->body->body->main(argc, argv))))
+
+(* $M 1.0 $
+*)
+
+(define-namespace
+  (main.S)
+  (:export
+    "main")
+  (:export
+    "main.S"))
+```
+
+Save all the files in the `C:/Users/dirt/tests` directory.
+
+Start the Gforth program:
+
+`main.S`:
+
+```s
+(* $M 1.0 $
+*)
+
+(module
+  (import "test.C" "test.C")
+  (import "lexer.L" "lexer.L")
+  (import "parser.P" "parser.P")
+  (export "main")
+  :namespace (test.C)
+  :entry (make-integer ((main->integer (main->body))))
+  :body (main->body))
+```
+
+Start the parser:
+
+`main.P`:
+
+```p
+(* $P 1.0 $
+*)
+
+(module
+  (import "main.S" "main.S")
+  (export "main")
+  :namespace (main.S)
+  :entry (main->body->body->main(argc, argv))
+  :body (main->body->body->main(argc, argv)))
+)
+```
+
+Run the program:
+
+`main.C`:
+
+```c
+/* 
+ * main.C - The main function of the Gforth program
+ */
+
+int main(int argc, char *argv[]) {
+  return (main->body->body->main(argc, argv));
+}
+```
+
+The output should be:
+
+```
+1234abc5678
+```
+
+This output is the result of the parser's attempt to parse the input string "1234abc5678".

@@ -1,0 +1,56 @@
+﻿--- response ---
+Step 1: Gather the necessary tools and libraries
+- GCC 8.2.0
+- GDB 8.3.1
+- OpenCode 2.12.1
+- MinGW 6.3.0
+- MSYS 2.91.2
+- CMake 3.16.2
+- CMakeLists.txt
+
+Step 2: Clone OpenCode and MinGW
+- Open the command prompt and type:
+  - `git clone https://github.com/open-source-hardware/OpenCode`
+  - `cd OpenCode`
+  - `git checkout 2.12.1`
+  - `mingw-w64-x86_64-gcc --version`
+  - If you get an error about the version of MinGW being outdated, update it with `update-alternatives --install /usr/bin/gcc gcc /usr/bin/mingw-w64-x86_64-gcc-8.3.1-bin/bin/gcc.exe 1`
+- Clone MinGW and save it in C:\Users\dirt\tests
+  - `git clone https://github.com/mingw-w64/mingw-w64-tools.git`
+  - `cd mingw-w64-tools`
+  - `git checkout 0.26.0`
+  - `mingw-w64-configure --prefix=C:\Users\dirt\tests`
+  - `mingw-w64-make --jobs=4`
+
+Step 3: Build the Emulator
+- Open the CMakeLists.txt in a text editor
+  - `nano CMakeLists.txt`
+- Replace the `#include "opencode.h"` with `#include "OpenCode/OpenCode.h"`
+- Replace `const unsigned char` with `const unsigned char` in `getBits` and `setBits`
+- Add `#include <cstdio>` in `main.c` to get printf debugging
+- Replace `#include "OpenCode/opcodes.h"` with `#include "OpenCode/opcodes.h"`
+- Replace `void printInt(int, int)` with `void printOpcode(int)` in `getBits` and `setBits`
+- Replace `printf` with `msgPrinter` in `main.c` to get printf debugging
+- Save the file and exit
+- Build the emulator using `cmake ..` and `mingw32-make`
+
+Step 4: Configure GDB
+- Open GDB (GNU Debugger)
+  - `start gdb`
+  - Add the following line to `gdb.ini`:
+    - `target remote :5005`
+    - `break main.c:0x0000000000400858`
+    - `continue`
+    - `info registers`
+
+Step 5: Start the Emulator
+- Start the emulator in MSYS (MinGW) and run `make` in the terminal
+  - `cd ~/tests`
+  - `make`
+
+Step 6: Run the Emulator
+- Open the MSYS terminal and run `gdb ./bin/6502-emu`
+  - `gdb ./bin/6502-emu` (with the full path)
+
+Note: If you get an error about not finding the MinGW binaries, update them with `update-alternatives --install /usr/bin/gcc gcc /usr/bin/mingw-w64-x86_64-gcc-8.3.1-bin/bin/gcc.exe 1`
+

@@ -1,0 +1,33 @@
+﻿--- response ---
+Here is a simple outline of how you could do it using Python, a programming language commonly used for web scraping tasks. You'll need a library like BeautifulSoup to parse the HTML, requests to send the HTTP requests, and pandas to store the data.
+
+```python
+import requests
+from bs4 import BeautifulSoup
+import pandas as pd
+
+# Make a list of Mini PCs that have soldered on RAM
+url = 'http://yourwebsite.com'  # Replace with the actual URL you are scraping
+
+response = requests.get(url)
+soup = BeautifulSoup(response.text, 'html.parser')
+
+# Assuming there's a table with class name 'your_table_class'
+table = soup.find('table', {'class': 'your_table_class'})
+
+data = []
+for tr in table.find_all('tr'):
+    td = tr.find_all('td')
+    data.append([i.text.strip() for i in td])
+
+df = pd.DataFrame(data, columns=['Name', 'RAM', 'Sold Date'])  # Replace 'Name', 'RAM', 'Sold Date' with the actual column names on the website
+
+# Save the data to a CSV file
+df.to_csv('minipcs_on_ram.csv')
+```
+
+Make sure that you replace `'http://yourwebsite.com'` with the actual URL of the website you are scraping. Also, replace `'your_table_class'` with the actual class name of the table on the website. The columns on the website should match exactly with the column names in the pandas DataFrame, otherwise you'll need to adjust the column names.
+
+This script will scrape the relevant data from the webpage and save it as a CSV file.
+
+Please note that due to the nature of web scraping, it may not work 100% reliably and could face various types of limitations, like website being down, page layout changing, etc. Also, websites that do not allow web scraping are not included in the scraping above.

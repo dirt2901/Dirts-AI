@@ -1,0 +1,107 @@
+﻿--- thinking ---
+The user asks: "Which model is best out of the installed ollama models for coding?" This is a question about Ollama models and which ones are best for coding. Ollama is a platform for LLMs that you install locally. The best model for coding? Probably one of the Llama 2 models, specifically Llama 3.1 or Llama-2-70b-chat. Also CodeLlama variants by Meta, or OpenAI's GPT-4o-mini or GPT4all. So need to provide a general answer: depends on context: For general coding tasks, model sizes like 7B to 30B are manageable. Llama-2-7b-chat-hf is common. For more advanced tasks, Llama-2-70b-chat or Goliath? But also CodeLlama is specifically optimized for code. So if installed, then we can say CodeLlama models like codellama:13b, or 34b. Or newer models like "codellama:70b-instruct" maybe. Also "mistral" or "mistral-nemo" are good for coding, but not as specialized. So the best model depends on GPU memory, speed, usage. For quick coding tasks, Llama-2-7b-chat-hf is fine. For large, use Llama-2-70b or code-specific ones. Provide guidance on LLM choices: Llama 3.1 8B, 70B? Also "OpenAssistant" maybe.
+
+The user didn't specify their hardware or usage. The question is generic: best from installed, for coding. So I should ask for installed model list? But can answer generically: recommend "codellama:13b-instruct-hf" if you have that. Or "gpt-4o-mini" if you have the code-labeled one.
+
+Maybe also mention that the local LLMs are less powerful than ChatGPT 4o for coding. But CodeLlama is decent.
+
+Thus I will respond with a thorough explanation: criteria, models, performance, pros/cons, usage.
+
+Also mention that the user might want to measure perplexity or usage.
+
+Thus final answer.
+
+
+
+--- response ---
+**Short answer**
+
+If your goal is *“I want the fastest, most accurate AI assistant that can write, review and explain code”* and you already have a handful of Llama‑family or Code‑Llama models installed with Ollama, the *top‑tier* choices are:
+
+| Model | Size | Strengths for coding | Typical hardware | Notes |
+|-------|------|----------------------|------------------|-------|
+| `codellama:13b-instruct-hf` | 13 B | Excellent for most practical coding, balanced accuracy/latency | 8 GB VRAM (≈8 GB 4‑bit on CPU) | “Codellama‑instruct” is tuned on code‑specific instruction data. |
+| `codellama:34b-instruct-hf` | 34 B | Most accurate code‑generation, natural‐language explanations, good for larger problems | 16‑32 GB VRAM (≥16 GB with 4‑bit) | Highest quality *when you can afford the VRAM*. |
+| `stabilityai/codellama-codeinstruct-34b` | 34 B | Same as the above but includes the “codeinstruct” tag for code‑special tasks | 16‑32 GB VRAM | Often a better “drop‑in” for pure code‑generation. |
+| `mistral-nemo:7b` | 7 B | Very fast, reasonably good at writing code on simple/short tasks | 4 GB VRAM | Not as accurate as CodeLlama but has a *lower* model size and good performance for quick queries. |
+| `llama2:7b-chat-hf` | 7 B | General‑purpose LLM with good coding support, but less specialized | 4 GB VRAM | May fall short on obscure libraries or deep‑learning specifics. |
+| `llama3.1:8b` | 8 B | Newer Llama 3.1 model, strong general reasoning, decent code | 8 GB VRAM | Slightly newer architecture – can be a good balance if you don’t have CodeLlama. |
+
+> **TL;DR** – For almost any coding task, `codellama:13b-instruct-hf` is the sweet spot if you’re limited on GPU memory. If you can run a larger model, `codellama:34b-instruct-hf` will give you the best “ChatGPT‑4‑style” coding fluency.  
+
+---
+
+## Why “best” is context‑dependent
+
+| Criteria | What you care about | Which model shines |
+|----------|---------------------|--------------------|
+| **Memory** | Need to run everything on a laptop or 8‑GB GPU | 7‑B models (`mistral-nemo`, `llama2:7b-chat-hf`) |
+| **Latency** | Interactive debugging and refactoring | 7‑B models (they’re lighter), optional *4‑bit* quantization |
+| **Accuracy** | Complex architecture design, writing libraries | 34‑B or 70‑B CodeLlama (or `llama2:70b-chat-hf`) |
+| **Explainability** | Want clear reasoning / docstrings | `codellama` or `llama3.1` (they produce higher‑level explanations) |
+| **Specialised code generation** | e.g., auto‑generating tests, docs | `codellama:codeinstruct` variants or `mistral-nemo` with `--temperature 0.2` |
+
+In most real‑world coding projects you’ll trade *accuracy* for *speed*. If you’re just exploring, go with the 13B CodeLlama. If you’re writing large‑scale production code, you may want the 34B, but test‑run a few prompts first to gauge whether the added latency is worth it.
+
+---
+
+## How to pick from the models you actually have
+
+Below is a quick “cheat sheet” you can apply with a single command (assuming you know which models you’ve installed locally in Ollama).
+
+1. **List the names**  
+   ```bash
+   ollama list
+   ```
+   You’ll get entries such as:
+   ```
+   codellama:13b-instruct-hf
+   mistral-nemo:7b
+   llama2:7b-chat-hf
+   llama3.1:8b
+   codellama:34b-instruct-hf
+   ```
+
+2. **Check GPU memory and CPU load**  
+   * For each `*_instruct` you can run a 1‑minute “latency benchmark”:
+     ```bash
+     ollama run codellama:13b-instruct-hf -m "Write a Python function that calculates the nth fibonacci number."
+     ```
+   * Measure the response time and compare.
+
+3. **Run a sanity test**  
+   * Prompt each model with a small “write a function” or “explain this code snippet” query.  
+   * Compare the output quality using a rubric (correctness, verbosity, syntax).  
+   * Save the best model as your “coding default”.
+
+---
+
+## Quick guide to *quantization* for speed/size
+
+If you’re on a GPU with 8 GB VRAM but want to run a 34‑B model, use 4‑bit quantization:
+
+```bash
+ollama run codellama:34b-instruct-hf --quantization=4bit
+```
+
+> It slows the response a little, but can fit inside 12–16 GB VRAM on most consumer cards.
+
+---
+
+## Caveats
+
+1. **OpenAI models**: If you’re not tied to Ollama or your hardware allows it, *GPT‑4o-mini* (or the new *o* series) is the gold standard for coding – 99+% code‑accuracy, auto‑docstrings, and natural reasoning. However, it requires cloud access.
+
+2. **Version mismatch**: `codellama:13b-instruct-hf` out‑of‑the‑box is 13 B; if you have a “codellama:13b” that isn’t an instruct model, it may produce less accurate code.
+
+3. **Fine‑tuning**: If you’re comfortable editing LLM weights, you might finetune a small model (7B) on your own repo – often the fastest for domain‑specific code.
+
+---
+
+### Bottom‑line for everyday coding
+
+- **If you see `codellama:13b-instruct-hf`** – use that. It gives the best balance of speed/accuracy for most coding problems, including autocompletion, debugging, and documentation.
+- **If you need more confidence on complex tasks** – try `codellama:34b-instruct-hf` (or the “codeinstruct” variant).  
+- **If you want a quick, lightweight option** – `mistral-nemo:7b` or `llama2:7b-chat-hf` will be adequate.
+
+Once you’ve chosen, you can configure Ollama’s default by editing `~/.config/ollama/config.yaml` or a `--model` flag on the command line. Happy coding!

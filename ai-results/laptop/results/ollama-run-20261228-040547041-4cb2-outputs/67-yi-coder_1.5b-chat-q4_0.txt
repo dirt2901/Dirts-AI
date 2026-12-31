@@ -1,0 +1,40 @@
+﻿--- response ---
+To solve this problem via scripting, we would need to connect to the website using Python's requests library and scrape the webpage. Then, we would move the files to a backup directory. However, please note that this action could be time consuming, especially if there are a lot of posts.
+
+Here is a basic python script that does this:
+
+```python
+import os
+import time
+import requests
+from bs4 import BeautifulSoup
+
+# Define the URLs
+source_url = "http://computerdesign.locals.com"
+backup_folder = "/path/to/your/backup/folder"
+
+# Make a request to the website
+response = requests.get(source_url)
+
+# Get the HTML content
+html_content = response.text
+
+# Parse the HTML with BeautifulSoup
+soup = BeautifulSoup(html_content, "html.parser")
+
+# Find all the posts
+posts = soup.find_all("div", class_="post")
+
+# For each post, get its title and move it to the backup folder
+for post in posts:
+    title = post.find("h2").text
+    print(f"Moving {title}")
+    time.sleep(1) # This is just to mimic the loading effect of moving a file
+    os.rename(post.find("a")["href"], f"{backup_folder}/{title}")
+
+print("Done moving posts")
+```
+
+This script assumes that there are `div` elements with class `post` that contain links to the posts. Replace the URLs and classes if they are different on your website.
+
+Please remember that this script needs to run with the necessary permissions to rename and move files, and you should replace "/path/to/your/backup/folder" with the actual path where you want to store the backup.

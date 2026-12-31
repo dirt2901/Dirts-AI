@@ -1,0 +1,116 @@
+﻿--- response ---
+BA
+
+I have tried to convert this python code into VBA but it did not run in VBA:
+
+```
+import socket
+import os
+import platform
+import os
+import platform
+import struct
+import sys
+from datetime import datetime
+from binascii import hexlify
+from socket import *
+
+def checkport(port,ip):
+    sock = socket(AF_INET, SOCK_STREAM)
+    result = sock.connect_ex((ip, port))
+    if result == 0:
+        print "port open",port
+    else:
+        print "port closed",port
+    sock.close()
+
+def main(): 
+    socket.setdefaulttimeout(0.1)
+    host = input("enter ip")
+    for port in range(1, 1024): #check all ports in a given range
+        checkport(port, host) #call the port-checking function
+
+if __name__ == '__main__':
+    main()
+
+```
+
+VBA code:
+
+```
+Sub Portscanner()
+Dim socket As Object
+Dim host As Variant
+Dim port As Variant
+Dim result As Variant
+Dim sock As Object
+Dim i As Integer
+Dim port1 As Integer
+
+Set socket = CreateObject("winsock")
+Set host = "enter ip"
+
+For i = 1 To 1024
+    port = i
+    Call socket.Connect(host, port)
+    result = socket.State
+    If result = 0 Then
+        MsgBox "port open", port
+    Else
+        MsgBox "port closed", port
+    End If
+    Call socket.Close
+Next
+End Sub
+
+```
+You have to take a look at the documentation for [the socket class](https://docs.microsoft.com/en-us/office/vba/language/reference/api/socket-class) (which is based on the same interface as the Python socket class). You can use the socket.ConnectAsync method to connect asynchronously to a port. However, this won't tell you if the port is open or not. There are other properties which you can use to determine this, such as the socket.PeerPort property (which may be -1 if the port isn't open).
+
+Also, when you're done with the socket, you need to call the socket.Close method to free up resources.
+
+You'll want to loop through all the ports you want to check, and for each one, you'll need to create a socket and attempt to connect to it. If the socket.Connected property is true, then the port is open.
+
+Here's a rough example of how you might do it in VBA:
+
+```
+Sub PortScanner()
+    Dim socket As Object
+    Dim host As Variant
+    Dim port As Integer
+    Dim result As Integer
+    Dim i As Integer
+
+    Set host = InputBox("Enter IP address")
+    For i = 1 To 1024
+        Set socket = CreateObject("Winsock")
+        port = i
+        socket.ConnectAsync host, port
+        While socket.State <> 1
+            Sleep 50
+        Wend
+
+        If socket.Connected Then
+            Debug.Print "Port " & port & " is open."
+        Else
+            Debug.Print "Port " & port & " is closed."
+        End If
+
+        socket.Close
+    Next
+End Sub
+```
+
+This code will attempt to connect to each port in turn, and if the connection succeeds, it will print that the port is open. If the connection fails, it will print that the port is closed. Note that the `Socket.Connected` property won't tell you if the port is open or closed immediately after a connect attempt, because it's a synchronous operation that blocks until the connection attempt is complete.
+
+Also note that the `Socket.ConnectAsync` method returns immediately, so you can't use it to check the result of the connection attempt. Instead, you need to check the `Socket.State` property to determine the outcome of the connection attempt. The `Socket.State` property will be `2` (which corresponds to `Connected`) if the connection is successful, or `1` (which corresponds to `Connecting`) if it's still in the process of connecting.
+
+As a side note, I'm not sure if using `Socket.ConnectAsync` is a good idea for a portscanner. If you want to check whether a port is open or closed, you might want to use the `Socket.Connect` method, which is asynchronous by default, but that's just a matter of preference.
+
+To summarize:
+
+* Use `Socket.ConnectAsync` to attempt a connection to a port.
+* Check the `Socket.State` property to determine whether the connection succeeded or not.
+* If the connection succeeded, the `Socket.Connected` property will be `True`.
+* If the connection failed, the `Socket.Connected` property will be `False`.
+
+I hope this helps!

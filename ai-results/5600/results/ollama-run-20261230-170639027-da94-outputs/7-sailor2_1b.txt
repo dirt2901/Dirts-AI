@@ -1,0 +1,78 @@
+﻿--- response ---
+**Move All Posts from Computerdesign.locals.com to Backup Folder Using GitHub Actions**
+
+To efficiently and systematically automate the process of moving posts from `Computerdesign.locals.com` to a local `backup` folder on GitHub, you can utilize GitHub Actions. This plan ensures that each post is moved consistently, adhering to a clear, reproducible workflow.
+
+### Step-by-Step Plan
+
+1. **Define Actions**:
+   - **Initialize Repository**: Set up a new repository if not already present.
+   - **Pull Code**: Fetch latest code from `Computerdesign.locals.com` and store it in a `backup` folder.
+   - **Move Posts**: Automate the movement of the `posts.json` file from the `backup` repository to `local` directory.
+
+2. **Actions**:
+
+   ```xml
+   **.git/hooks/commit-rebase**: Moves posts from local to backup using local and remote repositories.
+   ```
+
+3. **GitHub Actions Workflow**:
+
+   ```bash
+   # Initial Commit (for new repository)
+   @echo "Starting the workflow for new repository"
+   git init
+
+   # Git Push from local repo to remote repository (backup)
+   git push origin .
+   echo "Move posts from local to backup folder successfully."
+
+   # Commit changes to the local repository (optional)
+   git commit -m "Move posts from local to backup folder"
+
+   # Periodically run the workflow
+   cron -f -s .git/hooks/checkout
+   ```
+
+4. **Details**:
+
+   - **`.git/hooks/checkout`**: Checks if a new repository is being initialized, if not, it runs the initial commit to commit the new branch.
+   - **`.git/hooks/commit-rebase`**: Performs the merge between the local and remote `posts.json` files, moving them to the `backup` directory.
+   - **`.git/hooks/commit`**: Commits the changes to the local repository, ensuring no other commits are staged until the workflow is finished.
+
+5. **Environment Variables**:
+   Ensure you set necessary variables in your `project/config.json`:
+   ```json
+   {
+     "repos": ["https://github.com/username/Computerdesign.locals", "https://github.com/username/backup"]
+   }
+   ```
+
+6. **Running Workflow**:
+
+   **On a Unix-based System (e.g., Windows, macOS)**:
+   ```bash
+   git clone "https://github.com/username/Computerdesign.locals.git"
+   cd Computerdesignlocals
+   git push origin .
+   ```
+
+   **On a Windows Machine (using Visual Studio Code)**:
+   - Install `Git` and `GitHub Actions` (via GitHub) in your project's `Packages` folder.
+   - Create a custom script (e.g., `.env` file):
+     ```xml
+     <action name="checkout">
+       path="https://github.com/username/Computerdesign.locals.git"
+       action_type="git"
+       branch="main"
+     </action>
+     ```
+
+   - Run Git Actions:
+     ```bash
+     git actions sync
+     ```
+
+**Ensure:** The `postes.json` file (`postes.json` in your project's root) should match the structure you expect (e.g., `{name, version, sourceURL}` format).
+
+**By following these steps, you'll automate the move of posts from `Computerdesignlocals.com` to a local `backup` folder, ensuring a clear, reproducible workflow across your projects.**

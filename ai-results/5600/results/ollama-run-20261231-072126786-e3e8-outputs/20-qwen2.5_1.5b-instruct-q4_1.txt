@@ -1,0 +1,85 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using `opcode` as a harness, you can follow these steps:
+
+1. **Install Gforth**: Ensure you have Gforth installed on your system. You can download and install it from the official Gforth website.
+
+2. **Prepare Your Environment**: Create the directory `C:/Users/dirt/tests` if it doesn't exist.
+
+3. **Write the C89 Compiler Code**: You'll need to write a C program that will act as a harness for the Gforth compiler. Here's an example of how you might do this:
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+// Gforth compile function
+void gforth_compile(const char *src) {
+    char buf[256];
+    FILE *f;
+    char *cmd;
+    char **argv;
+    int argc;
+
+    // Compile the Gforth program
+    sprintf(buf, "gcc -Wall -std=c89 -I. -o %s %s", "test", src);
+    f = popen(buf, "w");
+    if (!f) {
+        fprintf(stderr, "Error: Could not execute command\n");
+        return;
+    }
+    fclose(f);
+
+    // Read the compiled binary
+    f = popen("cat test", "r");
+    if (!f) {
+        fprintf(stderr, "Error: Could not execute command\n");
+        return;
+    }
+    fgets(buf, sizeof(buf), f);
+    fclose(f);
+
+    // Parse the compiled binary and print the code
+    f = popen("objdump -d test", "r");
+    if (!f) {
+        fprintf(stderr, "Error: Could not execute command\n");
+        return;
+    }
+    while (fgets(buf, sizeof(buf), f)) {
+        if (buf[0] != '#' && buf[0] != '\0') {
+            printf("%s", buf);
+        }
+    }
+    fclose(f);
+}
+
+int main() {
+    gforth_compile("your_gforth_program.g");
+    return 0;
+}
+```
+
+4. **Save the Code**: Save this code in a file named `gforth_compile.c` and compile it using `gcc`:
+
+```bash
+gcc -o gforth_compile gforth_compile.c
+```
+
+5. **Run the Compiler**: Run the compiled binary to see the output. Make sure your Gforth program (`your_gforth_program.g`) is in the same directory as the binary.
+
+```bash
+./gforth_compile
+```
+
+6. **Modify the Gforth Program**: Open your Gforth program (`your_gforth_program.g`) and make sure it is using the `opcode` harness correctly. The `opcode` harness will call `gforth_compile` with the path to the compiled binary.
+
+Here's a simple example of a Gforth program using the `opcode` harness:
+
+```gforth
+: my_opcode ( args -- )
+    gforth_compile "your_gforth_program.g" ;
+    ( ... )
+;
+```
+
+7. **Save the Gforth Program**: Save this Gforth program in a file named `your_gforth_program.g`.
+
+By following these steps, you should have a C89 compiler in Gforth using `opcode` as a harness, and you can compile and run your Gforth programs.

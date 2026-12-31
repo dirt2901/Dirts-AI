@@ -1,0 +1,126 @@
+﻿--- response ---
+Here's a plan to make a C2 emulator in Gforth using opencode as a harness:
+
+1. Begin by installing Gforth and opencode. You can find Gforth and opencode at https://gforth.org/download/ and https://opencode.org/, respectively. Make sure you have the necessary prerequisites installed before proceeding with this plan.
+
+2. Install Gforth's development files. You can download the Gforth source files from the Gforth website by following this link: https://gforth.org/download/. Once downloaded, extract the contents of the archive into a folder on your system.
+
+3. Create a new file named "emulator.gfo" in the folder where the Gforth source files are extracted. Inside the emulator.gfo file, write the following code snippet:
+```lua
+; This file defines a C2 emulator using Gforth.
+; Opencode is a utility designed to save all files in a specified location.
+; This utility should be run before writing the emulator code.
+
+; The following block of code reads all files in the specified location (C:\Users\dirt\tests) and saves them into the emulator.gro file.
+
+local io = require('io')
+local file = require('file')
+local path = require('path')
+
+local function save_files(path)
+    local files = io.read(path)
+    local file_list = {}
+    for _, file in ipairs(files) do
+        local file_path = file:read()
+        file_list[#file_list+1] = {file_path}
+    end
+    io.write(path)
+    file_list[#file_list] = null
+    io.write("\n")
+    for _, file in ipairs(file_list) do
+        io.write(file, "\n")
+    end
+end
+
+function emulate(c2_code)
+    -- Emulate a C2 instruction using Gforth.
+    -- This instruction is equivalent to "LOAD" in C.
+    -- Perform the LOAD instruction in Gforth and return the result.
+    -- Simulate the C2 instruction using Gforth.
+
+    -- Simulate a C2 instruction using Gforth
+    local result = c2_code(c2_code.offset)
+
+    return result
+end
+
+save_files(os.getcwd() .. "\\tests")
+
+function emulate_end(c2_code, end_c2_code)
+    -- Simulate the end of a C2 instruction using Gforth.
+    -- This function should be called once all instructions in the C2 code have been emulated.
+    -- Perform the END instruction in Gforth.
+    end_c2_code(os.getcwd() .. "\\tests", emulate_end)
+end
+
+emulate(os.getcwd() .. "\\tests\\c2.ino")
+emulate_end(os.getcwd() .. "\\tests\\c2.ino", emulate_end)
+```
+In the emulator.gro file, the code snippet reads all files in the specified location (C:\Users\dirt\tests) and saves them into the emulator.gro file. This will create the "c2.ino" file in the specified location.
+
+4. Create a file named "opencode.lua" in the folder where the Gforth source files are extracted. Inside the "opencode.lua" file, write the following code snippet:
+```lua
+local io = require('io')
+
+function run(path)
+    local function save_files(path)
+        local files = io.read(path)
+        local file_list = {}
+        for _, file in ipairs(files) do
+            local file_path = file:read()
+            file_list[#file_list+(-1)] = {file_path}
+        end
+        io.write(path)
+        file_list[#file_list] = null
+        io.write("\n")
+        for _, file in ipairs(file_list) do
+            io.write(file, "\n")
+        end
+    end
+
+    local function execute()
+        io.write(path)
+        for _, file in ipairs(file_list) do
+            io.write(file, "\n")
+        end
+        io.write("\n")
+    end
+
+    function run(path)
+        io.print(path)
+        for _, file in ipairs(file_list) do
+            io.print(file)
+        end
+        io.write("\n")
+    end
+
+    local function run_file(path, end_c2_code)
+        io.print(path)
+        for _, file in ipairs(file_list) do
+            io.print(file)
+        end
+        io.write("\n")
+        end_c2_code(path, emulate_end)
+    end
+
+    run(path)
+    emulate_end(path, os.getcwd() .. "\\tests")
+end
+
+run(os.getcwd() .. "\\tests\\opencode.ino")
+```
+In the "opencode.lua" file, the "run" function reads all files in the specified location (C:\Users\dirt\tests) and saves them into the emulator.gro file. The "run_file" function is responsible for running opencode during the emulation process, which reads files and saves them into the emulator.gro file.
+
+5. Compile Gforth by running the following command in the terminal or command prompt:
+```bash
+make -C gforth
+```
+6. Start the emulator by running the following command in the terminal or command prompt:
+```bash
+gforth -i emulator.gro opencode.lua
+```
+This will start the emulator. The emulator will read all files in the specified location (C:\Users\dirt\tests) and save them into the emulator.gro file. The opencode.lua file runs the opencode utility to emulate the "SAVE" instruction.
+
+7. Test your emulator by running a C2 code in the terminal or command prompt, and observe the emulator's output. If the emulator's output matches the expected output of the C2 code, then the emulator is functioning correctly.
+
+Note: The emulator may not be perfect, and there may be scenarios where the emulator cannot emulate the C2 instruction correctly. However, this plan should give you a good starting point for making a C2 emulator in Gforth using opencode as a harness.

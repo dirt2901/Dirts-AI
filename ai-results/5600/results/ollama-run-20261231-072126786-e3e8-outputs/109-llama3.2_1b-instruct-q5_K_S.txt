@@ -1,0 +1,86 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using opencode as a harness, you'll need to follow these steps. This will involve creating a new Gorth library, writing the C89 compiler code, compiling it using opencode, and saving all files in the specified directory.
+
+**Step 1: Create a new Gorth library**
+
+Open a text editor (e.g., Notepad) and create a new file with a `.gorth` extension, for example, `mylib.c`. This file will serve as the library for our compiler.
+
+**Step 2: Write the C89 compiler code**
+
+Create a new file named `mycompiler.c` and add the following code:
+
+```c
+#include "opencode.h"
+
+#define OPORT 2
+
+int main() {
+    op_encode_init(4);
+    op_encode_open("mylib", OPORT, OPORT);
+
+    while (1) {
+        // Code to be compiled goes here
+        // For example:
+        op_encode_print("Hello, World!");
+
+        op_encode_close();
+        op_encode_close();
+        op_encode_close();
+
+        op_encode_end();
+    }
+
+    return 0;
+}
+```
+
+This code initializes opencode, opens the library, and enters an infinite loop where it prints "Hello, World!" to the console. You can replace this with your own C89 code.
+
+**Step 3: Compile the code using opencode**
+
+To compile the code, you'll need to create a `makefile` (a special file in Gorth) that will generate the necessary object files and then compile them using opencode. Create a new file named `makefile` and add the following code:
+
+```makefile
+CC = gforth
+
+OBUILD = mylib
+OBINAME = mylib.o
+OBIN = mylib.o
+OBINEXT = mylib.o
+OBINFILE = mylib.o
+
+all: $(OBIN)
+
+$(OBIN): $(OBINFILE)
+    $(CC) $(OBINFILE) -o $(OBIN)
+
+%.o: $(OBIN)
+    $(CC) $(OBIN) -o $(OBINFILE)
+
+clean:
+    rm -f $(OBINFILE)
+```
+
+This `makefile` tells Gorth to compile the `mylib.c` file into the `mylib.o` object file and then link it into an executable named `mylib`. The `.o` files are generated in the same directory as the `makefile`.
+
+**Step 4: Save and compile all files**
+
+Save all files in the `C:/Users/dirt/tests` directory. To compile all files, navigate to the directory, open a command prompt, and type:
+
+```bash
+make
+```
+
+This will compile all the files and generate the necessary object files and executable.
+
+**Step 5: Test the compiler**
+
+To test the compiler, you can run the generated executable:
+
+```bash
+mylib
+```
+
+This should print "Hello, World!" to the console.
+
+That's it! You've now created a C89 compiler in Gorth using opencode as a harness.

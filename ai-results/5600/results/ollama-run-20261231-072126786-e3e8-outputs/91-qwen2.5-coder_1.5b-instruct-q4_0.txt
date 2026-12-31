@@ -1,0 +1,70 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using `opencode` as a harness, you can follow these steps:
+
+1. **Set up your development environment**:
+   - Install Gforth and `opencode`.
+   - Make sure you have the necessary headers and libraries for C89.
+
+2. **Create a new Gforth program**:
+   - Open a new Gforth file, e.g., `compiler.fs`.
+
+3. **Write the C89 compiler**:
+   - Use `opencode` to generate C code from the Gforth code.
+   - Ensure that the compiler can handle C89 features and write the output to a file in the desired directory.
+
+4. **Compile and test the compiler**:
+   - Compile the Gforth program and run the resulting binary to test the C89 compiler.
+
+Here is a simple example of what the code might look like in `compiler.fs`:
+
+```gforth
+: compile
+    " opencode compile" catch
+    if
+        ." Error: " type
+        ." Compilation failed." cr
+    else
+        ." Compilation successful." cr
+        1 EXIT
+    endif ;
+
+: write-c-code
+    ['] compile execute throw
+    ." Compiling to " type cr
+    ." Output written to C:/Users/dirt/tests/compiler.c" cr
+    exit ;
+
+: main
+    ." Starting compiler..." cr
+    write-c-code
+    ." Compiler stopped." cr
+    bye ;
+
+source compiler.fs
+```
+
+### Explanation:
+1. **compile**:
+   - This function uses `opencode` to compile the current Gforth code. If there is an error during compilation, it will catch the exception and print an error message.
+
+2. **write-c-code**:
+   - This function executes the compilation process and then writes the generated C code to a file named `compiler.c`. The output will be placed in the specified directory, `C:/Users/dirt/tests`.
+
+3. **main**:
+   - This function starts the compilation process by calling `write-c-code` and then exits the program.
+
+### Compilation:
+1. **Save the file**:
+   - Save the `compiler.fs` file in the appropriate directory where your Gforth files are located.
+
+2. **Run the compiler**:
+   - Open a terminal or command prompt and navigate to the directory where the `compiler.fs` file is located.
+   - Compile the Gforth program using the Gforth interpreter or a Gforth compiler if available.
+   - Run the compiled program.
+
+### Example of Running the Compiler:
+```sh
+gforth compiler.fs
+```
+
+This will execute the Gforth program and start the C89 compiler, writing the generated C code to `C:/Users/dirt/tests/compiler.c`.

@@ -1,0 +1,103 @@
+﻿--- response ---
+To create a C compiler in GFort (GNU Forwarder) using an opcode harness and save all files in the specified directory, follow these steps:
+
+1. Install GFort: If you haven't already, install GFort from the official website (https://www.gforth.org/). This will provide you with the gforth C compiler.
+
+2. Create a C source file (e.g., `main.c`) and write your C code in it. Here's an example of a simple "Hello, World!" program:
+
+```c
+#include <stdio.h>
+
+int main() {
+    printf("Hello, World!\n");
+    return 0;
+}
+```
+
+3. Create an opcode harness file (e.g., `main.h` or `main.f90`) for your C source file. GFort supports C and Fortran-style C, so choose the syntax that best suits your needs. Here's an example using C:
+
+```f
+// main.h
+
+// Include necessary libraries
+#include <stdio.h>
+#include <gforth.h>
+
+// Declare the main function
+GFORWARD_FORTRAN_FUNC(gf, main)
+    GFORWARD_FORTRAN_ARG(c, int)
+    GFORWARD_FORTRAN_ARG(s, const char*)
+
+    // Output the greeting
+    gprintf("%s!\n", s);
+
+    // Call the main function
+    return 0
+GFORWARD_FORTRAN_END
+```
+
+4. Create a GFortran source file (.gfort) for the opcode harness. The ".gfort" file will be compiled by GFort itself and will create a main executable file. Here's an example using the same C source file:
+
+```gfort
+// main.gfort
+
+// Include the C source file
+#include "C:/Users/dirt/Tests/main.c"
+
+// Define the main function
+GFORWARD_FORTRAN_FUNC(gf, main)
+    // Call the main function from the C source file
+    _main
+GFORWARD_FORTRAN_END
+```
+
+5. Compile the GFortran source file (`main.gfort`) and generate an executable file (`main.exe`). Run `gfort.exe` with the following command:
+
+```bash
+gfort.exe -o main.exe main.gfort
+```
+
+6. Run the executable (`main.exe`) to see your "Hello, World!" program.
+
+Here's a complete example with the "Hello, World!" program and the opcode harness:
+
+```c
+#include <stdio.h>
+
+// main.c
+#include "C:/Users/dirt/Tests/main.h"
+
+int main() {
+    printf("Hello, World!\n");
+    return 0;
+}
+
+// main.h
+#include <stdio.h>
+#include <gforth.h>
+
+GFORWARD_FORTRAN_FUNC(gf, main)
+    GFORWARD_FORTRAN_ARG(c, int)
+    GFORWARD_FORTRAN_ARG(s, const char*)
+
+    // Output the greeting
+    gprintf("%s!\n", s);
+
+    // Call the main function
+    return 0
+GFORWARD_FORTRAN_END
+```
+
+Compile the C source file (`main.c`) using GFort:
+
+```bash
+gfort.exe -o main.exe main.c
+```
+
+7. Run the executable (`main.exe`):
+
+```bash
+./main.exe
+```
+
+Now you have a C program with an opcode harness compiled using GFort as a harness and saved in the specified directory (`C:/Users/dirt/Tests`).

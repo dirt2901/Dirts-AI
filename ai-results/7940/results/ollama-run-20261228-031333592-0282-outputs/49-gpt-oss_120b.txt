@@ -1,0 +1,82 @@
+﻿--- thinking ---
+The user asks: "which model is best out of the installed ollama models for coding". We need to respond. As ChatGPT, we don't know which models are installed. We should ask clarifying question: which models are installed? Or give general advice about typical Ollama models for coding: e.g., llama2, codegemma, starcoder, deepseek-coder, etc. Provide guidance on evaluating based on tasks, resources, etc. Possibly ask user to list installed models.
+
+Thus respond: ask them to list installed models, then give recommendation. Also give general advice.
+
+Proceed.
+
+--- response ---
+**Quick answer:**  
+I can’t tell which of *your* local Ollama models is the best for coding without knowing which ones you have installed. If you let me see the list (e.g., `ollama list` output), I can point you to the strongest candidate.
+
+---
+
+## How to pick the right Ollama model for coding
+
+Below is a handy decision‑tree you can use even before you tell me what you have. It maps the most common coding‑oriented models that Ollama ships (or that are easy to add) to the type of work you’re doing, the hardware you have, and the level of “code‑savviness” you need.
+
+| **Use‑case** | **Best‑in‑class Ollama model (as of 2024‑06)** | **Why it shines** | **Hardware sweet‑spot** |
+|--------------|-----------------------------------------------|--------------------|--------------------------|
+| **General‑purpose programming assistance** (autocomplete, doc‑strings, quick fixes) | **`codegemma:2b`** (or `codegemma:7b` for more nuance) | Small, fast, tuned on a wide variety of languages; works well on laptops/CPU‑only boxes. | 2 GB VRAM / 8 GB RAM (2 b) – 4 GB VRAM / 16 GB RAM (7 b) |
+| **Heavy‑weight reasoning, multi‑file refactoring, design suggestions** | **`deepseek-coder:33b`** | Strong chain‑of‑thought abilities, good at explaining *why* a change is needed. | 24 GB+ VRAM (GPU) or ~64 GB RAM for CPU‑only (slow). |
+| **Low‑resource environments (Raspberry Pi, older laptops)** | **`llama2:7b-chat`** with the “code‑friendly” prompt template | Very lightweight, decent at syntactic correctness, but not as deep on logic. | 4 GB VRAM / 8 GB RAM |
+| **Specialized language support** (e.g., Rust, Go, Haskell) | **`starcoder2:15b`** (or the newer `starcoder2:7b` if you need speed) | Trained on a massive corpus of open‑source repos, excellent at idiomatic code in many systems languages. | 12 GB+ VRAM (15 b) – 8 GB VRAM (7 b) |
+| **Full‑stack / web‑dev (HTML/CSS/JS + backend)** | **`phi-3-mini:4k`** (or `phi-3-medium` for more depth) | Good at mixing natural‑language explanations with short snippets; low latency. | 2 GB VRAM / 8 GB RAM |
+| **Academic / research code (MATLAB, LaTeX, scientific Python)** | **`mistral:7b-instruct`** with a coding‑focused system prompt | Strong at math reasoning and producing well‑documented notebooks. | 8 GB VRAM / 16 GB RAM |
+
+### What to look for in the model name
+
+| Token | Meaning |
+|-------|---------|
+| `:2b`, `:7b`, `:15b`, `:33b` | Parameter count – larger ≈ more capability but needs more RAM/VRAM. |
+| `-coder` | Explicitly fine‑tuned on code (e.g., `deepseek-coder`). |
+| `-chat` | Chat‑optimised; works great with a conversational prompt template. |
+| `-instruct` | Trained to follow clear instructions; often better for “write a function that …”. |
+| `mini`, `small`, `medium` | Family naming (e.g., Phi‑3) indicating size/efficiency. |
+
+---
+
+## How to check which models you already have
+
+Run the following in your terminal:
+
+```bash
+ollama list
+```
+
+You’ll see something like:
+
+```
+NAME                     SIZE   MODIFIED
+codegemma:2b             2B     2024-05-01
+deepseek-coder:33b       33B    2024-04-12
+llama2:7b-chat           7B     2023-12-30
+starcoder2:15b           15B    2024-02-18
+```
+
+Copy that list into your reply, and I’ll be able to tell you which one (or which combination) will give you the best coding experience on your hardware.
+
+---
+
+## Quick “starter” prompt template for coding
+
+Whichever model you pick, give it a clear system prompt that tells it you’re doing *coding assistance*. Here’s a minimal template that works well with most of the above models:
+
+```
+You are a helpful programming assistant. Answer only with code unless the user explicitly asks for an explanation. When you do provide explanations, keep them concise and add inline comments in the code. If you’re unsure, say so and ask for clarification.
+```
+
+You can prepend that to every request (or set it as the system message if you’re using the Ollama API).
+
+---
+
+### TL;DR
+
+1. **Tell me what you have** (`ollama list`).  
+2. If you have any of the “coder”‑named models (`codegemma`, `deepseek-coder`, `starcoder2`), they’re usually the top picks.  
+3. Choose size based on your GPU/CPU RAM:  
+   * **2‑7 B** → fast, works on laptops.  
+   * **15‑33 B** → strongest reasoning, needs a decent GPU or a lot of RAM.  
+4. Use the short system prompt above to get cleaner code‑only answers.
+
+Drop the list of installed models, and I’ll point out the winner for your specific setup!

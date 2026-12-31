@@ -1,0 +1,42 @@
+﻿--- response ---
+Here's a plan to move all the posts from "Computerdesign.locals.com" to a backup folder using a shell script in Unix-based systems:
+
+1. Create a backup folder in your home directory. Let's say it's "backup":
+
+```bash
+mkdir ~/backup
+```
+
+2. Next, you'll need to download all the posts from "Computerdesign.locals.com" to a temporary file (you can use wget for this):
+
+```bash
+wget http://Computerdesign.locals.com/posts -O /tmp/posts.html
+```
+
+3. Now, you need to extract the posts from the HTML file. You could use the `html` command from the `grep` or `sed` utilities. This example assumes you have a good HTML structure where each post is within a `div` with `post` class.
+
+```bash
+sed -n '0,/<div class="post">/p' /tmp/posts.html | sed '0,/<\/div>/d' > /tmp/posts.txt
+```
+
+4. If the HTML file isn't that simple, you'll need to write a more complex script. The script could read the HTML file line by line, and if a line begins with a `<div` and ends with `</div>`, it outputs the line.
+
+5. Now, you need to parse the text file into the backup folder. This could be done with the `sed` command or with a more advanced text processing tool like awk or perl.
+
+```bash
+sed 's/^.*<h2>//' /tmp/posts.txt | sed 's/<\/h2>.*$//' > ~/backup/posts.txt
+```
+
+Note: Replace the wget and sed commands if your HTML structure differs.
+
+6. Once the posts are in the backup folder, you can delete the temporary files:
+
+```bash
+rm /tmp/posts.html /tmp/posts.txt
+```
+
+This script is simple, but it should do the job for a basic HTML structure. It assumes that posts do not contain other posts inside them, and that the posts contain a title and body. 
+
+Remember to replace `Computerdesign.locals.com` and `~/backup` with the actual URLs and the path to the directory where you want to save the backup. 
+
+Please be aware that if the website is protected with CORS, the script may not work, and this script may not work if your locales' website doesn't allow to download or read the HTML file.

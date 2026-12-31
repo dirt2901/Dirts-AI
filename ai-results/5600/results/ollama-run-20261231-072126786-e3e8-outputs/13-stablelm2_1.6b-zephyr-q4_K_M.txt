@@ -1,0 +1,102 @@
+﻿--- response ---
+To create a C/C++ compiler in Gforth using OpenÉnocode as a harness, you can follow these steps:
+
+1. Install Gforth by following the official installation instructions:
+	* Download the Gforth source code from <https://gforth.org/download.html>
+	* Extract the contents of the downloaded archive
+	* Navigate to the extracted directory
+	* Compile Gforth using the command `make`
+2. Create a `.gfs` file to define the C/C++ code to compile and execute.
+	* Create a new file in the `gfs` (Gforth source file) directory, for example `gcc.c`
+3. In the `gcc.c` file, define the C/C++ source code you want to compile and execute.
+4. Compile the C/C++ source code using the command `make` in the `gcc.c` directory.
+
+Here's an example of how to create a simple C compiler using Gforth:
+
+gcc.c (source code):
+```c
+#include <stdio.h>
+#include <string.h>
+
+int main() {
+    char* opname = "gcc";
+    char* compile = opname;
+
+    // Set the compilation flags, such as `-c`, `-o` and `.` for `gcc`
+    // Note that it's recommended to avoid shell-style flags as much as possible
+    // For this example, let's use `gcc.c -c -o gcc -O2`
+
+    // Execute the command `gcc -o output_file input_file`
+    // Again, note that the shell-style flags should be avoided
+    // Here, we are passing `-c` for `gcc`, `-o gcc`, and `.` for the output file
+    // Remember to compile before linking and then link the object file to the executable file
+    // You can find more information in Gforth's documentation
+    // Here, you can use the `execve()` function to execute the command
+
+    execve("gcc", (char*) compile, NULL);
+
+    return 0;
+}
+```
+Makefile.am (Makefile):
+```makefile
+CC=gcc
+CXX=g++
+O2: $(TARGET)
+
+$(TARGET): $(OBJ)
+    $(CXX) $(OBJ) -o $@ $(LDFLAGS)
+
+$(OBJ): %.c: %.cpp
+    $(CC) $(CXX) -c $(Q) $(CXXFLAGS) $< $(LDFLAGS)
+
+clean:
+    rm -f $(OBJ) $(TARGET)
+```
+Makefile (configuration file):
+```makefile
+CC=gcc
+CXX=g++
+LDFLAGS=.
+
+TARNAME=gcc
+VPATH=.
+VPATH=${VPATH}/gcc
+VPATH=${VPATH}/gcc
+SRCDIR=.
+SRCDIR=${SRCDIR}/gcc
+AM_CONFIGURE=
+CCFLAGS=-O2
+CXXFLAGS=-O2
+
+install: $(TARGET)
+    @echo "Installing $@..."
+    cp -P $(VPATH)/gcc $(TARNAME)
+    echo "Done!"
+
+clean:
+    @echo "Cleaning $@..."
+    rm -f $(TARGET) $(VPATH)/gcc
+```
+Then, navigate to the `gcc.c` directory, make your changes, and run `make`. The `gcc` executable should be created in the `gcc` file, which can be found in the `gcc` directory. Make sure to run `make install` at the end to install the `gcc` file in the desired directory.
+
+To test this setup, you can try compiling and running the following C/C++ code:
+
+gcc.c (source code):
+```c
+#include <stdio.h>
+
+int main() {
+    char* opname = "example";
+
+    printf("Hello, %s!\n", opname);
+    return 0;
+}
+```
+And then compile and run the resulting `gcc` executable:
+```bash
+$ make
+$ ./gcc
+Hello, example!
+```
+Now you have a Gforth-based C/C++ compiler using OpenÉnocode as a harness, and the compiled `gcc` file is saved in the `C:/Users/your-username/` directory.

@@ -1,0 +1,107 @@
+﻿--- response ---
+Creating a C89 compiler using Gforth as a harness involves several steps, including setting up the Gforth environment, writing the Gforth code, and integrating it with C. Below is a simplified example of how you might set this up in C:
+
+1. **Set Up Gforth Environment**:
+   - You will need to have Gforth installed and configured in your environment.
+   - You can find the installation documentation [here](https://gforth.org/install.html).
+
+2. **Writing the C Code**:
+   - Create a C program that will execute Gforth code. The C code will use `system` to run Gforth and then the C program.
+
+3. **Integration**:
+   - The C program will interact with Gforth by passing Gforth commands to it via stdin and capturing its output via stdout.
+
+Here's a basic example of a C89 compiler in Gforth that compiles and executes a simple C program:
+
+### Step 1: Set Up Gforth Environment
+
+You will need to have Gforth installed and configured in your environment. You can find the installation documentation [here](https://gforth.org/install.html).
+
+### Step 2: Writing the C Code
+
+Create a file named `c89_compiler.gforth` with the following content:
+
+```gforth
+# Set up the Gforth environment
+include "gforth/gforth-5.3.2/gforth.g" ; ! Adjust the version as needed
+
+# Define a function to execute a C program
+: (c89-compiler) ( cstring output cstring source )
+    execute dup
+    dup 4 throw
+    dup 0= if throw
+    0 1= if
+        ' "gforth" execute
+    else
+        ' "gcc" execute
+    endif
+    swap
+    0 1= if
+        ' "gcc" execute
+    else
+        ' "gforth" execute
+    endif
+    swap
+    ' "gcc -o output output.c" execute
+    drop
+    return ;
+
+: execute ( cstring output cstring source )
+    (c89-compiler) output source ;
+```
+
+### Step 3: Integration
+
+Create a file named `main.c` with the following content:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    char *output = "output.txt";
+    char *source = "source.c";
+    
+    execute(output, source);
+    
+    // Check if the file was compiled
+    if (access(output, F_OK) == -1) {
+        fprintf(stderr, "Error: Unable to compile the C program.\n");
+        exit(1);
+    }
+    
+    printf("Executable file generated at: %s\n", output);
+    return 0;
+}
+```
+
+### Step 4: Compile and Run
+
+1. **Compile the `c89_compiler.gforth`**:
+   ```sh
+   gforth -e compile -o c89_compiler.gforth
+   ```
+
+2. **Compile the `main.c`**:
+   ```sh
+   gcc -o main main.c
+   ```
+
+3. **Run the `c89_compiler.gforth`**:
+   ```sh
+   c89_compiler.gforth main.c
+   ```
+
+### Step 5: Save Files
+
+All the files should be saved in `C:/Users/dirt/tests`:
+- `c89_compiler.gforth`
+- `main.c`
+- `output.txt` (where the executable will be written)
+
+### Notes
+- This example assumes that you have Gforth installed and configured.
+- The code is simplified and does not handle all edge cases or errors.
+- The `execute` macro is used to pass the Gforth code to the `execute` function.
+
+This setup allows you to compile and execute a simple C program using Gforth as a backend. Adjust the paths and commands as needed for your specific setup.

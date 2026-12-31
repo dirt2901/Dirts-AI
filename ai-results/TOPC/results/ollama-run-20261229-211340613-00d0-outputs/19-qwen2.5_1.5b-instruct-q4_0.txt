@@ -1,0 +1,71 @@
+﻿--- response ---
+Creating a plan to move all posts from `Computerdesign.locals.com` to a backup folder involves several steps. Here's a structured approach to achieve this:
+
+### 1. **Plan Definition**
+- **Objective**: Move all posts from `Computerdesign.locals.com` to a backup folder.
+- **Steps**: 
+  - List all existing posts.
+  - Create a backup folder.
+  - Manually copy posts to the backup folder.
+  - Automate the process using scripts or automation tools.
+- **Tools**: SSH access, FTP, SCP (secure copy), etc.
+
+### 2. **List Existing Posts**
+- This will help in organizing the process and checking what needs to be moved.
+
+### 3. **Backup Folder Setup**
+- Create the backup folder (if it doesn't exist).
+
+### 4. **Copy Posts to Backup Folder**
+- Use SSH (for local machine) or SCP (for remote server) to copy posts to the backup folder.
+
+#### SSH Example:
+```bash
+ssh user@server "cd /path/to/backup && mkdir backup_folder && rsync -av --include='*/' --include='**/*.*' --exclude='**/.git' --exclude='**/CVS' --exclude='**/.svn' /path/to/source/Computerdesign.locals.com/* /path/to/backup/backup_folder/"
+```
+Note: Replace `user`, `server`, `/path/to/backup`, and `/path/to/source/Computerdesign.locals.com` with actual values.
+
+#### SCP Example (for remote server):
+```bash
+scp -r /path/to/source/Computerdesign.locals.com/* user@remote_server:/path/to/backup/
+```
+
+### 5. **Automation**
+- **Script**: Create a script to automate the process.
+- **Scheduling**: Set up a cron job to run the script daily/monthly.
+
+#### Example Bash Script:
+```bash
+#!/bin/bash
+
+# Destination folder
+DEST=$1
+POST_SOURCE=$2
+
+# Check if destination folder exists
+if [ ! -d "$DEST" ]; then
+    echo "Backup folder $DEST doesn't exist. Creating it..."
+    mkdir -p "$DEST"
+fi
+
+# Copy posts
+echo "Copying posts to $DEST..."
+rsync -av --include='*/' --include='**/*.*' --exclude='**/.git' --exclude='**/CVS' --exclude='**/.svn' "$POST_SOURCE" "$DEST/"
+```
+
+### 6. **Testing**
+- Run the script with the destination folder and source folder to ensure it works as expected.
+- Verify that all posts are copied correctly to the backup folder.
+
+### 7. **Monitoring and Updates**
+- Monitor the backup process to ensure it is running smoothly.
+- Automate backups to a secondary location if needed.
+
+### 8. **Cleanup**
+- Ensure that old backups are deleted as needed (e.g., older than 30 days).
+
+### 9. **Documentation**
+- Document the process and any specific notes on configurations, tools, or environment specifics.
+
+### Conclusion
+The key is to create a clear plan and follow a systematic approach to moving the posts. Automate the process using scripts or scheduled tasks to minimize manual intervention and ensure consistency.

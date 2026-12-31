@@ -1,0 +1,58 @@
+﻿--- response ---
+ for 3 months ago
+
+Sure, here's a plan to move the posts from `Computerdesign.locals.com` to a backup folder for 3 months:
+
+1. **Create a backup folder**: If you don't already have one, create a folder to store the backups. You can name it something like `computerdesign-backup-2023-04-01`.
+2. **Log in to the source site**: Use a web browser to log in to `Computerdesign.locals.com`.
+3. **Check for posts**: Use the browser's developer tools or a similar tool to inspect the source code of the page. Look for the HTML elements that contain the posts. This might be a table, list, or div with a class or ID.
+4. **Copy the posts**: Once you've found the HTML elements for the posts, copy them to your clipboard. You can do this by right-clicking on the element and selecting "Copy as HTML" or "Copy as Text".
+5. **Paste the posts**: In the backup folder you created earlier, create a new file called `computerdesign-posts-2023-04-01.html` and paste the copied HTML elements into it.
+6. **Format the posts**: If the HTML elements don't look the way you want them to, you can use a text editor to format them in a way that makes sense. This might involve adding line breaks, adjusting font sizes, or changing the color.
+7. **Save the posts**: Save the file with the `.html` extension. You can do this by using the save option in your text editor or by using a web browser's download feature.
+8. **Repeat for other months**: Repeat steps 1-7 for each month you want to keep a backup for, starting from April 1st and going back three months.
+
+To automate this process, you could use a scripting language like Python with libraries like `requests` and `BeautifulSoup` to scrape the HTML from the source site and save the posts to a file. Here's some example code:
+
+```python
+import requests
+from bs4 import BeautifulSoup
+
+# Set the URL of the source site
+url = "https://computerdesign.locals.com/"
+
+# Set the path of the backup folder
+backup_folder = "computerdesign-backup-2023-04-01"
+
+# Make a request to the source site
+response = requests.get(url)
+
+# Parse the HTML content of the page
+soup = BeautifulSoup(response.content, "html.parser")
+
+# Find the HTML elements for the posts
+posts = soup.find_all("div", class_="post")
+
+# Create the backup folder if it doesn't exist
+if not os.path.exists(backup_folder):
+    os.makedirs(backup_folder)
+
+# Save the posts to a file
+with open(os.path.join(backup_folder, "computerdesign-posts-2023-04-01.html"), "w") as f:
+    for post in posts:
+        f.write(str(post))
+
+# Repeat for other months
+for month in range(1, 4):  # 3 months from April 1st
+    # Set the URL for the next month
+    url = f"https://computerdesign.locals.com/?month={month}"
+    # Repeat the process for the next month
+    response = requests.get(url)
+    soup = BeautifulSoup(response.content, "html.parser")
+    posts = soup.find_all("div", class_="post")
+    with open(os.path.join(backup_folder, f"computerdesign-posts-2023-04-{month + 1}.html"), "w") as f:
+        for post in posts:
+            f.write(str(post))
+```
+
+This code will scrape the HTML from the source site for each month from April 1st to July 31st and save the posts to a file in the backup folder. Note that this is just an example and may need to be adapted to your specific needs.

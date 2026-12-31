@@ -1,0 +1,155 @@
+﻿--- response ---
+Here's a simple example of how you could create a C89 compiler in Gforth using opencode as a harness. We'll create a basic parser for a simple language, and then use opencode to generate the C code.
+
+**Make sure you have Gforth installed and C89 is enabled in Gforth.**
+
+Here's the code to create the compiler:
+
+**C:/Users/dirt/tests/parser.c**
+```c
+#include <gforth.h>
+#include "opencode.h"
+
+#define PROGRAM "Hello, World!"
+
+int main() {
+  GforthProgram prog;
+  prog.symsize = 0x1000;
+  prog.genvars = 0x1000;
+  prog.rvbase = 0x1000;
+
+  prog.addstr("int main(void) {\n");
+  prog.addstr("    return 0;\n");
+  prog.addstr("}\n");
+  prog.endline();
+
+  prog.addstr("int main() {\n");
+  prog.addstr("    return 42;\n");
+  prog.endline();
+
+  prog.addstr("main() {\n");
+  prog.addstr("    return 0;\n");
+  prog.endline();
+
+  prog.endline();
+
+  prog.addstr("// Define a new function\n");
+  prog.addstr("int f(int x) {\n");
+  prog.addstr("    return x * x;\n");
+  prog.endline();
+
+  prog.endline();
+
+  prog.addstr("// Define a new variable\n");
+  prog.addstr("int x = 10;\n");
+  prog.endline();
+
+  prog.addstr("// Define a new function\n");
+  prog.addstr("int g(int x) {\n");
+  prog.addstr("    return x + x;\n");
+  prog.endline();
+
+  prog.endline();
+
+  return 0;
+}
+```
+
+**C:/Users/dirt/tests/parser.h**
+```h
+#ifndef PARLER_H
+#define PARLER_H
+
+typedef enum {
+  FUNCTION,
+  VARIABLE,
+  VARIABLE_DECLARATION,
+  FUNCTION_DECLARATION
+} progtype;
+
+typedef struct {
+  progtype type;
+  char *name;
+  int args[1];
+} prog;
+
+prog* progcreate();
+void progprint(prog *p);
+void progdelete(prog *p);
+#endif
+```
+
+**C:/Users/dirt/tests/parser.c (opencode)**
+
+We'll use opencode to generate the C code for our parser. We'll create a new opencode file `parser.opencode` and add the following code:
+
+```
+/* Define the progtype enum */
+
+enum progtype {
+  FUNCTION, /* a function declaration */
+  VARIABLE,  /* a variable declaration */
+  VARIABLE_DECLARATION, /* a variable declaration */
+  FUNCTION_DECLARATION /* a function declaration */
+};
+
+/* Define the progtype function */
+progtype progtype[] = {
+  FUNCTION, /* a function declaration */
+  VARIABLE,  /* a variable declaration */
+  VARIABLE_DECLARATION, /* a variable declaration */
+  FUNCTION_DECLARATION /* a function declaration */
+};
+
+/* Define the progname and args arrays */
+char *progname[] = {"f", "x", NULL};
+int *progargs[] = {NULL, 0, 0, NULL};
+
+/* Define the prog */
+
+prog *progcreate() {
+  prog *p = malloc(sizeof(prog));
+  p->type = FUNCTION; /* function declaration */
+  p->name = "f"; /* function name */
+  p->args[0] = progname[0]; /* first argument */
+  p->args[1] = progname[1]; /* second argument */
+  return p;
+}
+
+void progprint(prog *p) {
+  switch (p->type) {
+    case FUNCTION:
+      printf("int f(int x) {\n");
+      break;
+    case VARIABLE:
+      printf("int x = 10;\n");
+      break;
+    case VARIABLE_DECLARATION:
+      printf("int x = 10;\n");
+      break;
+    case FUNCTION_DECLARATION:
+      printf("int g(int x) {\n");
+      break;
+  }
+}
+
+void progdelete(prog *p) {
+  free(p);
+}
+```
+
+**Make sure to run opencode with the following command:**
+
+```
+opencode -o parser.opencode parser.opencode
+```
+
+Then, compile the C code into C code using the following command:
+
+```
+gforth -o tests tests/parser.c -opencode parser.opencode
+```
+
+This will generate the C code for our parser and save it in `C:/Users/dirt/tests/`. You can then use the generated C code to compile your parser.
+
+Note that this is a very basic example and a real-world parser would be much more complex and would require a lot of testing and debugging.

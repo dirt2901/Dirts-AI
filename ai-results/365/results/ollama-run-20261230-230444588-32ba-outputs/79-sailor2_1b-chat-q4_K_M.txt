@@ -1,0 +1,104 @@
+﻿--- response ---
+**Compiling C89 Compiler in Gforth (with Opencode as a Harness)**
+
+To build a C89-compatible compiler in `gforth` using the opencode harness, you'll need `opencode` to handle the compiler and its functionality. Here's a step-by-step guide to set it up:
+
+### Prerequisites
+
+1. **Install Gforth**:
+   Ensure `gforth` is installed on your system:
+   ```sh
+   sudo apt-get install git git-cmake git-cpp
+   ```
+
+2. **Install opencode**:
+   Ensure `opencode` is installed:
+   ```sh
+   git clone https://github.com/maecisopencode/opencode.git
+   cd opencode
+   make
+   make install
+   ```
+
+3. **Make and Install the Compiler**:
+   Ensure you have the `compiler` and `bin` directories set up:
+   ```sh
+   git merge opencode/build
+   git merge opencode/ops
+   opencode build
+   opencode/ops
+   ```
+
+4. **Run the Harness**:
+   Use the `opencode` harness to build your compiler. Ensure you have the `compiler.h` and `bin` directories set up, and that `opencode` is running with the correct options.
+
+### Step-by-Step Guide
+
+1. **Initialize the Gforth Project**: Create a new `gforthproject.gp` file (for example) in your `C:/Users/dirt/tests` directory.
+
+```gforth
+package
+    project
+        name    compiler
+        version    1.0
+        description C89 compiler
+        description   build opencode harness
+
+    main
+        source    project/src/compiler.cpp
+        target    project/src/gcc/build
+        build    project/build/gcc/build/gcc10
+```
+
+2. **Install `opencode`**:
+   Make `opencode` executable:
+   ```sh
+   opencode build
+   ```
+
+3. **Generate the Binary Files**:
+   Run `opencode` to generate the `compiler` source and target files:
+   ```sh
+   opencode --target project/src/gcc/build gcc10
+   ```
+
+4. **Build the Compiler**:
+   Use the `compile` command to compile the binary files and set them up:
+   ```sh
+   opencode --binary=bin/gcc10 compiler
+   ```
+
+5. **Run the Harness**:
+   Open a `gforth` shell (or `gforth-ops` script) in the `C:/Users/dirt/tests` directory:
+   ```sh
+   gforth
+   ```
+   Here's an example `gforth-ops` script (assumed it's called `opencode.ghost`):
+   ```gothf
+   open opencode
+   ```
+
+6. **Navigate to the project directory**:
+   ```sh
+   cd project
+   ```
+
+7. **Install Opencode to Gforth**: Use the following commands (replace `/path/to/opencode/bin/compile` with the correct path):
+   ```sh
+   opencode --setup opencode
+   opencode --setup --target project/src/gcc/build gcc10
+   opencode --setup --bindest project/dist/gcc10
+   ```
+
+8. **Verify the Compilation**:
+   Run `opencode` again to verify the binary files (should now be `gcc10`):
+   ```sh
+   opencode --binary=bin/gcc10 gcc10
+   ```
+
+### Notes:
+- **Version Control**: Ensure Git handles the `build` and `bin` directories correctly.
+- **Compiler Settings**: Adjust `opencode` and `compiler` options to match the exact compiler you're using.
+- **Error Handling**: Make sure to handle potential compilation errors and build failures.
+
+By following these steps, you should have a fully functional C89 compiler in `gforth` using the opencode harness. This setup will allow you to build your compiler with ease and test it with the opencode harness. Enjoy your development workflow!

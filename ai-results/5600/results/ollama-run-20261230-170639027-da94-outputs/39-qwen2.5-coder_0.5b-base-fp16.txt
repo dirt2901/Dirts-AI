@@ -1,0 +1,35 @@
+﻿--- response ---
+, which i can use as a site to host my posts. The backup will be an encrypted zip file.
+
+To automate this process, you can follow these steps:
+
+1. **Identify the Source and Destination:**
+   - Go to your website's server logs to find the IP address where `Computerdesign.locals.com` is hosted.
+
+2. **Create a Cron Job:**
+   - Use a tool like `crontab -e` to edit your cron job file (usually located in `~/.crontab`).
+   - Add the following line:
+     ```shell
+     0 0 * * * /path/to/your/script.sh
+     ```
+     This will run the script every day at midnight.
+
+3. **Script (Script.sh):**
+   - Create a script named `script.sh` in a directory named `scripts` (usually located in `~/bin`).
+   - Place the following code into it:
+     ```bash
+     #!/bin/bash
+     find /your_website_path -type f -name "Computerdesign.locals.com*" -exec /usr/bin/zip -q -e -r /backup/ {} \;
+     ```
+     Replace `/your_website_path` with the actual path to your website.
+
+4. **Encrypt the Zip File:**
+   - Use a tool like `zipx` to encrypt the zip file:
+     ```bash
+     zipx /backup/Computerdesign.locals.com_$(date +%F).zip /your_website_path
+     ```
+
+5. **Schedule the Backup:**
+   - Check the cron job file again to ensure the script is scheduled to run every day at midnight.
+
+By following these steps, you will have a automated process to move all posts from `Computerdesign.locals.com` to a backup folder, which you can use as a hosting site for your posts.

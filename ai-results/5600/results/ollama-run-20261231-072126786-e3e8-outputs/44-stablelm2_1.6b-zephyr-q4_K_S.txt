@@ -1,0 +1,44 @@
+﻿--- response ---
+To make a C compiler in Gforth using opencode as a harness and save all files in C:/Users/Shared/Tests directory, follow these steps:
+
+1. Install Gforth using the following commands:
+```arduino
+ghc-pkg update
+ghc-pkg install gforth
+```
+1. Download and install the C compiler and install the GCC toolchain package in Gforth:
+```python
+ghc-pkg install gforth-compiler
+ghc-pkg install gc
+```
+1. Create a file called `c-compiler.fo` with the following content:
+```lua
+{
+    .name = "gcc",
+    .version = "9.3",
+    .path = "/usr/lib/x86_64-linux-gnu/gcc-9.3/bin",
+    .args = "-D_GFORTH=1 -O3 -Wall -Wextra -Werror",
+    .targets = [
+        {
+            .name = "main",
+            .path = "/path/to/your/main.c",
+            .args = "-c -o main.o",
+        }
+    ]
+}
+```
+Replace `/path/to/your/main.c` with the path to your main C file.
+
+1. Compile the C program using the Gforth command line interface (`gforth`) and specify the C compiler as an argument:
+```bash
+gforth -f C -o test c-compiler
+```
+This will compile the `main.c` file using the GCC compiler and save the compiled object file (`main.o`) in the `test` file.
+
+1. Run the C program by specifying the file path and the compiled object file:
+```bash
+gforth -f C -l main -o test test
+```
+This will run the C program and pass the `main` file as an argument to the C compiler and save the executable file in the `test` file.
+
+All files and commands are stored in the C:/Users/Shared/Tests directory. This should work on Ubuntu/Debian-based Linux distributions.
