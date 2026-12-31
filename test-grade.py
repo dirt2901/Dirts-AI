@@ -116,13 +116,23 @@ def is_portable(args):
         return True
     try:
         resolved = SCRIPT_DIR.resolve()
-        if resolved == LOCAL_TESTS_DIR.resolve():
-            return False
-        if Path(r"C:\Users\dirt\projects").resolve() in resolved.parents:
+        projects_root = Path(r"C:\Users\dirt\projects").resolve()
+        if projects_root in resolved.parents:
             # A project worktree (for example projects\\ai-tester) is the source
             # copy on this machine, not a portable folder.
             return False
+        if (SCRIPT_DIR / "README-PORTABLE.md").is_file():
+            # Portable copies keep this marker even when placed at C:\Users\dirt\tests
+            # on another machine, where the main-machine worktrees do not exist.
+            return True
         if resolved == PORTABLE_DIR.resolve():
+            return True
+        if resolved == LOCAL_TESTS_DIR.resolve():
+            # Same path can exist on another machine. Treat it as the main machine
+            # only when the local results/AI-Eval folders are present; otherwise
+            # its layout is portable-only.
+            if WORKTREE_ROOT.is_dir() or AI_EVAL_DIR.is_dir():
+                return False
             return True
     except OSError:
         pass
@@ -764,6 +774,9 @@ def step4_grade(args, results_root, portable):
         log("FAILED: evaluator not found: %s" % EVAL_SCRIPT)
         return 1
     if not results_root.is_dir():
+        if portable:
+            log("Portable results folder not found yet (%s); nothing to grade." % results_root)
+            return 0
         log("FAILED: results root not found: %s" % results_root)
         return 1
     try:
