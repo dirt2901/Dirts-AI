@@ -7,7 +7,8 @@ copy at Z:\\ai-test-scripts).
 
 Steps, in order:
   0. import new runs    copy new ollama-run-* families from Z:\\ai-results into the results worktree
-  1. update-test        refresh catalogs\\tested-matrix.csv
+  1. tested-matrix      main: run update-test + sync to Z:\\ai-test-scripts\\catalogs;
+                        portable: copy tested-matrix.csv from Z:\\ai-test-scripts\\catalogs
   2. make-tests         regenerate run-new-tests.py from the matrix
   3. run-new-tests      run the missing tests (asks y/N unless --yes)
   4. grade new runs     evaluate-results.py prepare + OpenCode grader + --accept-all + check/report
@@ -64,6 +65,7 @@ WORKTREE_GRADING = WORKTREE_ROOT / "grading.txt"
 Z_RESULTS = Path(r"Z:\ai-results")
 PORTABLE_DIR = Path(r"Z:\ai-test-scripts")
 PORTABLE_GRADING = PORTABLE_DIR / "grading.txt"
+PORTABLE_MATRIX = PORTABLE_DIR / "catalogs" / "tested-matrix.csv"
 RUN_ID_RE = re.compile(r"^ollama-run-\d{8}-\d{9}-[0-9a-f]{4}(?:-outputs)?(?:\.csv|\.done|-failed\.txt)?$")
 
 PACK_FILE = "eval-input.md"
@@ -560,7 +562,56 @@ def commit_and_push_results(args, imported_runs=0, repo_root=None, results_name=
     return 0
 
 
-def step1_update_test(dry_run, results_root):
+def copy_file_if_changed(source, destination, dry_run, label):
+    """Copy source -> destination only when bytes differ; support dry-run."""
+    source = Path(source)
+    destination = Path(destination)
+    if not source.is_file():
+        log("FAILED: %s not found: %s" % (label, source))
+        return 1
+    try:
+        if destination.is_file() and destination.resolve() == source.resolve():
+            log("%s already at %s; nothing to copy." % (label, destination))
+            return 0
+    except OSError:
+        pass
+    if destination.is_file():
+        try:
+            if destination.read_bytes() == source.read_bytes():
+                log("%s already current: %s" % (label, destination))
+                return 0
+        except OSError:
+            pass
+    if dry_run:
+        log("Dry run: would copy %s -> %s" % (source, destination))
+        return 0
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(str(source), str(destination))
+    except OSError as exc:
+        log("FAILED: could not copy %s -> %s: %s" % (source, destination, exc))
+        return 1
+    log("Copied %s: %s -> %s" % (label, source, destination))
+    return 0
+
+
+def step1_update_test(dry_run, results_root, portable=False):
+    if portable:
+        heading(1, "tested-matrix.csv - copy from Z:\\ai-test-scripts")
+        log("Portable mode: using canonical tested-matrix.csv from %s" % PORTABLE_MATRIX)
+        if not PORTABLE_MATRIX.is_file():
+            local_matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
+            if local_matrix.is_file():
+                log("Warning: canonical matrix not reachable at %s; keeping existing %s"
+                    % (PORTABLE_MATRIX, local_matrix))
+                return 0
+            log("FAILED: tested-matrix.csv not found at %s or %s"
+                % (PORTABLE_MATRIX, local_matrix))
+            return 1
+        return copy_file_if_changed(
+            PORTABLE_MATRIX, SCRIPT_DIR / "catalogs" / "tested-matrix.csv",
+            dry_run, "tested-matrix.csv")
+
     heading(1, "update-test - refresh tested-matrix.csv")
     cmd = [
         sys.executable,
@@ -570,7 +621,16 @@ def step1_update_test(dry_run, results_root):
     ]
     if dry_run:
         cmd.append("--dry-run")
-    return run_cmd(cmd, cwd=SCRIPT_DIR)
+    rc = run_cmd(cmd, cwd=SCRIPT_DIR)
+    if rc != 0:
+        return rc
+    # Keep the portable copy's canonical matrix current for portable runs.
+    if PORTABLE_DIR.is_dir():
+        return copy_file_if_changed(
+            SCRIPT_DIR / "catalogs" / "tested-matrix.csv", PORTABLE_MATRIX,
+            dry_run, "portable tested-matrix.csv")
+    log("Portable dir not reachable (%s); skipped matrix sync." % PORTABLE_DIR)
+    return 0
 
 
 def step2_make_tests(dry_run, results_root):
@@ -899,9 +959,9 @@ def main(argv=None):
             log("FAILED at step 0 (import from Z:\\ai-results), exit %d" % rc)
             return rc
 
-    rc = step1_update_test(args.dry_run, results_root)
+    rc = step1_update_test(args.dry_run, results_root, portable)
     if rc != 0:
-        log("FAILED at step 1 (update-test), exit %d" % rc)
+        log("FAILED at step 1 (tested-matrix), exit %d" % rc)
         return rc
 
     rc = step2_make_tests(args.dry_run, results_root)
