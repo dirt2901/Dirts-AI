@@ -13,8 +13,9 @@ This script does the mechanics around that grading, never the judging itself:
   4. require a prompt.txt before anything is graded - a run without one is
      reported and, with --mark-ungradable, marked ungradable so it stops
      appearing,
-  5. write eval-input.md: the prompt plus every model's answer, ready for the
-     grader (this harness's OpenCode agent) to read,
+  5. copy the prompt's canonical eval-template.md from Chief into the run
+     folder as a snapshot, and write eval-input.md: the prompt plus every
+     model's answer, ready for the grader (this harness's OpenCode agent) to read,
   6. --report turns a finished eval-grades.csv into eval-report.md.
 
 Grading scale, fixed here so every run is comparable:
@@ -48,6 +49,9 @@ from datetime import datetime
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+import eval_templates as template_store
 
 GRADE_FILE = "eval-grades.csv"
 TEMPLATE_FILE = "eval-template.md"
@@ -497,6 +501,13 @@ def build_pack(run, models, ordered, max_chars, keep_thinking, blind):
     lines.append("")
     lines.append("- Run folder: `%s`" % run.folder)
     lines.append("- Prompt file: `%s`" % run.prompt_path)
+    template_meta = template_store.snapshot_metadata(run.folder)
+    if template_meta.get("template_key"):
+        lines.append(
+            "- Template snapshot: `%s` (canonical key `%s`, version %s)"
+            % (TEMPLATE_FILE, template_meta.get("template_key"),
+               template_meta.get("template_version") or "?")
+        )
     lines.append("- Models listed: %d (%d with output, %d without)" % (len(models), len(usable), len(silent)))
     lines.append("- Scores go to `%s` and the report to `%s`." % (GRADE_FILE, REPORT_FILE))
     lines.append("")
@@ -508,8 +519,8 @@ def build_pack(run, models, ordered, max_chars, keep_thinking, blind):
     lines.append("")
     lines.append("## How to grade this run")
     lines.append("")
-    lines.append("Read the prompt, write the reference answer you would want (save it to")
-    lines.append("`%s`), then score every model below 0-100 for correctness against it:" % TEMPLATE_FILE)
+    lines.append("Read `%s` in this folder as the fixed scoring standard. Do not modify it." % TEMPLATE_FILE)
+    lines.append("Then score every model below 0-100 for correctness against its reference and rubric:")
     lines.append("")
     lines.append("| verdict | when |")
     lines.append("|---|---|")
@@ -613,12 +624,19 @@ def cmd_prepare(run, args):
     blind = not args.show_names
     models = collect_models(run)
     ordered = ordered_for_pack(run, models, blind)
-    pack = build_pack(run, models, ordered, args.max_chars, args.keep_thinking, blind)
     target = run.folder / PACK_FILE
     if target.exists() and not args.force:
         raise EvalError("%s already exists. Use --force to overwrite it." % target)
+    try:
+        snapshot = template_store.copy_template_snapshot(
+            run.folder, prompt=run.prompt, dry_run=args.dry_run
+        )
+    except template_store.TemplateError as exc:
+        raise EvalError(str(exc)) from exc
+    pack = build_pack(run, models, ordered, args.max_chars, args.keep_thinking, blind)
     if args.dry_run:
         print("Would write %s (%d characters)." % (target, len(pack)))
+        print("Template : would copy canonical %s snapshot from Chief" % TEMPLATE_FILE)
         return 0
     target.write_text(pack, encoding="utf-8", newline="\n")
     key_path = write_key(run, ordered) if blind else None
@@ -626,12 +644,16 @@ def cmd_prepare(run, args):
     print("Prompt   : %s" % short(run.prompt, 70))
     print("Models   : %d (%d with output)" % (len(models), sum(1 for m in models if m["response"])))
     print("Pack     : %s" % target)
+    if snapshot.get("key"):
+        print("Template : %s (%s v%s)" % (run.folder / TEMPLATE_FILE,
+                                          snapshot["key"],
+                                          snapshot.get("meta", {}).get("template_version", "?")))
     if key_path:
         print("Key      : %s" % key_path)
         print("Blind    : names, sizes and speeds are hidden and the order is shuffled.")
         print("           The grader must not open the key until the grades are written.")
     print("")
-    print("Next: ask the grader to read the pack and write %s." % PROPOSAL_FILE)
+    print("Next: ask the grader to read the pack and eval-template.md and write %s." % PROPOSAL_FILE)
     print("Then review one model at a time:  evaluate-results.py --run \"%s\" --review" % run.folder)
     return 0
 
@@ -720,6 +742,13 @@ def cmd_report(run):
     lines.append("- Run folder: `%s`" % run.folder)
     if run.has_prompt:
         lines.append("- Prompt: %s" % short(run.prompt, 160))
+    template_meta = template_store.snapshot_metadata(run.folder)
+    if template_meta.get("template_key"):
+        lines.append(
+            "- Template snapshot: `%s` (canonical key `%s`, version %s)"
+            % (TEMPLATE_FILE, template_meta.get("template_key"),
+               template_meta.get("template_version") or "?")
+        )
     lines.append("- Graded: %d, ungradable: %d" % (len(scored), ungradable))
     if scored:
         lines.append("- Average score: %.1f" % average)

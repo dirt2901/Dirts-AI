@@ -9,10 +9,11 @@ script can compute.
 Grading is deliberately split into two halves so the spreadsheet is auditable:
 
 ```
-you     ->  evaluate-results.py          pick a run, get a blind pack
-grader  ->  reads eval-input.md          writes eval-proposals.csv
-you     ->  evaluate-results.py --review accept or override each score, one at a time
-you     ->  evaluate-results.py --check --report
+Chief    ->  canonical eval-template.md per prompt (refreshed monthly)
+you      ->  evaluate-results.py          pick a run, copy template snapshot + make blind pack
+grader   ->  reads eval-template.md + eval-input.md, writes eval-proposals.csv
+you      ->  evaluate-results.py --review accept or override each score, one at a time
+you      ->  evaluate-results.py --check --report
 ```
 
 ## What a run folder is
@@ -41,9 +42,14 @@ for them.
 3. **Separate what cannot be graded.** A folder with no `prompt.txt` is reported
    separately, with `--mark-ungradable` to retire it.
 4. **Let you pick.** Numbered list, one prompt preview per row; blank cancels.
-5. **Prepare the pack.** `eval-input.md` holds the prompt verbatim, the grading
-   scale, and every model's answer, each clipped to `--max-chars` characters
-   (default 1200; `0` for no limit, `--keep-thinking` adds reasoning).
+5. **Prepare the pack and template snapshot.** `evaluate-results.py` locates the
+   prompt's canonical template in Chief (`chief\grading\templates\<prompt-key>\`)
+   and copies it into the run folder as `eval-template.md` (or verifies the existing
+   snapshot matches). `eval-input.md` holds the prompt verbatim, the grading scale,
+   the template reference, and every model's answer, each clipped to `--max-chars`
+   characters (default 1200; `0` for no limit, `--keep-thinking` adds reasoning).
+   If the canonical template is missing, preparation fails; run the template
+   preflight in `test-grade.py --templates-only` first.
 6. **Hide the identities.** By default the pack is **blind**: models appear as
    `Model 01`, `Model 02`, … in a shuffled order, with no names, sizes, speeds or
    file names, so the grader scores the answer rather than the reputation. The
@@ -108,13 +114,24 @@ verdict:
 
 | File | Written by | Contents |
 | --- | --- | --- |
-| `eval-input.md` | this script | prompt, grading scale, every model's answer (blind by default) |
+| `eval-input.md` | this script | prompt, grading scale, template reference, every model's answer (blind by default) |
 | `eval-key.csv` | this script | `blind` label → real model; **the grader must not open it while scoring** |
 | `eval-proposals.csv` | the grader | `blind,score,verdict,reason` — one row per model |
-| `eval-template.md` | the grader | the reference answer the scores are measured against |
+| `eval-template.md` | copied from Chief by this script | canonical reference answer + scoring rubric snapshot |
 | `eval-grades.csv` | `--review` | `model,score,verdict,reason` — real names restored |
 | `eval-report.md` | this script (`--report`) | counts, average, ranking table |
 | `eval-skip.txt` | you | runs to leave alone (one substring per line) |
+
+The canonical templates are managed by `test-grade.py` and stored at:
+
+```text
+C:\Users\dirt\chief\folder-chief-main\chief\grading\templates\<prompt-key>\
+```
+
+Each prompt subfolder holds `prompt.txt`, `eval-template.md`, `meta.json` and a
+`history\` folder. Templates are reused by prompt hash, refreshed monthly, and
+copied into each ungraded run as a snapshot before grading. The grader reads the
+snapshot and must not modify it.
 
 `eval-grades.csv` is also the "done" marker, which is why the picker can hide
 finished runs without a separate database.

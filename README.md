@@ -40,13 +40,17 @@ list when running the benchmark launchers.
 pack and writes proposals, then you accept or override scores.
 
 ```text
-evaluate-results.py -> eval-input.md + eval-key.csv   (blind pack)
-grader              -> eval-proposals.csv + eval-template.md
+Chief / grading templates -> one canonical eval-template.md per prompt (refreshed monthly)
+evaluate-results.py       -> eval-template.md snapshot + eval-input.md + eval-key.csv
+grader                    -> eval-proposals.csv (reads the snapshot; must not modify it)
 evaluate-results.py --review -> eval-grades.csv       (one model at a time)
 evaluate-results.py --check --report -> eval-report.md
 ```
 
-Everything is written into the run folder being graded. A folder with
+The canonical templates live in Chief at
+`chief\grading\templates\<prompt-key>\`. The grader reads the run-folder snapshot
+rather than creating or changing a reference answer. Everything is written into
+the run folder being graded. A folder with
 `eval-grades.csv` counts as tested and is no longer offered. Use `--status` to
 see progress, `--watch` to print a liveness heartbeat during long passes, and
 `--dry-run` to preview changes.
