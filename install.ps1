@@ -38,6 +38,11 @@
     Per-user registry key used to remember the install folder (default
     HKCU:\Software\Finder). Mostly useful for isolated tests.
 
+.PARAMETER Yes
+    Accept the default answer for prerequisite install/upgrade prompts (the
+    default is Yes for required prerequisites). The install folder must still
+    be supplied with -InstallDir or chosen interactively.
+
 .PARAMETER Help
     Show usage and exit.
 
@@ -61,10 +66,12 @@ param(
     [string]$PythonPath = '',
     [string]$FossilPath = '',
     [string]$RegistryKey = 'HKCU:\Software\Finder',
+    [switch]$Yes,
     [switch]$Help
 )
 
 $ErrorActionPreference = 'Stop'
+$script:AssumeYes = [bool]$Yes
 
 $MinimumPythonVersion = [version]'3.9'
 $PythonFallbackVersion = '3.12.10'
@@ -82,14 +89,15 @@ Finder installer (Windows PowerShell 5.1+)
 
 Usage:
   .\install.ps1 [-InstallDir <folder>] [-Branch finder] [-Repo <url>]
-                [-PythonPath <python.exe>] [-FossilPath <fossil.exe>]
+                [-PythonPath <python.exe>] [-FossilPath <fossil.exe>] [-Yes]
 
 Behavior:
   - Checks every required prerequisite (currently Python 3.9+ and Fossil
     2.26+) before installing Finder. Add future prerequisites to the
     $requirements list in this script.
   - If a prerequisite is missing or too old, asks permission before installing
-    it (winget first, checksum-verified official download fallback).
+    it (winget first, checksum-verified official download fallback). -Yes
+    accepts the default-yes answer for prerequisite prompts.
   - Reports optional archive-listener tools (bsdtar, 7z/7zz, unrar).
   - Finds an existing Finder install (recorded location or default folder)
     and uses it; otherwise asks for a folder to create/install into.
@@ -113,6 +121,7 @@ function Read-Answer {
 
 function Ask-YesNo {
     param([string]$Question, [bool]$DefaultYes = $false)
+    if ($script:AssumeYes) { return $DefaultYes }
     $suffix = if ($DefaultYes) { '[Y/n]' } else { '[y/N]' }
     while ($true) {
         $answer = Read-Answer ("{0} {1} " -f $Question, $suffix)

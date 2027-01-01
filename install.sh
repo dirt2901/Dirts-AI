@@ -25,6 +25,7 @@ BRANCH='finder'
 INSTALL_DIR=''
 PYTHON_ARG=''
 FOSSIL_ARG=''
+ASSUME_YES=0
 MIN_PYTHON_MAJOR=3
 MIN_PYTHON_MINOR=9
 MIN_FOSSIL_MAJOR=2
@@ -38,14 +39,15 @@ Finder installer (Linux, GhostBSD/FreeBSD, and macOS; POSIX sh)
 
 Usage:
   sh install.sh [--dir <folder>] [--branch <name>] [--repo <url>]
-                [--python <python3>] [--fossil <fossil>]
+                [--python <python3>] [--fossil <fossil>] [--yes]
 
 Behavior:
   - Checks every required prerequisite (currently Python 3.9+ and Fossil
     2.26+) before installing Finder. Add future prerequisites alongside these
     checks in install.sh.
   - If a prerequisite is missing or too old, asks permission before installing
-    it with the detected OS package manager (or Homebrew on macOS).
+    it with the detected OS package manager (or Homebrew on macOS). --yes
+    accepts the default-yes answer for those prerequisite prompts.
   - Reports optional archive-listener tools (bsdtar, 7z/7zz, unrar).
   - Finds an existing Finder install (recorded location or default folder)
     and uses it; otherwise asks for a folder to create/install into.
@@ -110,6 +112,10 @@ while [ "$#" -gt 0 ]; do
             FOSSIL_ARG=${1#*=}
             shift
             ;;
+        --yes)
+            ASSUME_YES=1
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -134,6 +140,12 @@ ask_yes_no() {
         ask_suffix='[Y/n]'
     else
         ask_suffix='[y/N]'
+    fi
+    if [ "$ASSUME_YES" -eq 1 ]; then
+        if [ "$ask_default" = 'y' ]; then
+            return 0
+        fi
+        return 1
     fi
     while :; do
         printf '%s %s ' "$ask_question" "$ask_suffix"
