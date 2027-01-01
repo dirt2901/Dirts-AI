@@ -20,9 +20,10 @@ Import/commit/push run on the main machine only; portable mode skips them.
 
 Portable version note:
   If this script is run from a portable copy (for example Z:\\ai-test-scripts) it uses
-  the portable scripts there. On the portable copy, grading.txt is a READ-ONLY input
-  at Z:\\ai-test-scripts\\grading.txt: step 4 reads/uses it without writing back, and
-  step 5 (update-grades) is skipped. Grading.txt is refreshed only on the main machine.
+  the portable scripts there. Portable step 4 ONLY copies grading.txt from
+  Z:\\ai-test-scripts into the local folder as read-only input; it does not grade or
+  run the evaluator. Step 5 (update-grades), Z import, and results git commit/push are
+  skipped; grading.txt is never written back.
 
 Early-warning audit (in step 4):
   After grading, step 4 scans the runs for rows that reached the 3-hour total timeout
@@ -153,15 +154,22 @@ def results_root_for(portable):
     return WORKTREE_RESULTS
 
 
-def portable_grading_input(portable):
-    """Portable mode: grading.txt is an input only; never copy or write it back."""
+def portable_grading_input(portable, dry_run=False):
+    """Portable step 4: copy grading.txt from Z:\\ai-test-scripts as read-only input."""
     if not portable:
         return 0
-    if PORTABLE_GRADING.is_file():
-        log("Portable mode: using %s as read-only input (not written back)." % PORTABLE_GRADING)
-    else:
-        log("Portable mode: %s not found; continuing without a grading.txt input." % PORTABLE_GRADING)
-    return 0
+    source = PORTABLE_GRADING
+    destination = SCRIPT_DIR / "grading.txt"
+    log("Portable grading.txt source: %s" % source)
+    log("Portable grading.txt target: %s (read-only input; never written back)" % destination)
+    if not source.is_file():
+        if destination.is_file():
+            log("Warning: %s not found; keeping existing %s" % (source, destination))
+            return 0
+        log("Warning: grading.txt not found at %s or %s; continuing without it"
+            % (source, destination))
+        return 0
+    return copy_file_if_changed(source, destination, dry_run, "grading.txt")
 
 
 def early_metrics_path():
@@ -703,11 +711,25 @@ def step3_run_new_tests(args):
     return 0, False
 
 
-def load_evaluator():
-    if not EVAL_SCRIPT.is_file():
-        raise RuntimeError("evaluate-results.py not found: %s" % EVAL_SCRIPT)
+def find_evaluator(portable=False):
+    candidates = []
+    if portable:
+        candidates.append(SCRIPT_DIR / "evaluate-results.py")
+    candidates.append(EVAL_SCRIPT)
+    if not portable:
+        candidates.append(SCRIPT_DIR / "evaluate-results.py")
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def load_evaluator(eval_script=None):
+    path = Path(eval_script) if eval_script else EVAL_SCRIPT
+    if not path.is_file():
+        raise RuntimeError("evaluate-results.py not found: %s" % path)
     sys.dont_write_bytecode = True
-    spec = importlib.util.spec_from_file_location("ai_eval_results_for_test_grade", str(EVAL_SCRIPT))
+    spec = importlib.util.spec_from_file_location("ai_eval_results_for_test_grade", str(path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -785,13 +807,19 @@ def run_grader(folder, args):
 
 
 def step4_grade(args, results_root, portable):
-    heading(4, "grade new runs - evaluate-results.py + OpenCode grader")
-    if portable_grading_input(portable) != 0:
+    heading(4, "copy grading.txt" if portable else "grade new runs - evaluate-results.py + OpenCode grader")
+    if portable_grading_input(portable, args.dry_run) != 0:
         return 1
+    if portable:
+        log("Portable step 4 complete: copied grading.txt only; no grading performed.")
+        return 0
 
-    if not EVAL_SCRIPT.is_file():
-        log("FAILED: evaluator not found: %s" % EVAL_SCRIPT)
+    eval_script = find_evaluator(portable)
+    if eval_script is None:
+        log("FAILED: evaluator not found (portable checks %s and %s)"
+            % (SCRIPT_DIR / "evaluate-results.py", EVAL_SCRIPT))
         return 1
+    log("Evaluator    : %s" % eval_script)
     if not results_root.is_dir():
         if portable:
             log("Portable results folder not found yet (%s); nothing to grade." % results_root)
@@ -799,7 +827,7 @@ def step4_grade(args, results_root, portable):
         log("FAILED: results root not found: %s" % results_root)
         return 1
     try:
-        ev = load_evaluator()
+        ev = load_evaluator(eval_script)
         runs = ev.discover([results_root.resolve()])
         ev.apply_skips(runs, ev.load_skips())
         pickable, tested, blocked, skipped = ev.partition(runs)
@@ -827,7 +855,7 @@ def step4_grade(args, results_root, portable):
     for run in blocked:
         log("")
         log("No prompt.txt - marking ungradable: %s" % run.folder)
-        rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(run.folder)])
+        rc = run_cmd([sys.executable, str(eval_script), "--run", str(run.folder)])
         if rc != 0:
             failed += 1
             log("FAILED: could not mark ungradable: %s (exit %d)" % (run.folder, rc))
@@ -837,7 +865,7 @@ def step4_grade(args, results_root, portable):
         log("")
         log("--- Grading %s ---" % folder)
         if not (folder / PACK_FILE).is_file():
-            rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(folder)])
+            rc = run_cmd([sys.executable, str(eval_script), "--run", str(folder)])
             if rc != 0:
                 failed += 1
                 log("FAILED: could not prepare grading pack for %s (exit %d)" % (folder, rc))
@@ -847,12 +875,12 @@ def step4_grade(args, results_root, portable):
             if rc != 0:
                 failed += 1
                 continue
-        rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(folder), "--accept-all"])
+        rc = run_cmd([sys.executable, str(eval_script), "--run", str(folder), "--accept-all"])
         if rc != 0:
             failed += 1
             log("FAILED: --accept-all failed for %s (exit %d)" % (folder, rc))
             continue
-        rc = run_cmd([sys.executable, str(EVAL_SCRIPT), "--run", str(folder), "--check", "--report"])
+        rc = run_cmd([sys.executable, str(eval_script), "--run", str(folder), "--check", "--report"])
         if rc != 0:
             failed += 1
             log("FAILED: --check --report failed for %s (exit %d)" % (folder, rc))
@@ -900,7 +928,7 @@ def step6_remove_omits(args, portable):
                 shutil.copy2(existing, temp_name)
             except OSError:
                 pass
-        grading = PORTABLE_GRADING if portable else WORKTREE_GRADING
+        grading = (SCRIPT_DIR / "grading.txt") if portable else WORKTREE_GRADING
         cmd = [
             sys.executable, str(script),
             "--grading", str(grading),
@@ -918,7 +946,7 @@ def step6_remove_omits(args, portable):
 
     cmd = [sys.executable, str(script)]
     if portable:
-        cmd.extend(["--grading", str(PORTABLE_GRADING)])
+        cmd.extend(["--grading", str(SCRIPT_DIR / "grading.txt")])
     if args.yes:
         # Safe automation: --yes alone skips the removal prompt and only writes
         # omit-models.txt/prunes the tier lists (never uninstalls models).
@@ -942,7 +970,7 @@ def build_parser():
     parser.add_argument("--only", default="",
                         help="comma-separated prompt group labels passed to run-new-tests")
     parser.add_argument("--portable", action="store_true",
-                        help="force portable mode (pull/store grading.txt in Z:\\ai-test-scripts)")
+                        help="force portable mode (copy tested-matrix and grading.txt from Z:\\ai-test-scripts; skip step 5/git)")
     parser.add_argument("--grader", default=os.environ.get("TEST_GRADE_OPENCODE", ""),
                         help="path to opencode-cli for grading (default: auto-detect)")
     return parser
@@ -958,7 +986,7 @@ def main(argv=None):
     log("Mode          : %s" % ("portable" if portable else "local machine"))
     log("Results root  : %s" % results_root)
     if portable:
-        log("Grading input : %s (read-only; step 5 skipped on portable)" % PORTABLE_GRADING)
+        log("Grading input : %s (copied at portable step 4; read-only; step 5 skipped)" % PORTABLE_GRADING)
     else:
         log("Grading file  : %s" % WORKTREE_GRADING)
     if args.dry_run:
