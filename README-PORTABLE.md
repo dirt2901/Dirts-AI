@@ -50,6 +50,16 @@ test installed. Windows uses PowerShell 5.1+ for the runner.
    ```powershell
    run-new-tests.bat
    ```
+
+   To run the combined cycle from this folder, `test-grade.py --portable` resolves all local
+   outputs (`results\`, `catalogs\`, `grading.txt`, `omit-models.txt`) from its own folder. By
+   default it copies the canonical `tested-matrix.csv` and `grading.txt` from
+   `Z:\ai-test-scripts` (keeping existing local copies if Z: is unreachable):
+   ```powershell
+   python test-grade.py --portable
+   ```
+   To use a different source folder/share, pass `--portable-source <folder>`; no user-profile
+   paths are hardcoded.
    Outputs land in `results\` next to the scripts as `ollama-run-<runid>.csv`,
    `ollama-run-<runid>-failed.txt`, `ollama-run-<runid>.done` and
    `ollama-run-<runid>-outputs\`. Requests stream with startup (default 900s), idle (default

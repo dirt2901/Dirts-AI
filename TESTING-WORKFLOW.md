@@ -76,7 +76,7 @@ bonsai-2:27b, 100.0, 100.0, 99.5, 99.5, tested, tested, tested, 7, 7, 99.5
 | --- | --- |
 | a number | that model's average score on that prompt across every run it appears in |
 | failure label | `loop`, `slow`, `timeout`, `startup`, `idle`, `repeat-limit`, `metrics` or `error` - stamped from the run CSV for a failed attempt |
-| `tested` | the model ran on that prompt but produced no scored answer and no classified failure (ungradable, or a run never graded - e.g. the deferred gforth runs) |
+| `tested` | the model ran on that prompt but produced no scored answer and no classified failure (ungradable, or a run never graded/pending VM execution) |
 | blank | never tested on that prompt |
 
 - Prompt labels come from each run's `prompt.txt`. Runs with no `prompt.txt` go in `unknown-prompt`.
@@ -110,7 +110,8 @@ Reads `catalogs\tested-matrix.csv`, works out the missing tests, and writes **`r
 What it considers:
 
 - **Active prompts** = matrix columns where at least one model has a numeric score. That skips
-  `gforth-c89`, `gforth-6502` (deferred) and `unknown-prompt` automatically.
+  `unknown-prompt` and any column still awaiting VM results (execution-required tests are run
+  through `grade-vm-testing`, not deferred text grading).
 - **Candidate models** = every model in `/api/tags` (installed) minus anything in
   `omit-models.txt`. Removed models are never re-tested. **Base/text models are skipped too**: a
   model whose `/api/show` template is empty or just `{{ .Prompt }}` has no chat template, so it
@@ -121,7 +122,7 @@ What it considers:
 ```
 spreadsheet : C:\Users\dirt\tests\catalogs\tested-matrix.csv (485 model rows)
 active prompts: 17+25, 200w-caching, reboot-plan, hypervisors
-skipped cols: gforth-c89, gforth-6502, unknown-prompt  (no numeric score any model - deferred/unknown)
+skipped cols: unknown-prompt  (no numeric score any model - ungraded/unknown)
 candidate models: 242 installed (omit-models excluded)
 not tested   : 4 group(s), 523 model test(s)
   17+25          172 model(s)
@@ -185,19 +186,69 @@ If nothing is missing, it prints *"Nothing to run: every active prompt is alread
 ## 4. Grade the new runs
 
 After `run-new-tests` has produced new run folders, grade them with the evaluator in the AI-Eval
-worktree (`C:\Users\dirt\projects\AI-Eval\evaluate-results.py`):
+worktree (`C:\Users\dirt\projects\AI-Eval\evaluate-results.py`).
+
+### Canonical `eval-template.md` templates
+
+Grading reference answers live in Chief, one folder per prompt:
+
+```text
+C:\Users\dirt\chief\folder-chief-main\chief\grading\templates\
+  README.md
+  manifest.json
+  <prompt-key>\
+    prompt.txt
+    eval-template.md
+    meta.json
+    history\
+```
+
+`test-grade.py` runs a template preflight inside main-machine step 4 (and via
+`test-grade.py --templates-only`):
+
+- Missing prompts get a new canonical `eval-template.md`.
+- Existing prompts reuse their template, keyed by prompt content hash.
+- Templates due for their monthly refresh are regenerated and the old version archived.
+- A changed prompt creates a new prompt key; the old folder is preserved.
+- Before grading a run, the canonical `eval-template.md` is copied into that run folder as a
+  snapshot. The grader reads the snapshot and must not modify it.
+- A missing canonical template stops grading before any run is graded.
+
+Portable mode does not touch Chief templates or grade runs; its step 4 only copies
+`grading.txt`. Every portable local output path resolves from the script's own folder
+(`results\`, `catalogs\`, `grading.txt`, `omit-models.txt`), so the local folder can move
+between machines without editing paths. Portable step 1 and step 4 copy the canonical
+`catalogs\tested-matrix.csv` and `grading.txt` from `Z:\ai-test-scripts` by default; if Z:
+is unreachable they keep the existing local copies. Pass `--portable-source <folder>` to
+use a different source folder/share.
+
+```powershell
+python C:\Users\dirt\tests\test-grade.py --templates-only --dry-run
+python C:\Users\dirt\tests\test-grade.py --templates-only
+```
+
+Standard grading flow:
 
 ```
 evaluate-results.py                    # list untested runs; pick one by number
-evaluate-results.py 3                  # write the blind eval-input.md pack + eval-key.csv
+evaluate-results.py 3                  # copy template snapshot + write blind eval-input.md + eval-key.csv
 evaluate-results.py --run <folder> --review      # step through proposals one model at a time
 evaluate-results.py --run <folder> --accept-all  # or accept every proposal
 evaluate-results.py --run <folder> --check --report
 ```
 
-Each graded folder ends up with `eval-grades.csv` and `eval-report.md`. Runs whose prompt matches
-`eval-skip.txt` (the gforth/compiler work) are deferred and never offered by the picker.
-Full detail: `C:\Users\dirt\projects\AI-Eval\docs\evaluate-results.md`.
+Each graded folder ends up with its `eval-template.md` snapshot, `eval-grades.csv` and
+`eval-report.md`.
+
+**Execution-required tests** (compiling, code generation, programming-language translation, or
+any other requirement for running programs that are not allowed to run on the host) are not
+graded by text and are not parked via `eval-skip.txt`. Run them through
+`C:\Users\dirt\projects\AI-Eval\grade-vm-testing.bat` / `grade-vm-testing.ps1 -Mode Run` on the
+Windows 11 host: it tests them inside the `Win11`, `Linux` and `GhostBSD` Hyper-V VMs, saves each
+result, reverts the VMs, and writes smoke grades (pass = 75, fail = 50). On Linux/macOS hosts, do
+not compile or execute generated programs on the host; route these tests to the Windows 11 VM
+grading workflow. Full detail: `C:\Users\dirt\projects\AI-Eval\grade-vm-testing.README.md` and
+`C:\Users\dirt\projects\AI-Eval\docs\evaluate-results.md`.
 
 ## 5. update-grades - fold the new grades into grading.txt
 
@@ -212,6 +263,11 @@ Linux/macOS: `./update-grades.sh` · `bash update-grades.mac`
 Reads every `eval-grades.csv` under `ai-results`, recomputes the ranking in
 `C:\Users\dirt\projects\results\grading.txt`, and **appends an `UPDATE LOG` entry** for each run not
 already logged. Earlier log lines are kept verbatim; running it again adds nothing.
+
+After writing `C:\Users\dirt\projects\results\grading.txt`, `update-grades.py` also copies
+the finished file to `Z:\ai-test-scripts\grading.txt` when that portable folder exists, so the
+portable copy stays in step. Pass `--portable-dir <folder>` to copy elsewhere, or
+`--portable-dir ""` to skip the copy. A missing portable folder is skipped without failing.
 
 ```
 grading.txt  : C:\Users\dirt\projects\results\grading.txt
@@ -230,7 +286,7 @@ ADDED 20261215-1542 5600/results/ollama-run-20261210-162906548-973c-outputs mode
 3+ scored answers, and `NO SCORE AT ALL` for models that never produced a usable answer. Below the
 ranking is the append-only `UPDATE LOG`.
 
-Options: `--root <ai-results>`, `--out <grading.txt>`, `--dry-run`.
+Options: `--root <ai-results>`, `--out <grading.txt>`, `--portable-dir <folder>`, `--dry-run`.
 
 `remove-omits` keeps a copy of `grading.txt` in `C:\Users\dirt\tests\` and **syncs it from the
 results worktree** whenever the worktree copy is newer (or the local one is missing), so the folder
@@ -321,8 +377,14 @@ cd ~/tests
 - **A fresh machine** needs `remove-omits`'s `tests` folder contents plus, for `run-new-tests`,
   the benchmark runner files (`ollama-bench.py`, `enter-prompt-models-spreadsheet-safe.ps1`,
   `models-*.txt`) that are already in `tests`.
-- **The deferred gforth prompts never appear in the plan** - they have no numeric scores, so they
-  are not "active" columns. Grading a new prompt type into the matrix activates it automatically.
+- **Execution-required tests use `grade-vm-testing`.** Any test that requires compiling, code
+  generation, programming-language translation, or any other requirement for running programs
+  that are not allowed to run on the host goes through the VM workflow in
+  `C:\Users\dirt\projects\AI-Eval` (`grade-vm-testing.bat` on the Windows 11 host; Hyper-V VMs
+  `Win11`, `Linux`, `GhostBSD`). Do not execute generated programs on the host and do not use
+  `eval-skip.txt` as a substitute for execution testing. Linux/macOS portable hosts also route
+  these tests to the Windows 11 VM workflow (no macOS Hyper-V guest exists). Once VM results are
+  graded, the corresponding prompt column becomes numeric and enters the active plan.
 - **`grading.txt` lives in the results worktree** and is committed on the `results` branch; the copy
   in `C:\Users\dirt\tests\` is synced by `remove-omits`. `update-grades` always writes the worktree
   copy (unless `--out` says otherwise).
@@ -343,16 +405,3 @@ cd ~/tests
 | a model is still offered for download | check it is not listed in `omit-models.txt` and re-run `remove-omits` |
 | `console window closed instantly` | the tool paused only on double-click; run it from a terminal |
 | a model seems to sit for hours | watch the progress lines; if they keep advancing it is slow/runaway (total 3h cap), if they stop it fails after the idle or startup timeout |
-
----
-
-## Portable copy on another machine
-
-When this folder is copied to another machine (for example `Z:\ai-test-scripts`), grading stays on
-the main machine. On the remote machine run `make-tests` to regenerate `run-new-tests.py` for that
-machine's installed models and `run-new-tests` to produce `results\ollama-run-*`. Bring those new
-run files back to the main machine for `evaluate-results.py` / `update-grades` / `update-test` /
-`remove-omits`. All scripts resolve their paths from their own folder; the portable defaults that
-differ from the main machine are in `make-tests.py`, `update-test.py`, `update-grades.py` and
-`remove-low-scoring-models.py`. See `README-PORTABLE.md` in the portable folder for the full steps,
-the audit of every file, and what was verified.

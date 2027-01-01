@@ -1,29 +1,34 @@
 #!/usr/bin/env python3
 """Run the full local Ollama benchmark test-and-grade cycle (TESTING-WORKFLOW steps 1-6).
 
-This script is for the main machine only (Windows paths: C:\\Users\\dirt\\tests,
-C:\\Users\\dirt\\projects\\results, C:\\Users\\dirt\\projects\\AI-Eval and the portable
-copy at Z:\\ai-test-scripts).
+The main-machine paths are derived relative to this script's folder
+(`<home>\\tests` -> `<home>\\projects` and `<home>\\chief`). A portable copy is
+self-contained: every local path resolves from the script's own folder.
 
 Steps, in order:
   0. import new runs    copy new ollama-run-* families from Z:\\ai-results into the results worktree
-  1. tested-matrix      main: run update-test + sync to Z:\\ai-test-scripts\\catalogs;
+  1. tested-matrix      main: run update-test + sync to the portable folder's catalogs;
                         portable: copy tested-matrix.csv from Z:\\ai-test-scripts\\catalogs
+                        (or --portable-source) into the script folder
   2. make-tests         regenerate run-new-tests.py from the matrix
   3. run-new-tests      run the missing tests (asks y/N unless --yes)
-  4. grade new runs     evaluate-results.py prepare + OpenCode grader + --accept-all + check/report
-  5. update-grades      refresh projects\\results\\grading.txt and copy it to Z:\\ai-test-scripts
+  4. grade new runs     ensure/refresh Chief eval templates, prepare runs, copy template
+                        snapshots, OpenCode grader, --accept-all + check/report
+  5. update-grades      refresh the main results worktree's grading.txt and copy it to the portable folder
      commit+push        stage ai-results + grading.txt on the results branch and push origin/results
   6. remove-omits       update omit-models.txt, prune tier lists, optional remove prompt
 
 Import/commit/push run on the main machine only; portable mode skips them.
 
 Portable version note:
-  If this script is run from a portable copy (for example Z:\\ai-test-scripts) it uses
-  the portable scripts there. Portable step 4 ONLY copies grading.txt from
-  Z:\\ai-test-scripts into the local folder as read-only input; it does not grade or
-  run the evaluator. Step 5 (update-grades), Z import, and results git commit/push are
-  skipped; grading.txt is never written back.
+  If this script is run from a portable copy it uses the portable scripts and local
+  data in its own folder (`results/`, `catalogs/`, `grading.txt`, `omit-models.txt`).
+  Portable step 1 and step 4 copy the canonical `tested-matrix.csv` and `grading.txt`
+  from Z:\\ai-test-scripts into the script folder; if Z: is unreachable they keep the
+  existing local copies. Pass `--portable-source <folder>` to use another source.
+  Portable step 4 does not grade or run the evaluator. Step 5 (update-grades), Z
+  import, and results git commit/push are skipped; grading.txt is never written back
+  to the source.
 
 Early-warning audit (in step 4):
   After grading, step 4 scans the runs for rows that reached the 3-hour total timeout
@@ -38,11 +43,14 @@ Usage:
     python test-grade.py --yes           # no y/N prompts (never uninstalls models)
     python test-grade.py --skip-tests    # skip step 3, still grade/update steps 4-6
     python test-grade.py --import-only   # import Z runs + commit/push results branch, then exit
+    python test-grade.py --templates-only  # ensure/refresh Chief prompt templates, then exit
+    python test-grade.py --templates-only --dry-run  # preview template preflight only
     python test-grade.py --only say-ok   # pass --only to run-new-tests (step 3)
 """
 import argparse
 import csv
 import datetime
+import hashlib
 import importlib.util
 import json
 import os
@@ -57,17 +65,31 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 
-LOCAL_TESTS_DIR = Path(r"C:\Users\dirt\tests")
-AI_EVAL_DIR = Path(r"C:\Users\dirt\projects\AI-Eval")
+def _home_root_for(script_dir):
+    """Resolve the user-profile root without naming a specific user."""
+    parent = script_dir.parent
+    if (parent / "projects").is_dir() or (parent / "chief").is_dir():
+        return parent
+    if parent.name.lower() == "projects":
+        return parent.parent
+    return parent
+
+
+HOME_ROOT = _home_root_for(SCRIPT_DIR)
+AI_EVAL_DIR = HOME_ROOT / "projects" / "AI-Eval"
 EVAL_SCRIPT = AI_EVAL_DIR / "evaluate-results.py"
-WORKTREE_RESULTS = Path(r"C:\Users\dirt\projects\results\ai-results")
-WORKTREE_ROOT = Path(r"C:\Users\dirt\projects\results")
+TEMPLATE_STORE_DIR = AI_EVAL_DIR / "eval_templates.py"
+CHIEF_TEMPLATE_ROOT = HOME_ROOT / "chief" / "folder-chief-main" / "chief" / "grading" / "templates"
+WORKTREE_ROOT = HOME_ROOT / "projects" / "results"
+WORKTREE_RESULTS = WORKTREE_ROOT / "ai-results"
 WORKTREE_GRADING = WORKTREE_ROOT / "grading.txt"
-Z_RESULTS = Path(r"Z:\ai-results")
-PORTABLE_DIR = Path(r"Z:\ai-test-scripts")
-PORTABLE_GRADING = PORTABLE_DIR / "grading.txt"
-PORTABLE_MATRIX = PORTABLE_DIR / "catalogs" / "tested-matrix.csv"
-PORTABLE_TEST_MATRIX = LOCAL_TESTS_DIR / "catalogs" / "tested-matrix.csv"
+# Main-machine-only shared paths. Portable mode resolves everything from SCRIPT_DIR.
+Z_RESULTS = Path(os.environ.get("TEST_GRADE_Z_RESULTS", r"Z:\ai-results"))
+PORTABLE_SYNC_DIR = Path(
+    os.environ.get("TEST_GRADE_PORTABLE_SYNC_DIR", r"Z:\ai-test-scripts")
+)
+PORTABLE_TEST_MATRIX = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
+PORTABLE_TEST_GRADING = SCRIPT_DIR / "grading.txt"
 RUN_ID_RE = re.compile(r"^ollama-run-\d{8}-\d{9}-[0-9a-f]{4}(?:-outputs)?(?:\.csv|\.done|-failed\.txt)?$")
 
 PACK_FILE = "eval-input.md"
@@ -127,23 +149,20 @@ def is_portable(args):
         return True
     try:
         resolved = SCRIPT_DIR.resolve()
-        projects_root = Path(r"C:\Users\dirt\projects").resolve()
-        if projects_root in resolved.parents:
-            # A project worktree (for example projects\\ai-tester) is the source
-            # copy on this machine, not a portable folder.
+        projects_root = (HOME_ROOT / "projects").resolve()
+        if projects_root in resolved.parents and has_local_machine_layout():
+            # A project worktree (for example projects\\ai-tester) on the main
+            # machine is the source copy, not a portable folder.
             return False
         if (SCRIPT_DIR / "README-PORTABLE.md").is_file():
-            # Portable copies keep this marker even when placed at C:\Users\dirt\tests
-            # on another machine, where the main-machine worktrees do not exist.
-            return True
-        if resolved == PORTABLE_DIR.resolve():
+            # Portable copies keep this marker even when placed beside the
+            # main-machine worktrees on another machine.
             return True
         if has_local_machine_layout():
             return False
     except OSError:
         pass
-    # No main-machine results worktree here: this is a portable copy, even if
-    # someone created a projects folder or an older copy sits at tests\.
+    # No main-machine results worktree here: this is a portable copy.
     return True
 
 
@@ -154,11 +173,31 @@ def results_root_for(portable):
     return WORKTREE_RESULTS
 
 
-def portable_grading_input(portable, dry_run=False):
-    """Portable step 4: copy grading.txt from Z:\\ai-test-scripts as read-only input."""
+def portable_source_dir(args=None):
+    """Where a portable copy reads its canonical matrix/grading input.
+
+    Portable step 1 and step 4 default to the canonical Z: portable share. Local
+    outputs still resolve from SCRIPT_DIR. An explicit --portable-source or
+    TEST_GRADE_PORTABLE_SOURCE overrides the source; relative values resolve
+    against the script folder.
+    """
+    explicit = getattr(args, "portable_source", "") if args is not None else ""
+    if not explicit:
+        explicit = os.environ.get("TEST_GRADE_PORTABLE_SOURCE", "").strip()
+    if explicit:
+        source = Path(explicit).expanduser()
+        if not source.is_absolute():
+            source = SCRIPT_DIR / source
+        return source
+    return PORTABLE_SYNC_DIR
+
+
+def portable_grading_input(portable, dry_run=False, source_dir=None):
+    """Portable step 4: copy grading.txt as read-only input into the script folder."""
     if not portable:
         return 0
-    source = PORTABLE_GRADING
+    source_dir = Path(source_dir) if source_dir else SCRIPT_DIR
+    source = source_dir / "grading.txt"
     destination = SCRIPT_DIR / "grading.txt"
     log("Portable grading.txt source: %s" % source)
     log("Portable grading.txt target: %s (read-only input; never written back)" % destination)
@@ -616,37 +655,24 @@ def copy_file_if_changed(source, destination, dry_run, label):
     return 0
 
 
-def step1_update_test(dry_run, results_root, portable=False):
+def step1_update_test(dry_run, results_root, portable=False, portable_source=None):
     if portable:
-        heading(1, "tested-matrix.csv - copy from Z:\\ai-test-scripts")
-        log("Portable source : %s" % PORTABLE_MATRIX)
-        log("Portable target : %s" % PORTABLE_TEST_MATRIX)
-        if not PORTABLE_MATRIX.is_file():
-            local_matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
-            if local_matrix.is_file():
-                log("Warning: canonical matrix not reachable at %s; keeping existing %s"
-                    % (PORTABLE_MATRIX, local_matrix))
+        heading(1, "tested-matrix.csv - use portable source")
+        source_dir = Path(portable_source) if portable_source else SCRIPT_DIR
+        source_matrix = source_dir / "catalogs" / "tested-matrix.csv"
+        target_matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
+        log("Portable source : %s" % source_matrix)
+        log("Portable target : %s" % target_matrix)
+        if not source_matrix.is_file():
+            if target_matrix.is_file():
+                log("Warning: source matrix not reachable at %s; keeping existing %s"
+                    % (source_matrix, target_matrix))
                 return 0
             log("FAILED: tested-matrix.csv not found at %s or %s"
-                % (PORTABLE_MATRIX, local_matrix))
+                % (source_matrix, target_matrix))
             return 1
-        rc = copy_file_if_changed(
-            PORTABLE_MATRIX, PORTABLE_TEST_MATRIX,
-            dry_run, "tested-matrix.csv")
-        if rc != 0:
-            return rc
-        local_matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
-        try:
-            same_path = local_matrix.resolve() == PORTABLE_TEST_MATRIX.resolve()
-        except OSError:
-            same_path = False
-        if not same_path:
-            rc = copy_file_if_changed(
-                PORTABLE_TEST_MATRIX, local_matrix,
-                dry_run, "local portable tested-matrix.csv")
-            if rc != 0:
-                return rc
-        return 0
+        return copy_file_if_changed(
+            source_matrix, target_matrix, dry_run, "tested-matrix.csv")
 
     heading(1, "update-test - refresh tested-matrix.csv")
     cmd = [
@@ -661,11 +687,12 @@ def step1_update_test(dry_run, results_root, portable=False):
     if rc != 0:
         return rc
     # Keep the portable copy's canonical matrix current for portable runs.
-    if PORTABLE_DIR.is_dir():
+    portable_sync_matrix = PORTABLE_SYNC_DIR / "catalogs" / "tested-matrix.csv"
+    if PORTABLE_SYNC_DIR.is_dir():
         return copy_file_if_changed(
-            SCRIPT_DIR / "catalogs" / "tested-matrix.csv", PORTABLE_MATRIX,
+            SCRIPT_DIR / "catalogs" / "tested-matrix.csv", portable_sync_matrix,
             dry_run, "portable tested-matrix.csv")
-    log("Portable dir not reachable (%s); skipped matrix sync." % PORTABLE_DIR)
+    log("Portable sync dir not reachable (%s); skipped matrix sync." % PORTABLE_SYNC_DIR)
     return 0
 
 
@@ -765,28 +792,171 @@ def find_opencode_cli(explicit=""):
     return candidates[0]
 
 
+def load_template_store():
+    module_path = TEMPLATE_STORE_DIR
+    if not module_path.is_file():
+        fallback = SCRIPT_DIR / "eval_templates.py"
+        if fallback.is_file():
+            module_path = fallback
+    if not module_path.is_file():
+        raise RuntimeError("eval_templates.py not found: %s" % TEMPLATE_STORE_DIR)
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("ai_eval_template_store_for_test_grade", str(module_path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_make_tests_module():
+    path = SCRIPT_DIR / "make-tests.py"
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("ai_tester_make_tests_for_test_grade", str(path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def active_prompt_items(results_root):
+    """Return active prompt (label, text) pairs from tested-matrix/prompt map."""
+    items = []
+    try:
+        make_tests = load_make_tests_module()
+        texts = make_tests.prompt_texts(results_root)
+        matrix = SCRIPT_DIR / "catalogs" / "tested-matrix.csv"
+        with matrix.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fields = reader.fieldnames or []
+            rows = list(reader)
+        columns = [c for c in fields if c not in ("model", "runs", "prompts", "avg")]
+        active = [c for c in columns if make_tests.is_active_column(rows, c)]
+        for label in active:
+            if label == "unknown-prompt":
+                # Placeholder column for runs with no prompt.txt; those are marked
+                # ungradable instead of getting a template.
+                continue
+            prompt = texts.get(label, "")
+            if prompt:
+                items.append({"label": label, "prompt": prompt})
+            else:
+                log("Template preflight: warning: active prompt %r has no prompt text; skipping." % label)
+    except Exception as exc:
+        log("Template preflight: warning: could not read active prompt catalog: %s" % exc)
+    return items
+
+
+def pending_prompt_items(results_root, pending_runs=None):
+    """Return prompt items from pending runs (pickable runs or ungraded folders)."""
+    try:
+        make_tests = load_make_tests_module()
+    except Exception:
+        make_tests = None
+    items = []
+    if pending_runs is not None:
+        for run in pending_runs:
+            prompt = getattr(run, "prompt", "") or ""
+            if prompt:
+                label = make_tests.prompt_label(prompt) if make_tests else ""
+                items.append({"label": label or "", "prompt": prompt})
+        return items
+    if results_root.is_dir():
+        for prompt_path in results_root.rglob("prompt.txt"):
+            run_folder = prompt_path.parent
+            if (run_folder / GRADE_FILE).is_file():
+                continue
+            try:
+                prompt = prompt_path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if not prompt.strip():
+                continue
+            label = make_tests.prompt_label(prompt) if make_tests else ""
+            items.append({"label": label or "", "prompt": prompt})
+    return items
+
+
+def preflight_templates(args, results_root, pending_runs=None, dry_run=None):
+    if dry_run is None:
+        dry_run = args.dry_run
+    log("")
+    log("Template preflight - Chief canonical templates")
+    log("Template store: %s" % CHIEF_TEMPLATE_ROOT)
+    try:
+        store = load_template_store()
+    except Exception as exc:
+        log("FAILED: template store unavailable: %s" % exc)
+        return 1
+
+    items = active_prompt_items(results_root)
+    items.extend(pending_prompt_items(results_root, pending_runs))
+    if not items:
+        log("No prompt text found; nothing to check.")
+        return 0
+
+    cli = find_opencode_cli(args.grader)
+    generator = None
+    if not dry_run and cli is None:
+        def missing_cli(context):
+            raise store.TemplateError(
+                "OpenCode CLI not found for template generation. "
+                "Pass --grader <path-to-opencode-cli> or set TEST_GRADE_OPENCODE."
+            )
+        generator = missing_cli
+
+    try:
+        results = store.check_or_refresh_templates(
+            items,
+            root=CHIEF_TEMPLATE_ROOT,
+            generator=generator,
+            cli_path=cli,
+            dry_run=dry_run,
+            generator_name="opencode-cli" if cli else "",
+        )
+    except Exception as exc:
+        log("FAILED: template preflight: %s" % exc)
+        return 1
+
+    counts = {}
+    for result in results:
+        status = result.get("status", "?")
+        counts[status] = counts.get(status, 0) + 1
+        label = result.get("label") or ""
+        log("  %-10s %-42s %s" % (status, result.get("key") or "-", label))
+    log("Template preflight: %s"
+        % ", ".join("%s=%d" % (key, counts[key]) for key in sorted(counts)))
+    if dry_run:
+        log("Dry run: template files not written.")
+    return 0
+
+
 def grader_prompt(folder):
     return (
         "You are the grader for one Ollama benchmark run. Work ONLY inside this folder: %s\n"
         "\n"
-        "Read `eval-input.md` completely. Do NOT open or read `eval-key.csv`.\n"
+        "Read `eval-input.md` and `eval-template.md` completely. `eval-template.md` is the\n"
+        "canonical reference answer and scoring rubric copied from Chief; do NOT modify it.\n"
+        "Ignore any older wording in `eval-input.md` that asks you to write eval-template.md;\n"
+        "the template is already provided. Do NOT open or read `eval-key.csv`.\n"
         "\n"
-        "Write two files in that folder:\n"
-        "1. `eval-template.md`: the reference answer you would want for the prompt.\n"
-        "2. `eval-proposals.csv`: header exactly `blind,score,verdict,reason`, then one row for\n"
-        "   EVERY model section (`### Model NN`) in `eval-input.md`, using the blind label\n"
-        "   exactly as shown (for example `Model 01`). `verdict` must be one of\n"
-        "   correct, partial, incorrect, ungradable. `score` is a whole number 0-100 for\n"
-        "   correct/partial/incorrect and blank for ungradable. `reason` is one concise line.\n"
+        "Write only `eval-proposals.csv` in that folder: header exactly\n"
+        "`blind,score,verdict,reason`, then one row for EVERY model section\n"
+        "(`### Model NN`) in `eval-input.md`, using the blind label exactly as shown\n"
+        "(for example `Model 01`). `verdict` must be one of correct, partial, incorrect,\n"
+        "ungradable. `score` is a whole number 0-100 for correct/partial/incorrect and blank\n"
+        "for ungradable. `reason` is one concise line.\n"
         "\n"
-        "Follow the grading scale in `eval-input.md`. Judge the answer, not its length or\n"
-        "speed. A model with no output is ungradable. Cover every listed model; do not\n"
-        "invent models. Do not modify any other files. When both files are written, reply\n"
-        "GRADING_DONE.\n"
+        "Follow the grading scale in `eval-input.md` and the reference/rubric in\n"
+        "`eval-template.md`. Judge the answer, not its length or speed. A model with no\n"
+        "output is ungradable. Cover every listed model; do not invent models. Do not\n"
+        "modify any other files. When `eval-proposals.csv` is written, reply GRADING_DONE.\n"
     ) % folder
 
 
 def run_grader(folder, args):
+    template_path = folder / TEMPLATE_FILE
+    if not template_path.is_file():
+        log("FAILED: missing template snapshot for grader: %s" % template_path)
+        return 1
+    template_before = hashlib.sha256(template_path.read_bytes()).hexdigest()
     cli = find_opencode_cli(args.grader)
     if cli is None:
         log("FAILED: OpenCode CLI not found. Pass --grader <path-to-opencode-cli> or set")
@@ -798,20 +968,22 @@ def run_grader(folder, args):
     if rc != 0:
         log("FAILED: grader exited %d for %s" % (rc, folder))
         return rc
-    missing = [name for name in (PROPOSAL_FILE, TEMPLATE_FILE)
-               if not (folder / name).is_file()]
-    if missing:
-        log("FAILED: grader did not write %s in %s" % (", ".join(missing), folder))
+    if not (folder / PROPOSAL_FILE).is_file():
+        log("FAILED: grader did not write %s in %s" % (PROPOSAL_FILE, folder))
+        return 1
+    template_after = hashlib.sha256(template_path.read_bytes()).hexdigest()
+    if template_after != template_before:
+        log("FAILED: grader modified the canonical template snapshot: %s" % template_path)
         return 1
     return 0
 
 
 def step4_grade(args, results_root, portable):
     heading(4, "copy grading.txt" if portable else "grade new runs - evaluate-results.py + OpenCode grader")
-    if portable_grading_input(portable, args.dry_run) != 0:
+    if portable_grading_input(portable, args.dry_run, portable_source_dir(args)) != 0:
         return 1
     if portable:
-        log("Portable step 4 complete: copied grading.txt only; no grading performed.")
+        log("Portable step 4 complete: grading.txt available locally; no grading performed.")
         return 0
 
     eval_script = find_evaluator(portable)
@@ -839,6 +1011,12 @@ def step4_grade(args, results_root, portable):
     log("Runs      : %d total, %d already graded, %d to grade, %d no prompt, %d deferred"
         % (len(runs), len(tested), len(pickable), len(blocked), len(skipped)))
 
+    rc = preflight_templates(args, results_root, pending_runs=pickable,
+                             dry_run=args.dry_run)
+    if rc != 0:
+        log("FAILED: template preflight did not complete; stopping before grading.")
+        return rc
+
     if not pickable and not blocked:
         log("Nothing to grade.")
         return audit_three_hour_timeouts(results_root, dry_run=args.dry_run, portable=portable)
@@ -850,6 +1028,12 @@ def step4_grade(args, results_root, portable):
             log("  would mark ungradable (no prompt.txt): %s" % run.folder)
         log("Dry run: no grading performed.")
         return audit_three_hour_timeouts(results_root, dry_run=True, portable=portable)
+
+    try:
+        store = load_template_store()
+    except Exception as exc:
+        log("FAILED: template store unavailable: %s" % exc)
+        return 1
 
     failed = 0
     for run in blocked:
@@ -870,6 +1054,16 @@ def step4_grade(args, results_root, portable):
                 failed += 1
                 log("FAILED: could not prepare grading pack for %s (exit %d)" % (folder, rc))
                 continue
+        try:
+            snapshot = store.copy_template_snapshot(folder, prompt=run.prompt)
+        except store.TemplateError as exc:
+            failed += 1
+            log("FAILED: could not copy template snapshot for %s: %s" % (folder, exc))
+            continue
+        log("Template snapshot: %s (%s v%s; %s)"
+            % (folder / TEMPLATE_FILE, snapshot.get("key", "?"),
+               (snapshot.get("meta") or {}).get("template_version", "?"),
+               snapshot.get("status", "?")))
         if not (folder / PROPOSAL_FILE).is_file():
             rc = run_grader(folder, args)
             if rc != 0:
@@ -900,14 +1094,14 @@ def step5_update_grades(args, results_root, portable):
     if portable:
         log("Skipped step 5 on the portable copy: grading.txt is input-only there;")
         log("refresh it on the main machine (update-grades writes the worktree copy "
-            "and syncs Z:\\ai-test-scripts\\grading.txt).")
+            "and syncs the portable folder's grading.txt).")
         return 0
     cmd = [
         sys.executable,
         str(SCRIPT_DIR / "update-grades.py"),
         "--root", str(results_root),
         "--out", str(WORKTREE_GRADING),
-        "--portable-dir", str(PORTABLE_DIR),
+        "--portable-dir", str(PORTABLE_SYNC_DIR),
     ]
     if args.dry_run:
         cmd.append("--dry-run")
@@ -967,10 +1161,15 @@ def build_parser():
                         help="skip step 3 (run-new-tests) and continue with grading/updating")
     parser.add_argument("--import-only", action="store_true",
                         help="import new runs from Z:\\ai-results, commit and push results branch, then exit")
+    parser.add_argument("--templates-only", action="store_true",
+                        help="ensure/refresh Chief prompt templates, then exit (main machine only; no grading)")
     parser.add_argument("--only", default="",
                         help="comma-separated prompt group labels passed to run-new-tests")
     parser.add_argument("--portable", action="store_true",
-                        help="force portable mode (copy tested-matrix and grading.txt from Z:\\ai-test-scripts; skip step 5/git)")
+                        help="force portable mode (copy from Z:\\ai-test-scripts; skip step 5/git)")
+    parser.add_argument("--portable-source", default="",
+                        help="portable only: optional source folder/share for tested-matrix.csv "
+                             "and grading.txt (default: Z:\\ai-test-scripts)")
     parser.add_argument("--grader", default=os.environ.get("TEST_GRADE_OPENCODE", ""),
                         help="path to opencode-cli for grading (default: auto-detect)")
     return parser
@@ -986,11 +1185,38 @@ def main(argv=None):
     log("Mode          : %s" % ("portable" if portable else "local machine"))
     log("Results root  : %s" % results_root)
     if portable:
-        log("Grading input : %s (copied at portable step 4; read-only; step 5 skipped)" % PORTABLE_GRADING)
+        psource = portable_source_dir(args)
+        try:
+            source_is_script_dir = psource.resolve() == SCRIPT_DIR.resolve()
+        except OSError:
+            source_is_script_dir = False
+        if source_is_script_dir:
+            log("Grading input : %s (script folder; read-only; step 5 skipped)" % PORTABLE_TEST_GRADING)
+        else:
+            log("Grading input : %s (source %s; read-only; step 5 skipped)"
+                % (PORTABLE_TEST_GRADING, psource / "grading.txt"))
+        log("Template dir  : %s" % (SCRIPT_DIR / "catalogs"))
     else:
         log("Grading file  : %s" % WORKTREE_GRADING)
+        log("Templates     : %s" % CHIEF_TEMPLATE_ROOT)
+        log("Portable sync : %s" % PORTABLE_SYNC_DIR)
     if args.dry_run:
         log("DRY RUN       : nothing will be written or run")
+
+    if args.templates_only:
+        if portable:
+            log("FAILED: --templates-only is for the main machine only (grading is main-only).")
+            return 1
+        log("Import/git   : skipped (--templates-only)")
+        rc = preflight_templates(args, results_root, pending_runs=None,
+                                 dry_run=args.dry_run)
+        if rc != 0:
+            return rc
+        log("")
+        log("=" * 78)
+        log("test-grade templates-only finished.")
+        log("=" * 78)
+        return 0
 
     if args.import_only:
         if portable:
@@ -1019,7 +1245,8 @@ def main(argv=None):
             log("FAILED at step 0 (import from Z:\\ai-results), exit %d" % rc)
             return rc
 
-    rc = step1_update_test(args.dry_run, results_root, portable)
+    rc = step1_update_test(args.dry_run, results_root, portable,
+                           portable_source_dir(args) if portable else None)
     if rc != 0:
         log("FAILED at step 1 (tested-matrix), exit %d" % rc)
         return rc
