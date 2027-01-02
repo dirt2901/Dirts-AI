@@ -1,0 +1,86 @@
+﻿--- response ---
+
+This problem requires coding in both C and Gforth. Here's a simple C89 compiler using Gforth as a harness. We'll use a simple stack-based interpreter for the purpose of this example.
+
+For the Gforth compiler, you need to install it before running the script. You can download it from the official Gforth website.
+
+You also need to compile your C code using GCC, as the compiler used by Gforth doesn't currently support compiling C code directly.
+
+You need to have your C files in the same directory as the script. The script is designed to run any C program, so any C code is fine.
+
+```bash
+#!/usr/bin/env gforth
+
+import opcodes.gforth.lib.stack.fth;
+
+/* This is a simple parser for C code */
+
+: parse-c-code
+
+    0 ! loop
+
+    if
+        dup
+        == " "
+    then
+        drop
+        "\n"
+        parse-c-code
+    else
+        dup
+        if
+            == "\n"
+            then
+                pop
+                .print
+                parse-c-code
+            else
+                dup
+                if
+                    == ";"
+                    then
+                        pop
+                        quit
+                    else
+                        dup
+                        if
+                            !in [0-9]
+                            then
+                                swap
+                                .print
+                                parse-c-code
+                            else
+                                dup
+                                until [0-9] >
+                                    .print
+                                    drop
+                                    parse-c-code
+                        endif
+                    endif
+                endif
+            endif
+        endif
+    endif
+
+end
+
+1 0 parse-c-code
+```
+
+This script takes the C code as input from STDIN and prints it out. The C code must be terminated with a semicolon (;), and each line must be terminated with a newline character (\n). The script treats all whitespaces and consecutive newline characters as the end of a line.
+
+It is also important to note that this is a very basic version of a C compiler. The parsing of the C code is done at runtime, meaning that it doesn't understand the language itself. It only checks if the code is correctly formatted.
+
+To compile your C code to assembly instructions, you can use GCC as follows:
+
+```bash
+gcc -S myprogram.c -o myprogram.s
+```
+
+To run the assembly instructions with Gforth, you can do:
+
+```bash
+gforth myprogram.s
+```
+
+However, this would not be a full C compiler, because it does not do any optimizations, it does not create a standalone executable, it does not handle standard libraries (like scanf, printf, etc.), it does not parse and preprocess the source code, it does not check for syntax errors, etc.

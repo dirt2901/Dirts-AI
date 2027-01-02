@@ -1,0 +1,67 @@
+﻿--- response ---
+Here is a step by step plan to make a 6502 emulator in Gforth using opencode as a harness. This will involve creating a number of files and executing them in a specific sequence.
+
+Step 1: Setting Up Development Environment
+Ensure you have Gforth installed on your system. If not, download and install it from http://gforth.org/. Also, download opencode from http://www.codesrc.net/code/view/project/opencode/.
+
+Step 2: Creating the Emulator Source Code
+Create a new directory for your emulator project, let's call it "6502Emulator". Initialize a git repository within the directory.
+
+Step 3: Writing the Emulator Core
+Create a new file named "6502.g" in the "6502Emulator" directory. This will be the core of your emulator. Here's a very basic example of what an emulator might look like:
+
+```gforth
+: cpu 6502.g
+   ." Emulator core written by: Daniel Zappolinari "
+   ." Last modified: 2020/02/08 "
+
+begin
+   : load_program a8 ; Load binary program at address a8
+     ." Load a binary program into memory "
+     lda,x a8,x ; Load address of first byte of program into X register
+     lda,y #0 ; Load zero into Y register
+     sta,x a ; Store byte of program into RAM at address X+Y
+     inca ; Increment byte of program
+   repeat -1024 ; Repeat for 1024 bytes (2048 bytes)
+     lda,x a8,x ; Load byte of program into A register
+     sta,x a ; Store byte of program into RAM at address X+Y
+     inca ; Increment byte of program
+   end
+   end
+
+   : exec_program
+     jsr load_program ; Load program into memory
+     lda #<main ; Load address of main routine into A register
+     jsr jsr ; Jump to main routine
+   end
+
+   : main
+     ." Your main program goes here. This is where it starts running. "
+   end
+end
+```
+Step 4: Writing the OpenCode Harness
+Create a new file named "harness.g" in the "6502Emulator" directory. OpenCode is a simple, yet powerful, assembler and interpreter for the 6502 architecture.
+
+Here's a simple example of what the harness might look like:
+
+```gforth
+: run_program
+   ." Load a binary program into memory "
+   lda,x #\0 ; Load zero into A register
+   ldx #0 ; Load zero into X register
+   ldy #0 ; Load zero into Y register
+   call load_program ; Call load_program (Emulator core)
+   call exec_program ; Call exec_program (Emulator core)
+end
+```
+Step 5: Running the Emulator
+Go into the "6502Emulator" directory from your command prompt and run the gforth command:
+
+```
+gforth -e run_program
+```
+
+This should start your emulator running!
+
+Please note that this is a very basic demonstration of how a 6502 emulator would work and will not run any actual 6502 programs. It is only here to serve as a starting point for future development.

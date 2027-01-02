@@ -1,0 +1,176 @@
+﻿--- response ---
+Here's a plan to create a 6502 emulator in Gforth using OpenOffice as a harness, saving all files in C:\Users\dirt\tests:
+
+**Step 1: Set up the development environment**
+
+* Install Gforth on your system.
+* Install OpenOffice on your system.
+* Set up your development environment with all necessary dependencies.
+
+**Step 2: Create the OpenOffice harness**
+
+* Create a new harness file in OpenOffice.
+* Define the OpenOffice harness using the following code:
+```ghash
+ harness "6502 Emulator" "6502 Emulator harness" "6502 Emulator harness.vcs" \
+ "OpenOffice harness" "OpenOffice harness.vcs" \
+ "C:\Users\dirt\tests\6502 Emulator.hsh"
+
+ harness "6502 Emulator harness.vcs" "OpenOffice harness.vcs" \
+ "C:\Users\dirt\tests\OpenOffice.hsh"
+```
+* Save the harness file with the following name and path:
+	+ "6502 Emulator harness.vcs"
+	+ "OpenOffice harness.vcs"
+	+ "C:\Users\dirt\tests\6502 Emulator.hsh"
+
+**Step 3: Create the Gforth files**
+
+* Create a new directory for the 6502 emulator and create the following files:
+	+ `source.c`: Define the OpenOffice harness as a Gforth script.
+		- `setup`: Load the harness file.
+		- `main`: Define the 6502 emulator using the OpenOffice harness.
+```ghash
+ source.c "OpenOffice harness.vcs" "setup"
+ source.c "setup" "main"
+```
+* Save the `source.c` file with the following name and path:
+	+ "source.c.vcs"
+	+ "C:\Users\dirt\tests\source.c.vcs"
+
+**Step 4: Compile the Gforth files**
+
+* Compile the `source.c` file using the following command:
+```
+ gforth -o source.c -c source.c source.c.vcs
+```
+* This will create a `source.c.vcs` file.
+
+**Step 5: Create the C++ code for the 6502 emulator**
+
+* Create a new C++ project in your preferred C++ compiler.
+* Define the 6502 emulator using the following code:
+```cpp
+#include <cstdint>
+
+class Gforth {
+public:
+    Gforth() : OpenOfficeHarness() {}
+
+    bool OpenOfficeHarness() {
+        // Open the harness file
+        std::ifstream file("OpenOffice harness.vcs");
+        if (file.is_open()) {
+            file.seekg(0, std::ios::end);
+            OpenOfficeHarness();
+            return true;
+        }
+        return false;
+    }
+
+    void main() {
+        // Initialize the emulator
+        std::cout << "Initializing the emulator..." << std::endl;
+
+        // Read the next instruction from the harness file
+        std::ifstream file("setup");
+        if (file.is_open()) {
+            std::string instruction;
+            while (std::getline(file, instruction)) {
+                // Process the instruction
+                // (e.g., jump to a different instruction)
+                if (instruction == "JUMP") {
+                    std::cout << "Jumping to instruction " << instruction << "..." << std::endl;
+                } else if (instruction == "JUMPZ") {
+                    std::cout << "Jumping to instruction " << instruction << " and setting the Z flag..." << std::endl;
+                } else if (instruction == "JMP") {
+                    std::cout << "Jumping to instruction " << instruction << "..." << std::endl;
+                }
+            }
+            file.close();
+        }
+    }
+
+private:
+    Gforth() {}
+};
+
+class GforthOpenOfficeHarness {
+public:
+    GforthOpenOfficeHarness() {}
+
+    void setup() {
+        // Load the harness file
+        std::ifstream file("OpenOffice harness.vcs");
+        if (file.is_open()) {
+            file.seekg(0, std::ios::end);
+            OpenOfficeHarness();
+            return;
+        }
+        return;
+    }
+
+    void main() {
+        // Initialize the harness
+        std::cout << "Initializing the harness..." << std::endl;
+    }
+
+private:
+    GforthOpenOfficeHarness() {}
+};
+
+int main() {
+    // Create a new instance of the Gforth class
+    Gforth gforth;
+
+    // Call the setup method to load the harness file
+    gforth.setup();
+
+    // Call the main method to define the 6502 emulator
+    gforth.main();
+
+    return 0;
+}
+```
+* Save the `GforthOpenOfficeHarness.cpp` file with the following name and path:
+	+ "GforthOpenOfficeHarness.cpp"
+	+ "C:\Users\dirt\tests\GforthOpenOfficeHarness.cpp"
+
+**Step 6: Compile the C++ code**
+
+* Compile the C++ code using the following command:
+```
+ g++ -o 6502 Emulator GforthOpenOfficeHarness.cpp -lstdc++
+```
+* This will create a `6502 Emulator` executable file.
+
+**Step 7: Test the emulator**
+
+* Compile the 6502 emulator using the following command:
+```
+ gforth -o 6502 Emulator 6502 Emulator.vcs
+```
+* Run the 6502 emulator using the following command:
+```
+ ./6502 Emulator 6502 Emulator.vcs
+```
+* This will run the 6502 emulator using the OpenOffice harness.
+
+**Step 8: Save the 6502 emulator files**
+
+* Save the 6502 emulator files in the `tests` directory:
+	+ `tests/6502 Emulator.hsh`
+	+ `tests/6502 Emulator.vcs`
+* Save the Gforth files in the `tests` directory:
+	+ `tests/GforthOpenOfficeHarness.cpp`
+	+ `tests/Source.c.vcs`
+
+**Step 9: Run the 6502 emulator**
+
+* Run the 6502 emulator using the following command:
+```
+ ./tests/6502 Emulator 6502 Emulator.vcs
+```
+* This will run the 6502 emulator using the OpenOffice harness.
+
+Note: This is a high-level plan, and the actual steps may vary depending on your specific environment and setup.

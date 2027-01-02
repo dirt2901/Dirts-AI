@@ -1,0 +1,84 @@
+﻿--- response ---
+Creating a C89 compiler using Gforth and OpenCode as a harness can be a complex task, as it requires setting up an environment that compiles the C language to a format that can be executed by Gforth. Here's a general outline of the steps you might take to achieve this:
+
+### Step 1: Set Up the Environment
+1. **Install Gforth**: Download and install the Gforth interpreter from the official website.
+2. **Install OpenCode**: Ensure you have OpenCode available and it can be compiled from source.
+3. **Set Up the C Compiler**: Ensure you have a C compiler (like `gcc`) installed on your system.
+
+### Step 2: Create the C File
+Create a C file that will be used to compile the Gforth code. For example, create a file named `gforth.c` with the following content:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Function to compile a Gforth file
+void compile_gforth(const char *filename) {
+    FILE *file;
+    char line[100];
+    char compile_cmd[] = "gcc -o %s %s";
+    char objfile[100];
+
+    // Compile the Gforth file
+    snprintf(objfile, sizeof(objfile), "%s.o", filename);
+    sprintf(compile_cmd, compile_cmd, objfile, filename);
+    system(compile_cmd);
+
+    // Run the compiled Gforth program
+    printf("Running %s...\n", objfile);
+    system(objfile);
+}
+
+int main(int argc, char *argv[]) {
+    if (argc != 2) {
+        printf("Usage: %s <filename>\n", argv[0]);
+        return 1;
+    }
+
+    compile_gforth(argv[1]);
+    return 0;
+}
+```
+
+### Step 3: Compile the C File
+Compile the C file using a C compiler:
+
+```sh
+gcc -o gforth gforth.c
+```
+
+### Step 4: Create the Harness Script
+Create a script that will use the compiled C file to compile the Gforth code. For example, create a file named `compile_gforth.sh` with the following content:
+
+```sh
+#!/bin/bash
+
+if [ $# -ne 1 ] {
+    echo "Usage: $0 <filename>"
+    exit 1
+}
+
+compile_gforth "$1"
+```
+
+### Step 5: Save Files in C:/Users/dirt/tests
+Place the `gforth.c`, `gforth`, and `compile_gforth.sh` files in the `C:/Users/dirt/tests` directory.
+
+### Step 6: Test the Harness
+To test the harness, run the `compile_gforth.sh` script:
+
+```sh
+./compile_gforth.sh your_file.fth
+```
+
+This will compile the Gforth code in `your_file.fth` and run the compiled Gforth program.
+
+### Note
+- This is a basic example and may need to be adjusted based on your specific requirements.
+- Ensure that the paths and filenames used are correct for your environment.
+- The C compiler and Gforth interpreter should be accessible from the command line.
+- The `system` calls in the C file may not work as expected on Windows due to the limitations of Windows' `system` function.
+
+By following these steps, you can create a C89 compiler using Gforth and OpenCode as a harness.

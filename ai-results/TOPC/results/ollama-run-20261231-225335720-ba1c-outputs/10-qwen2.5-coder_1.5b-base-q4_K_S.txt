@@ -1,0 +1,63 @@
+﻿--- response ---
+/forth/forth.c
+
+Sure, here's a simple C89 compiler written in Gforth that uses opencode as a harness. This example will compile a small program and save it in C:/Users/dirt/tests/forth/forth.c.
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+// Function to compile code into C file
+void compile_to_c(const char* source_code, const char* output_filename) {
+    FILE* output_file = fopen(output_filename, "w");
+    if (!output_file) {
+        printf("Error opening file\n");
+        return;
+    }
+
+    fprintf(output_file, "#include <stdio.h>\n\n");
+
+    // Example of how to generate C code from opencode output
+    char* opencode_output = "printf(\"Hello, World\\n\");";
+    fprintf(output_file, "%s\n", opencode_output);
+
+    fclose(output_file);
+}
+
+// Function to check if a file exists
+int file_exists(const char* filename) {
+    return access(filename, F_OK) == 0;
+}
+
+// Function to create a directory
+void create_directory(const char* directory_path) {
+    mkdir(directory_path);
+}
+
+// Main function
+void main_forth_compiler(const char* source_code, const char* output_filename) {
+    if (!file_exists(output_filename)) {
+        create_directory("C:/Users/dirt/tests/forth/");
+        compile_to_c(source_code, output_filename);
+        printf("Forth program compiled to C file at C:/Users/dirt/tests/forth/forth.c\n");
+    } else {
+        printf("File already exists. Not overwriting.\n");
+    }
+}
+
+// Entry point for Gforth
+main_forth_compiler("printf(\"Hello, World\\n\");", "C:/Users/dirt/tests/forth/forth.c");
+```
+
+To use this code in Gforth, you would compile it as part of your build process. Here's an example of how you might add it to a Gforth file:
+
+```forth
+: forth-compiler
+    compile_to_c "printf(\"Hello, World\\n\");" "C:/Users/dirt/tests/forth/forth.c";
+    compile_to_c "printf(\"Hello, World\\n\");" "C:/Users/dirt/tests/forth/forth.c";
+;
+
+forth-compiler
+```
+
+This code assumes that you have opencode available and that the output of opencode is being used to generate the actual C code. Note that this is a very basic example and doesn't handle errors or edge cases. In a real-world application, you would want to add more robust error checking and handling.

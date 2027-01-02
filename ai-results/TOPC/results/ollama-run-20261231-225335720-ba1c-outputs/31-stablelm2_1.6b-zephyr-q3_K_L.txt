@@ -1,0 +1,73 @@
+﻿--- response ---
+To create a C compiler compiler using Gforth and OpenEdition (OpEd) as a harness, follow these steps:
+
+1. Install Gforth and OpenEdition:
+	* Download the binaries of Gforth from the official website (<https://gforth.org/download/>).
+	* Download the latest version of OpenEdition from the Gforth website (<https://gforth.org/download/>).
+2. Create a new OpEd configuration file with the following content:
+```c
+#include <stdio.h>
+#define SYSTEM_GFORG
+#define SYSTEM_FORTRAN
+#define SYSTEM_JAL
+#define SYSTEM_MEMORY
+#define SYSTEM_MEMORY_MEMORY
+#define SYSTEM_MEMORY_MEMORY_FORTRAN
+
+#include <gforth.h>
+
+/* Initialize the Gforth environment */
+gforth_init();
+
+/* Compile the C source code */
+#include <stdio.h>
+#include <stdlib.h>
+
+static char* const sys_c_code =
+  "extern \"C" "
+  { .ip, \n"
+  "  printf(\"Done! \n\") , \n"
+  "  exit(0) }";
+
+/*
+ * C compiler main function
+ */
+static gforall
+main(gforall acc)
+{
+    /* Compile the C code */
+    acc->code = sys_c_code;
+
+    /* Run the C compiler */
+    acc->run = gforth_run;
+
+    acc->run(acc);
+}
+```
+Save the file as `c-compiler-opencoded.gforth`.
+
+3. Compile the Gforth core with OpenEdition:
+	* Navigate to the Gforth directory in the C: drive (C:\Users\dirt\Downloads) and run `make core`.
+	* This command will generate a `core.gforth` file in the same directory.
+
+4. Compile the C code using the generated Gforth core:
+
+	* Create a new C file, such as `c-code.c`, using the Gforth compiler:
+```python
+#include <stdio.h>
+
+#define SYSTEM_FORTRAN
+#define SYSTEM_MEMORY
+
+void main() {
+   printf("Done! \n");
+   exit(0);
+}
+```
+	* Compile the C file using the generated Gforth core:
+```bash
+make -s -x c-code.c
+```
+	* This command will compile and run the C code in the terminal.
+
+Note: If the C code doesn't compile properly, make sure to check for any syntax errors or compatibility issues between Gforth and C.

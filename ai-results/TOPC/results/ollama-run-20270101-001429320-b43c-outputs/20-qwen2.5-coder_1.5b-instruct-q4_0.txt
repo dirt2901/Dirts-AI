@@ -1,0 +1,148 @@
+﻿--- response ---
+Creating a 6502 emulator in Gforth using `opencode` as a harness and saving all files in the specified directory (`C:\Users\dirt\tests`) involves several steps. Below is a detailed plan to help you through the process:
+
+### 1. Setting Up the Development Environment
+First, ensure that you have the following tools installed:
+- **Gforth**: A high-level programming language that supports the 6502 architecture.
+- **OpenOCD**: A software that configures and debugs hardware using the OpenOCD protocol.
+- **JTAG**: A type of debugging interface that allows you to connect to the hardware.
+
+### 2. Creating the Gforth Project
+1. **Create a new Gforth project**:
+   ```sh
+   gforth -e 'newfile "tests/6502_test.fs"' -f
+   ```
+
+2. **Install necessary libraries**:
+   - Ensure you have the `opencode` library installed. You can install it using Gforth's package management:
+     ```sh
+     newfile "tests/install-opencode.fs"
+     ```
+
+3. **Load the `opencode` harness**:
+   ```sh
+   :load-opencode ( -- )
+     include "tests/opencode.fs"
+   ```
+
+### 3. Writing the Main Code
+Create a new file, for example, `tests/6502_test.fs`, and write the main code for the 6502 emulator. Here's a simple example:
+
+```gforth
+: main ( -- )
+  ."
+  6502 Test
+  "
+  ."
+  Initialize CPU
+  "
+  6502-cpu-init
+  ."
+  Run the program
+  "
+  6502-cpu-run
+  ."
+  Quit
+  "
+  6502-cpu-quit
+;
+
+main
+```
+
+### 4. Running the Test Suite
+To run the test suite, you can create a simple function to execute the program and save the output to a file. Here's an example:
+
+```gforth
+: run-and-save ( -- )
+  ."
+  6502 Test
+  "
+  ."
+  Initialize CPU
+  "
+  6502-cpu-init
+  ."
+  Run the program
+  "
+  6502-cpu-run
+  ."
+  Save the output
+  "
+  6502-cpu-save-output "C:\Users\dirt\tests\6502_test_output.txt"
+  ."
+  Quit
+  "
+  6502-cpu-quit
+;
+
+run-and-save
+```
+
+### 5. Automating the Test Execution
+To automate the test execution, you can create a script that runs the test suite in a loop. Here's an example:
+
+```gforth
+: run-tests ( -- )
+  ." Running tests...
+  "
+  repeat forever
+    run-and-save
+  endrepeat
+  ." Tests completed.
+  "
+;
+
+run-tests
+```
+
+### 6. Configuring OpenOCD
+To configure OpenOCD for the 6502 emulator, you need to create a configuration file, for example, `6502.cfg`, with the following content:
+
+```ini
+[program]
+target = 6502
+flash = onchip
+flash.base = 0x00000
+flash.bankwidth = 8
+flash.size = 64k
+program.file = path/to/your/program.bin
+program.options = -verify
+program.wait = no
+
+[transport]
+interface = jtag
+jtag.speed = 4.00MHz
+```
+
+### 7. Compiling and Running the Emulator
+1. **Compile the Gforth image**:
+   ```sh
+   gforth -e 'newfile "tests/6502.fs"' -f
+   ```
+
+2. **Run the emulator**:
+   ```sh
+   gforth "tests/6502.fs"
+   ```
+
+3. **Start OpenOCD**:
+   ```sh
+   openocd -f 6502.cfg
+   ```
+
+### 8. Running the Test Suite
+Now, you can run the test suite:
+```sh
+./tests/run-tests
+```
+
+This will execute the test suite and save the output to the specified directory.
+
+### 9. Debugging and Testing
+If you encounter issues, you can use Gforth's debugging features to step through the code and identify problems. You can also use OpenOCD's debugging features to step through the CPU instructions.
+
+### 10. Continuous Integration/Deployment
+For continuous integration and deployment, you can use Gforth's package management system to manage dependencies and automate the build process. You can also use CI tools like Jenkins, Travis CI, or GitLab CI to automate the testing and deployment process.
+
+By following these steps, you can create a 6502 emulator in Gforth using `opencode` as a harness and save all files in the specified directory.

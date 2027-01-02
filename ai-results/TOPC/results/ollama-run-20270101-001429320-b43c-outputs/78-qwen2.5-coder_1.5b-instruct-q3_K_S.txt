@@ -1,0 +1,149 @@
+﻿--- response ---
+Creating a 6502 emulator in Gforth using Opcodes as a harness and saving all files in `C:\Users\dirt\tests` can be a great way to get started with assembly language and Gforth. Below is a simplified plan to guide you through the process:
+
+### Step 1: Install Gforth and Opcodes
+First, ensure you have Gforth installed on your system. If not, you can download it from the official Gforth website.
+
+### Step 2: Set up the Project Structure
+Create a directory structure in `C:\Users\dirt\tests` to organize your project files. You can use the following structure:
+```
+C:\Users\dirt\tests\
+│
+├── Makefile
+├── README.md
+├── instructions.txt
+├── main.f
+├── opcodes/
+│   ├── opcodes.c
+│   ├── opcodes.h
+│   └── Makefile
+```
+
+### Step 3: Write the Makefile
+Create a `Makefile` in the `opcodes` directory to compile the Opcodes library. Here’s an example:
+```makefile
+CC = gcc
+CFLAGS = -Wall -g
+
+all: opcodes.o
+
+opcodes.o: opcodes.c
+    $(CC) $(CFLAGS) -c opcodes.c -o opcodes.o
+
+clean:
+    rm -f opcodes.o
+```
+
+### Step 4: Implement the Opcodes in `opcodes.c`
+In the `opcodes.c` file, implement the 6502 Opcodes. Here’s a basic example:
+```c
+#include <stdint.h>
+
+#define OPCODE_ADD (0x00)
+#define OPCODE_SUB (0x01)
+
+typedef struct {
+    uint8_t opcode;
+    int (*func)(const uint8_t * operands);
+} Opcode;
+
+Opcode opcodes[] = {
+    {OPCODE_ADD, add},
+    {OPCODE_SUB, sub},
+};
+
+int add(const uint8_t *operands) {
+    return operands[0] + operands[1];
+}
+
+int sub(const uint8_t *operands) {
+    return operands[0] - operands[1];
+}
+```
+
+### Step 5: Create the Main Program
+In the `main.f` file, write the main program to use the Opcodes. Here’s an example:
+```f
+main
+{
+    var memory [65536]
+    var opcode
+    var operand1
+    var operand2
+    var result
+
+    // Initialize memory with some values
+    memory[0] = 100;
+    memory[1] = 200;
+
+    // Read the opcode and operands from the user
+    print("Enter opcode: ")
+    read opcode
+
+    print("Enter operand 1: ")
+    read operand1
+
+    print("Enter operand 2: ")
+    read operand2
+
+    // Look up the opcode in the opcodes table
+    var op
+    for i = 0, i < length(opcodes), i + 1 {
+        if opcodes[i].opcode == opcode {
+            op = opcodes[i];
+            break
+        }
+    }
+
+    if op == null {
+        print("Invalid opcode")
+        exit
+    }
+
+    // Execute the operation
+    result = op.func(&operand1, &operand2)
+
+    // Output the result
+    print("Result: ")
+    print(result)
+}
+```
+
+### Step 6: Write the README.md
+Create a `README.md` file to explain the project and how to run it.
+
+### Step 7: Write the `instructions.txt`
+Create an `instructions.txt` file with a list of the Opcodes and their corresponding functions.
+
+### Step 8: Create the `Makefile` for the Main Program
+In the `main.f` directory, create a `Makefile` to compile the main program. Here’s an example:
+```makefile
+CC = gcc
+CFLAGS = -Wall -g
+
+main: main.o opcodes.o
+
+main.o: main.c opcodes.h
+    $(CC) $(CFLAGS) -c main.c -o main.o
+
+opcodes.o: opcodes.c
+    $(CC) $(CFLAGS) -c opcodes.c -o opcodes.o
+
+clean:
+    rm -f main.o opcodes.o
+```
+
+### Step 9: Compile the Program
+Compile the main program and the Opcodes library:
+```sh
+cd C:\Users\dirt\tests
+make
+```
+
+### Step 10: Run the Program
+Run the main program:
+```sh
+./main
+```
+
+This is a basic plan to get you started. As you expand your project, you can add more Opcodes, debugging features, and possibly a more complex emulator. Remember to handle errors and edge cases to ensure a robust emulator.

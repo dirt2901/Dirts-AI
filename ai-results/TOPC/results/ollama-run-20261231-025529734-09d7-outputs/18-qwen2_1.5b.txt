@@ -1,0 +1,55 @@
+﻿--- response ---
+To create a 6502 emulator in Gforth using Opencode as a harness, the following plan can be followed:
+
+1. Install Gforth: Download and install Gforth, the open-source version of the Gforth interpreter, from https://gforth.org/
+
+2. Create a new Gforth project: Open a terminal and navigate to the directory where you want to create the project. Then, in the terminal, type "gforth create" and press Enter. This will open the Gforth editor in a new window. Follow the prompts to create a new project.
+
+3. Add a source file: In the Gforth editor, create a new source file by clicking on "File > New" and then selecting "Gforth Source". Give the file a name, for example, "6502Emulator.gforth".
+
+4. Write the code: Write the code for the 6502 emulator in the new source file. Here is a sample code structure for the emulator:
+```lua
+; Start up the emulator
+start:
+
+    ; Initialize registers
+    mov ah, 0x40 ; Call the instruction library
+    mov al, 0x0 ; Load the instruction into al
+    int 0x20 ; Call the instruction library
+
+    ; Initialize control flow
+    push af ; Save the accumulator in the stack
+    push bc ; Save the base register in the stack
+    push de ; Save the data register in the stack
+    push hl ; Save the index register in the stack
+    push al ; Save the accumulator in the stack
+    pop bc ; Restore the base register
+    pop de ; Restore the data register
+    pop hl ; Restore the index register
+    pop al ; Restore the accumulator
+    pop af ; Restore the accumulator
+    push ah ; Push the accumulator back to stack
+
+    ; Main loop
+    repnz loop: mov al, [bp+4] ; Load the instruction into al
+    int 0x20 ; Call the instruction library
+
+loop:
+    ; Update the control flow register
+    sub bp, 4
+
+    ; End the loop
+    ret
+
+: ; End of the emulator
+```
+
+5. Compile the code: Go back to the Gforth editor and press "Ctrl+Shift+B" to compile the source file. This will generate a header file and a source file with .s extension.
+
+6. Use Opencode as a harness: Install the Opencode harness for Gforth by running "gforth harness" in the terminal. This will open an interface for Opencode, which allows you to control various aspects of the emulator, such as setting breakpoints, debugging, and monitoring the emulator's performance.
+
+7. Save files: Save all files in the directory C:\Users\dirt\tests. These include the source files, the header file, the Opencode harness, and any other files that you use in the emulator.
+
+8. Test the emulator: Run the emulator by typing "gforth emulator" in the terminal. This will execute the emulator and allow you to interact with the emulator's console.
+
+This plan will give you a basic structure for creating a 6502 emulator in Gforth using Opencode as a harness. You can expand on this plan by adding additional features, such as adding input/output functionality, debugging tools, and additional operations on the 6502 instruction set.

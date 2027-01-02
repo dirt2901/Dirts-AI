@@ -1,0 +1,156 @@
+﻿--- response ---
+Here is an example of how you can create a C89 compiler in Gforth using opencode as a harness:
+
+**C89 Compiler (gforth)**
+
+**Source Files**
+
+* `main.c`: The main entry point of the compiler
+* `opencode.c`: The opencode function, which generates the opcode
+* `token.c`: The token generation function
+* `identifier.c`: The identifier generation function
+* `identifier.h`: The identifier header file
+
+**opencode.c**
+```c
+#include <opencode.h>
+#include <stdio.h>
+
+int opencode(cenv* cenv, int op, int arg1, int arg2, int arg3) {
+    switch (op) {
+    case OP addition:
+        printf("add%d %d %d\n", arg1, arg2, arg3);
+        break;
+    case OP multiplication:
+        printf("mul%d %d %d\n", arg1, arg2, arg3);
+        break;
+    case OP comparison:
+        printf("cmp%d %d %d\n", arg1, arg2, arg3);
+        break;
+    default:
+        printf("op%d not supported\n", op);
+        return 0;
+    }
+    return 1;
+}
+```
+
+**token.c**
+```c
+#include <token.h>
+
+int tokenize(cenv* cenv, int argc) {
+    Token token;
+    int i;
+
+    token = cenv->tok();
+
+    while (token.type != TOKEN_NONE) {
+        switch (token.type) {
+        case TOKEN_INT:
+            if (token.type == TOKEN_INTEGER) {
+                token.arg1 = cenv->intval(tokenarg);
+            } else if (token.type == TOKEN_INTEGER2) {
+                token.arg1 = cenv->intval2(tokenarg);
+            }
+            break;
+        case TOKEN_STRING:
+            token.string = cenv->string(tokenstr);
+            break;
+        case TOKENIdentifier:
+            token.identifier = cenv->identifier(tokenstr);
+            break;
+        case TOKEN_OP:
+            if (token.type == TOKEN_INT) {
+                token.arg1 = cenv->intval(tokenarg);
+            } else if (token.type == TOKEN_INT2) {
+                token.arg1 = cenv->intval2(tokenarg);
+            }
+            break;
+        default:
+            printf("Unknown token type: %d\n", token.type);
+            break;
+        }
+    }
+
+    return argc;
+}
+```
+
+**identifier.c**
+```c
+#include <identifier.h>
+
+int identifier(cenv* cenv, int argc) {
+    char* name;
+    char* arg1, * arg2;
+    int i;
+
+    name = cenv->identifier();
+    if (name == NULL) {
+        return -1;
+    }
+
+    arg1 = cenv->identifier(NULL);
+    arg2 = cenv->identifier(NULL);
+    return 2;
+}
+```
+
+**identifier.h**
+```c
+#ifndef IDENTIFIER_H
+#define IDENTIFIER_H
+
+int identifier(cenv* cenv, int argc);
+
+#endif
+```
+
+**main.c**
+```c
+#include <stdio.h>
+#include <opencode.h>
+#include <token.h>
+#include <identifier.h>
+
+int main(int argc, char* argv[]) {
+    cenv* cenv = cenv_open("tests");
+    cenv->setinput(OpenFile("tests/test1.in"));
+
+    int argc = tokenize(cenv, argc);
+    for (int i = 0; i < argc; i++) {
+        if (token_type(cenv, i) == TOKEN_INT) {
+            printf("token %d: %d\n", i, tokenarg);
+        } else if (token_type(cenv, i) == TOKEN_STRING) {
+            printf("token %d: %s\n", i, tokenstr);
+        } else if (token_type(cenv, i) == TOKEN_IDENTIFIER) {
+            printf("token %d: %s\n", i, tokenstr);
+        }
+    }
+
+    cenv->closeinput();
+    cenv->closeoutput();
+
+    return 0;
+}
+```
+
+**token.c** (already included)
+
+**token.h** (already included)
+
+To compile and run the compiler, use the following commands:
+
+```bash
+gforth -o gforth opencode.c main.c
+gforth -o gforth tests/test1.out
+```
+
+This will create a `gforth` executable in the `tests` directory, which can be run using:
+
+```bash
+./gforth tests/test1.out
+```
+
+This will compile and run the `tests/test1.in` file, which should generate the expected output.

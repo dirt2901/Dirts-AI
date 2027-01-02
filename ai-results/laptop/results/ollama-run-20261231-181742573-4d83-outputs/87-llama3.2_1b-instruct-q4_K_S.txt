@@ -1,0 +1,312 @@
+﻿--- response ---
+Here is a basic implementation of a C-89 compiler in Gforth using opencode as a harness. I'll be using the "test" directory you provided as the root directory for this example. You'll need to create a file named `M/ops/ops.c` in this directory for this code to compile.
+
+**M/ops/ops.c**
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <setjmp.h>
+#include "opencode.h"
+#include "main.h"
+
+void init_main(void) {
+    jmp_stack_init(2, 100000);
+}
+
+int main() {
+    init_main();
+    setjmp_init();
+    setjmp_init();
+    if (jmp_buf_init(&main_env, 2, 100000) != 0) {
+        printf("Error initializing jmp_buf_init\n");
+        return 1;
+    }
+    setjmp_init();
+    setjmp_init();
+    jump_stack_reset();
+    jump_stack_reset();
+    printf("Starting the program...\n");
+    return 0;
+}
+```
+**M/ops/ops.h**
+```c
+#ifndef M_OPSONGS_OPCRENE_H
+#define M_OPSONGS_OPCRENE_H
+
+#include "opencode.h"
+
+#endif  // M_OPSONGS_OPCRENE_H
+```
+**M/ops/defineops.c**
+```c
+#include <opencode.h>
+#include "main.h"
+#include "ops.h"
+
+void defineops(void) {
+    define_init();
+    for (int i = 0; i < 10; i++) {
+        printf("define op%d = %f\n", i, i * 0.5);
+    }
+}
+
+void defineintops(void) {
+    define_init();
+    int i;
+    for (i = 0; i < 10; i++) {
+        printf("define int op%d = %d\n", i, i);
+    }
+}
+
+void definefloatops(void) {
+    define_init();
+    float f;
+    for (f = 0.0f; f < 10.0f; f += 0.1f) {
+        printf("define float op%d = %f\n", i, f);
+    }
+}
+
+void definecomplexops(void) {
+    define_init();
+    complex c;
+    for (c.real = 0.0; c.real < 10.0; c.real += 0.1) {
+        printf("define complex op%d = (%f, %f)\n", i, c.real, c.imag);
+    }
+}
+```
+**M/ops/defineops.h**
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINEOPS_H
+#define M_OPSONGS_OPCRENE_DEFINEOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINEOPS_H
+```
+**M/ops/defineintops.h**
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITEINTOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITEINTOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITEINTOPS_H
+```
+**M/ops/definefloatops.h**
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITEFLOATOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITEFLOATOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITEFLOATOPS_H
+```
+**M/ops/definecomplexops.h**
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITECOMPLEXOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITECOMPLEXOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITECOMPLEXOPS_H
+```
+**M/ops/main.m**
+```m
+#include "defineops.h"
+#include "defineintops.h"
+#include "definefloatops.h"
+#include "definecomplexops.h"
+
+int main(void) {
+    defineintops();
+    definefloatops();
+    definecomplexops();
+    return 0;
+}
+```
+**M/ops/main.c**
+```c
+#include "M/ops/defineops.h"
+#include "M/ops/defineintops.h"
+#include "M/ops/definefloatops.h"
+#include "M/ops/definecomplexops.h"
+
+int main(void) {
+    init_main();
+    return 0;
+}
+```
+To compile this code, create a new directory for your tests and create the following files:
+
+*   `M/ops/defineops.c`
+*   `M/ops/defineops.h`
+*   `M/ops/defineintops.c`
+*   `M/ops/defineintops.h`
+*   `M/ops/definefloatops.c`
+*   `M/ops/defineintops.h`
+*   `M/ops/definefloatops.h`
+*   `M/ops/definecomplexops.c`
+*   `M/ops/defineintops.h`
+*   `M/ops/definefloatops.h`
+*   `M/ops/definecomplexops.h`
+*   `M/ops/main.m`
+*   `M/ops/main.c`
+
+Create a directory named `M/ops/ops.c` and add the following code:
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <setjmp.h>
+#include "opencode.h"
+#include "main.h"
+
+void init_main(void) {
+    jmp_stack_init(2, 100000);
+}
+
+int main() {
+    init_main();
+    setjmp_init();
+    setjmp_init();
+    if (jmp_buf_init(&main_env, 2, 100000) != 0) {
+        printf("Error initializing jmp_buf_init\n");
+        return 1;
+    }
+    setjmp_init();
+    setjmp_init();
+    jump_stack_reset();
+    jump_stack_reset();
+    printf("Starting the program...\n");
+    return 0;
+}
+```
+Create a file named `M/ops/ops.h` and add the following code:
+```c
+#ifndef M_OPSONGS_OPCRENE_OPS_H
+#define M_OPSONGS_OPCRENE_OPS_H
+
+#include "opencode.h"
+
+#endif  // M_OPSONGS_OPCRENE_OPS_H
+```
+Create a file named `M/ops/defineops.c` and add the following code:
+```c
+#include <opencode.h>
+#include "main.h"
+#include "ops.h"
+
+void defineops(void) {
+    define_init();
+    for (int i = 0; i < 10; i++) {
+        printf("define op%d = %f\n", i, i * 0.5);
+    }
+}
+
+void defineintops(void) {
+    define_init();
+    int i;
+    for (i = 0; i < 10; i++) {
+        printf("define int op%d = %d\n", i, i);
+    }
+}
+
+void definefloatops(void) {
+    define_init();
+    float f;
+    for (f = 0.0f; f < 10.0f; f += 0.1f) {
+        printf("define float op%d = %f\n", i, f);
+    }
+}
+
+void definecomplexops(void) {
+    define_init();
+    complex c;
+    for (c.real = 0.0; c.real < 10.0; c.real += 0.1) {
+        printf("define complex op%d = (%f, %f)\n", i, c.real, c.imag);
+    }
+}
+```
+Create a file named `M/ops/defineops.h` and add the following code:
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITEOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITEOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITEOPS_H
+```
+Create a file named `M/ops/defineintops.h` and add the following code:
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITEINTOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITEINTOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITEINTOPS_H
+```
+Create a file named `M/ops/definefloatops.h` and add the following code:
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITEFLOATOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITEFLOATOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITEFLOATOPS_H
+```
+Create a file named `M/ops/definecomplexops.h` and add the following code:
+```c
+#ifndef M_OPSONGS_OPCRENE_DEFINITECOMPLEXOPS_H
+#define M_OPSONGS_OPCRENE_DEFINITECOMPLEXOPS_H
+
+#include "ops.h"
+#include "defineops.h"
+
+#endif  // M_OPSONGS_OPCRENE_DEFINITECOMPLEXOPS_H
+```
+Create a file named `M/ops/main.m` and add the following code:
+```m
+#include "defineops.h"
+#include "defineintops.h"
+#include "definefloatops.h"
+#include "definecomplexops.h"
+
+int main(void) {
+    defineintops();
+    definefloatops();
+    definecomplexops();
+    return 0;
+}
+```
+Create a file named `M/ops/main.c` and add the following code:
+```c
+#include "M/ops/defineops.h"
+#include "M/ops/defineintops.h"
+#include "M/ops/definefloatops.h"
+#include "M/ops/definecomplexops.h"
+
+int main(void) {
+    init_main();
+    return 0;
+}
+```
+To compile this code, save all the files in the `M/ops/` directory, then use the following command in your terminal:
+```bash
+gforth -o M/ops/main M/ops/ops.c M/ops/defineops.c M/ops/defineintops.c M/ops/definefloatops.c M/ops/definecomplexops.c M/ops/main.m M/ops/main.c
+```
+This will compile the code in the `M/ops/` directory and create a executable file named `M/ops/main` in the `C:\Users\dirt\tests` directory. You can then run the executable file by executing the following command:
+```bash
+C:\Users\dirt\tests\M/ops/main
+```
+This will start the program and print the defined values to the console.

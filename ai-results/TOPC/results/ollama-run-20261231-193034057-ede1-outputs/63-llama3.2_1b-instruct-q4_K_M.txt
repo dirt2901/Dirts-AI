@@ -1,0 +1,101 @@
+﻿--- response ---
+Here's a simple implementation of a C89 compiler in Gforth using `opencode` as a harness. 
+
+First, make sure you have the necessary tools installed:
+
+- Gforth (the compiler itself)
+- `opencode` (the harness)
+- A C compiler (e.g., MinGW)
+
+Now, let's create a new directory for our project and create the following files:
+
+1. `test.h`: This is the header file that defines the Gforth code.
+2. `test.i`: This is the input file that contains the Gforth code to be compiled.
+3. `test.m`: This is the output file that contains the compiled code.
+4. `Makefile`: This is the Makefile that tells the compiler how to compile the code.
+
+Here's the code in the files:
+
+**test.h** (in C:/Users/dirt/tests)
+```c
+#ifndef TEST_H
+#define TEST_H
+
+int main() {
+    /* Code to compile */
+    return 0;
+}
+#endif
+```
+
+**test.i** (in C:/Users/dirt/tests)
+```gforth
+define test
+  %Code for test goes here
+  : test ( )
+  % define test procedure
+  0
+  : test ( x y )
+  % define test procedure
+  if x > y
+    1
+  else
+    0
+  enddef
+  : quit
+  quit
+enddef
+```
+
+**test.m** (in C:/Users/dirt/tests)
+```gforth
+: test
+  Gforth test i 1 [quit] ;
+```
+
+**Makefile** (in C:/Users/dirt/tests)
+```makefile
+$(C:/Users/dirt/tests/test.m) : $(C:/Users/dirt/tests/test.i)
+    $(opencode) $(C:/Users/dirt/tests/test.i) -o $(C:/Users/dirt/tests/test.i.o)
+
+$(C:/Users/dirt/tests/test.i.o): test.i.o
+    gforth test.i.o ;
+```
+
+Now, let's compile the code:
+
+1. In the Command Prompt, navigate to C:\Users\dirt\tests.
+2. Run the following command to compile the code:
+```
+gforth -w -o test test.i -o test.i.o
+```
+This will create a binary file `test.i.o` in the same directory.
+
+3. Now, compile the binary file:
+```
+gforth -o test test.i.o
+```
+This will create a binary file `test` in the same directory.
+
+4. Run the compiled binary:
+```
+test
+```
+This will compile and run the code.
+
+As for saving all files, you can use the following command to create a single directory with all files:
+
+```bash
+mkdir tests
+cd tests
+```
+
+And then use the following command to create the directory and all files:
+```bash
+mkdir tests
+cp test.h test.i test.m Makefile ./
+```
+
+This will create a directory `tests` with the necessary files for the compilation process.
+
+Please note that the `Makefile` assumes that the `test.i.o` file is the output of the `test.i` file. If the output of the `test.i` file is not `test.i.o`, you need to adjust the `Makefile` accordingly.

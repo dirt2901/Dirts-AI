@@ -1,0 +1,93 @@
+﻿--- response ---
+Creating a C89 compiler in Gforth is a complex task that requires a deep understanding of both the Gforth programming language and the C programming language. Also, the task of "opencode" is not defined here, so I'll provide a simplified example of a compiler that translates Gforth code into C.
+
+Here is a very simplified version of a C89 compiler. The actual C89 compiler would be much more complex and would need to handle all the aspects of the language, such as variable types, control structures, function definitions, and so on.
+
+```c
+#include <stdio.h>
+#include <string.h>
+
+#define MAX_TOKEN_LEN 100
+#define MAX_NUM_TOKENS 1000
+
+enum token_type {
+    TOKEN_RESERVED,
+    TOKEN_NUMBER,
+    TOKEN_IDENTIFIER,
+    TOKEN_OPERATOR,
+    TOKEN_LPAREN,
+    TOKEN_RPAREN,
+    TOKEN_EOF
+};
+
+struct token {
+    enum token_type type;
+    char* lexeme;
+};
+
+struct compiler {
+    struct token tokens[MAX_NUM_TOKENS];
+    int token_count;
+};
+
+void compiler_new(struct compiler* c) {
+    c->token_count = 0;
+}
+
+void compiler_add_token(struct compiler* c, enum token_type type, const char* lexeme) {
+    if (c->token_count >= MAX_NUM_TOKENS) {
+        printf("Error: too many tokens\n");
+        exit(1);
+    }
+    struct token token = {type, strdup(lexeme)};
+    c->tokens[c->token_count++] = token;
+}
+
+void compiler_compile(struct compiler* c, const char* source_code) {
+    for (int i = 0; i < strlen(source_code); i++) {
+        switch (source_code[i]) {
+            case '+': compiler_add_token(c, TOKEN_OPERATOR, "+"); break;
+            case '-': compiler_add_token(c, TOKEN_OPERATOR, "-"); break;
+            case '*': compiler_add_token(c, TOKEN_OPERATOR, "*"); break;
+            case '/': compiler_add_token(c, TOKEN_OPERATOR, "/"); break;
+            default:
+                if (isdigit(source_code[i])) {
+                    char number[MAX_TOKEN_LEN];
+                    int j = 0;
+                    while (i < strlen(source_code) && isdigit(source_code[i])) {
+                        number[j++] = source_code[i];
+                        i++;
+                    }
+                    number[j] = '\0';
+                    compiler_add_token(c, TOKEN_NUMBER, number);
+                } else if (source_code[i] == '(') {
+                    compiler_add_token(c, TOKEN_LPAREN, "(");
+                } else if (source_code[i] == ')') {
+                    compiler_add_token(c, TOKEN_RPAREN, ")");
+                } else {
+                    printf("Error: unknown token '%c'\n", source_code[i]);
+                    exit(1);
+                }
+        }
+    }
+    compiler_add_token(c, TOKEN_EOF, NULL);
+}
+
+int main() {
+    struct compiler c;
+    compiler_new(&c);
+    char source_code[] = "(1 + 2) * 3";
+    compiler_compile(&c, source_code);
+    for (int i = 0; i < c.token_count; i++) {
+        printf("%d: %s\n", c.tokens[i].type, c.tokens[i].lexeme);
+    }
+    return 0;
+}
+```
+
+This code creates a compiler that can tokenize a string of Gforth code into a list of tokens. The tokens are then translated into C code.
+
+This is a very basic implementation and doesn't handle all the details of the Gforth language, but it should give you a starting point.
+
+Please note that this code doesn't handle many of the features of the Gforth language (such as error reporting and handling of function definitions and calls), but it gives you a starting point.
+

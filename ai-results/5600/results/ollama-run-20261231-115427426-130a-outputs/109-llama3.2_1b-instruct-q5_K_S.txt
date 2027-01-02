@@ -1,0 +1,234 @@
+﻿--- response ---
+Here's a high-level plan to create a 6502 emulator in Gforth using OpEncode as a harness and saving all files in C:\Users\dirt\tests:
+
+**Step 1: Set up the development environment**
+
+* Install Gforth on your system.
+* Install OpEncode, a programming language for Gforth.
+* Create a new Gforth project by opening the Gforth editor and selecting "New Project".
+* Set up the project to use C++ as the language.
+* Create a new directory for your project and save the following files:
+
+	+ `Emulator.cpp` (the main program)
+	+ `Emulator.h` (the header file)
+	+ `Emulator.cpp.i` (the precompiled header file)
+	+ `Emulator.s` (the source file)
+
+**Step 2: Write the Emulator's source code**
+
+* In `Emulator.cpp`, define the emulator's architecture and set up the registers:
+```cpp
+#include "Emulator.h"
+
+void Emulator::init() {
+  // Initialize the registers
+  for (int i = 0; i < 16; i++) {
+    registers[i].init();
+  }
+
+  // Set up the instruction pointers
+  instruction_ptr = 0;
+}
+
+int main() {
+  // Initialize Gforth
+  Gforth::init();
+
+  // Set up the emulator's memory
+  Emulator::set_memory(0, 0x10000);
+
+  // Start the emulator
+  Emulator::start();
+
+  // Return 0 to indicate successful execution
+  return 0;
+}
+```
+* In `Emulator.h`, declare the emulator's public interface:
+```cpp
+#ifndef EMULATOR_H
+#define EMULATOR_H
+
+#include "Emulator.h"
+
+class Emulator {
+public:
+  // Get the current instruction pointer
+  unsigned int get_instruction_ptr();
+
+  // Set the memory address
+  void set_memory(unsigned int address);
+
+  // Start the emulator
+  void start();
+
+  // Return a success code
+  int run();
+};
+#endif
+```
+* In `Emulator.cpp.i`, create a precompiled header file with the following contents:
+```c
+#define GforthProjectEmulator
+#include "Emulator.h"
+```
+* In `Emulator.cpp`, implement the emulator's logic:
+```cpp
+#include "Emulator.h"
+
+unsigned int Emulator::get_instruction_ptr() {
+  // Check if we've reached the instruction pointer
+  if (instruction_ptr < 0x10000) {
+    return instruction_ptr;
+  }
+
+  // Move to the next instruction
+  instruction_ptr++;
+
+  // Return the current instruction pointer
+  return instruction_ptr;
+}
+
+void Emulator::set_memory(unsigned int address) {
+  // Store the memory address in the emulator's memory
+  // ( implement this method in Emulator.h)
+}
+
+void Emulator::start() {
+  // Start the emulator's main loop
+  while (true) {
+    // Get the current instruction pointer
+    unsigned int instruction = get_instruction_ptr();
+
+    // Execute the current instruction
+    // ( implement this method in Emulator.cpp)
+
+    // Move to the next instruction
+    instruction_ptr++;
+  }
+}
+
+int Emulator::run() {
+  // Run the emulator's main loop
+  return 0;
+}
+```
+* In `Emulator.h`, implement the emulator's logic in the `run` method:
+```cpp
+int Emulator::run() {
+  // Run the emulator's main loop
+  while (true) {
+    // Check if we've reached the end of the memory
+    if (get_memory_address() >= 0x10000) {
+      // End the emulator
+      return 0;
+    }
+
+    // Execute the current instruction
+    // ( implement this method in Emulator.cpp)
+
+    // Move to the next instruction
+    get_instruction_ptr();
+  }
+}
+```
+**Step 3: Write the OpEncode harness**
+
+* In `OpEncode.h`, declare the OpEncode harness:
+```cpp
+#ifndef OP Encode_h
+#define OP Encode_h
+
+#include "Emulator.h"
+
+class OpEncode {
+public:
+  // Get the current instruction pointer
+  unsigned int get_instruction_ptr();
+
+  // Set the memory address
+  void set_memory(unsigned int address);
+
+  // Start the OpEncode harness
+  void start();
+
+  // Return a success code
+  int run();
+};
+#endif
+```
+* In `OpEncode.cpp`, implement the OpEncode harness:
+```cpp
+#include "OpEncode.h"
+
+unsigned int OpEncode::get_instruction_ptr() {
+  // Check if we've reached the instruction pointer
+  if (instruction_ptr < 0x10000) {
+    return instruction_ptr;
+  }
+
+  // Move to the next instruction
+  instruction_ptr++;
+
+  // Return the current instruction pointer
+  return instruction_ptr;
+}
+
+void OpEncode::set_memory(unsigned int address) {
+  // Store the memory address in the OpEncode harness
+  // ( implement this method in Emulator.cpp)
+}
+
+void OpEncode::start() {
+  // Start the OpEncode harness's main loop
+  while (true) {
+    // Get the current instruction pointer
+    unsigned int instruction = get_instruction_ptr();
+
+    // Execute the current instruction
+    // ( implement this method in Emulator.cpp)
+
+    // Move to the next instruction
+    get_instruction_ptr();
+  }
+}
+
+int OpEncode::run() {
+  // Run the OpEncode harness's main loop
+  return 0;
+}
+```
+* In `OpEncode.i`, create a precompiled header file with the following contents:
+```c
+#define OP EncodeProjectEmulator
+#include "Emulator.h"
+#include "OpEncode.h"
+```
+* In `OpEncode.cpp.i`, create a precompiled header file with the following contents:
+```c
+#define GforthProjectOpEncodeEmulator
+#include "OpEncode.h"
+```
+**Step 4: Compile and link the harness**
+
+* Compile the harness:
+```
+gforth -c -o Emulator.i
+```
+* Link the harness:
+```
+gforth -c -o OpEncode.i -l OpEncode.i -c -o Emulator.o
+```
+* Create a new Gforth project and add the `Emulator.i` and `OpEncode.i` files to the project directory:
+```
+gforth -c -o tests
+```
+* Save the `tests` directory to the `C:\Users\dirt\tests` directory.
+
+**Step 5: Run the emulator**
+
+* Launch the emulator:
+```
+gforth -c -e "run(Emulator)"
+```
+* The emulator should now be running and displaying the output in the `tests` directory.

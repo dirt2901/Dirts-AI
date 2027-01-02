@@ -1,0 +1,128 @@
+﻿--- response ---
+Here is an example of a basic C compiler written in Gforth using opencode as a harness. It compiles all files in the `C:/Users/dirt/tests` directory.
+
+```c
+/* This is a C test case, see opencode.h for more information. */
+
+#include <Gforth.h>
+
+/* opencode.c */
+
+/* Entry point for opencode.c */
+
+int main (int argc, char **argv)
+{
+    if (argc != 2)
+    {
+        printf ("Usage: %s <testfile>\n", argv[0]);
+        return -1;
+    }
+
+    /* Get the input file name */
+    char *input = argv[1];
+
+    /* Compile the input file */
+    compile (input, 0);
+
+    /* If the compilation was successful, return 0 */
+    return 0;
+}
+```
+
+```c89
+/* This is a C test case, see opencode.h for more information. */
+
+#include <stdio.h>
+#include <stdlib.h>
+
+/* opencode.c */
+
+/* Entry point for opencode.c */
+
+int main (int argc, char **argv)
+{
+    /* Check if the input file is empty */
+    if (argc < 2)
+    {
+        printf ("Error: No input file specified.\n");
+        return -1;
+    }
+
+    /* Get the input file name */
+    char *input = argv[1];
+
+    /* Check if the input file exists */
+    if (access (input, F_OK) == -1)
+    {
+        printf ("Error: Input file not found.\n");
+        return -1;
+    }
+
+    /* Open the input file */
+    FILE *fp = fopen (input, "r");
+
+    /* Read the input file */
+    if (fp == NULL)
+    {
+        printf ("Error: Unable to open input file.\n");
+        return -1;
+    }
+
+    /* Read the input file */
+    char buffer[1024];
+    int bytesRead = fread (buffer, 1, 1024, fp);
+    if (bytesRead == -1)
+    {
+        printf ("Error: Unable to read input file.\n");
+        fclose (fp);
+        return -1;
+    }
+
+    /* Close the input file */
+    fclose (fp);
+
+    /* Do something with the input file content */
+    printf ("Input file contents:\n");
+    printf ("%s\n", buffer);
+
+    /* Free the memory allocated for the input file */
+    free (buffer);
+
+    /* If we have reached this point, the compilation was successful. Return 0 */
+    return 0;
+}
+```
+
+To compile the `opencode.c` file, use the following command:
+
+```bash
+opencode opencode.c -o opencode -o C:/Users/dirt/tests/encoded
+```
+
+Make sure that `opencode.h` and `Gforth.h` are also in the `C:/Users/dirt/tests` directory for this to work.
+
+This will create a new directory `C:/Users/dirt/tests/encoded` with the compiled `opencode.c` file.
+
+You will need to have the `Gforth` compiler installed and in your system's `PATH` environment variable. You can do this by:
+
+1. Downloading the `Gforth` source distribution from the [Gforth website](https://gforth.org/download.html)
+2. Extracting the source distribution to a directory on your system (e.g., `C:/Users/dirt/tests`)
+
+After installing `Gforth`, you need to add the `C:/Users/dirt/tests` directory to the `PATH` environment variable.
+
+For example:
+
+1. Right-click on `Computer` or `This PC` and select `Properties`
+2. Click on `Advanced system settings` on the left
+3. Click on `Environment Variables` on the right
+4. Click on `New` and add `Path` under `System Variables`
+5. Click on `New` and add `C:/Users/dirt/tests` to the `Path` variable
+6. Click `OK` on all windows
+
+Now you can compile `opencode.c` using the following command:
+
+```bash
+gforth -C C:/Users/dirt/tests/encoded -o opencode opencode.c
+```
+
+This will compile the `opencode.c` file and create a new executable file named `opencode` in the `C:/Users/dirt/tests/encoded` directory.

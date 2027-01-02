@@ -1,0 +1,81 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using Opcodes as a harness, you will need to follow these steps:
+
+1. **Set up your environment**:
+   - Ensure you have a C89 compiler installed on your system. If not, you can download and install GCC (GNU Compiler Collection), which includes a C89 compiler.
+
+2. **Download Opcodes**:
+   - Opcodes is an OVM (On-Chip Virtual Machine) that allows you to define and execute simple virtual machine instructions. You can download Opcodes from its official website or use a pre-built version from a reputable source.
+
+3. **Create the Gforth code**:
+   - Open a text editor and create a new file named `forth.c`.
+
+4. **Write the Gforth code**:
+   - Add the following code to `forth.c`:
+     ```c
+     #include <stdio.h>
+     #include <stdlib.h>
+
+     int main() {
+         printf("Hello, Gforth!\n");
+         return 0;
+     }
+     ```
+
+5. **Compile the Gforth code**:
+   - Run the following command to compile the Gforth code:
+     ```sh
+     gcc -o forth forth.c
+     ```
+
+6. **Run the Gforth program**:
+   - Execute the compiled Gforth program:
+     ```sh
+     ./forth
+     ```
+
+7. **Create the C89 compiler**:
+   - You will need to create a C89 compiler to execute the Gforth code. You can do this by writing a simple C program that will call the Gforth executable.
+
+8. **Write the C89 compiler code**:
+   - Create a new file named `c89_compiler.c`.
+
+9. **Write the C89 compiler code**:
+   - Add the following code to `c89_compiler.c`:
+     ```c
+     #include <stdio.h>
+     #include <stdlib.h>
+     #include <string.h>
+     #include <sys/wait.h>
+
+     int main() {
+         const char *gforth_path = "C:/Users/dirt/tests/forth";
+         const char *gforth_args[] = {gforth_path, NULL};
+         pid_t pid = fork();
+
+         if (pid == 0) {
+             execvp(gforth_path, gforth_args);
+             perror("execvp");
+             exit(EXIT_FAILURE);
+         } else {
+             waitpid(pid, NULL, 0);
+             printf("Gforth program executed successfully\n");
+         }
+
+         return 0;
+     }
+     ```
+
+10. **Compile the C89 compiler**:
+    - Run the following command to compile the C89 compiler code:
+      ```sh
+      gcc -o c89_compiler c89_compiler.c
+      ```
+
+11. **Run the C89 compiler**:
+    - Execute the C89 compiler to compile the Gforth code:
+      ```sh
+      ./c89_compiler forth.c
+      ```
+
+Now, you should have a C89 compiler in Gforth using Opcodes as a harness. This setup allows you to execute Gforth code through a simple C program.

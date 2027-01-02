@@ -1,0 +1,133 @@
+﻿--- response ---
+Here's a step-by-step plan to create a 6502 emulator in Gforth using OC++ as the harness and saving all files in C:\Users\dirt\tests:
+
+**Step 1: Create a new Gforth project**
+
+* Open Gforth and select "Create a new Gforth project" or use the "Create" menu.
+* Choose "Small" as the project type and click "Next".
+* Select "C" as the target platform and "C" as the language (e.g., C, C++), and click "Next".
+* Choose "Save as" and select "C:\Users\dirt\tests" as the save location. Give the project a name, for example, "6502Emulator".
+* Click "Save" to create the project.
+
+**Step 2: Set up the OC++ harness**
+
+* Create a new OC++ project by selecting "Create a new OC++ project" or using the "Create" menu.
+* Choose "Small" as the project type and click "Next".
+* Select "C" as the target platform and "C" as the language (e.g., C, C++), and click "Next".
+* Choose "Save as" and select "C:\Users\dirt\tests" as the save location. Give the project a name, for example, "OCProject".
+* Click "Save" to create the OC++ project.
+
+**Step 3: Write the 6502 emulator**
+
+* Create a new file in the OC++ project directory called "6502Emulator.vcl" (assuming the OC++ project name is "OCProject").
+* In this file, write the following code:
+```oc++
+module OCProject.6502Emulator (
+  "6502 Emulator Source"
+);
+
+  "6502 Emulator Source"
+  package "OCProject.6502Emulator";
+
+  struct Emulator {
+    private " Emulator Variables" this;
+
+    " Emulator Variables"
+    var "program counter"
+    proc programCounter() result int;
+
+    " Emulator Variables"
+    var "opcode registers"
+    proc opcodes() result list [20];
+
+    " Emulator Variables"
+    var "memory map"
+    proc memoryMap() result list [8000];
+
+    " Emulator Variables"
+    proc reset() result void;
+  };
+
+  " Emulator Variables"
+  procedure Emulator::reset() {
+    programCounter := 0;
+    opcodes := []list[]();
+    memoryMap := []list[]();
+  };
+
+  " Emulator Variables"
+  procedure Emulator::programCounter() result int {
+    if programCounter >= 4096 then
+      programCounter := 0;
+    end if;
+    return programCounter;
+  };
+
+  " Emulator Variables"
+  procedure Emulator::opcodes() result list {
+    var i, j;
+    list := new list [20];
+    for i := 0 to 19 do
+      list[i] := i + 1;
+    end for;
+    return list;
+  };
+
+  " Emulator Variables"
+  procedure Emulator::memoryMap() result list {
+    var i, j;
+    list := new list [8000];
+    for i := 0 to 7777 do
+      for j := 0 to 7 do
+        list[i] := j;
+      end for;
+    end for;
+    return list;
+  };
+
+end OCProject.6502Emulator;
+
+procedure Emulator::main() {
+  // Initialize the emulator
+  reset();
+
+  while True do
+    // Get the opcode from the memory
+    opcodes := opcodes();
+
+    // Read the program counter from the opcode
+    programCounter := programCounter();
+
+    // Execute the program counter
+    do {
+      if opcodes[programCounter].val = 1 then
+        // Increment the program counter
+        programCounter := programCounter() + 1;
+      else if opcodes[programCounter].val = 2 then
+        // Decrement the program counter
+        programCounter := programCounter() - 1;
+      else if opcodes[programCounter].val = 3 then
+        // Jump to the next instruction
+        programCounter := programCounter() + 1;
+      else
+        // Increment the program counter
+        programCounter := programCounter() + 1;
+      end if;
+    } while programCounter < 4097;
+  end while;
+}
+```
+**Step 4: Compile and link the 6502 emulator**
+
+* Compile the OC++ project using the "Gforth" compiler: `gforth OCProject.6502Emulator.vcl -o OCProject.6502Emulator.exe`.
+* Link the compiled executable using the "Gforth" linker: `gforth -o OCProject.6502Emulator.exe OCProject.6502Emulator.exe`.
+
+**Step 5: Run the 6502 emulator**
+
+* Run the 6502 emulator by executing the linked executable, e.g., `OCProject.6502Emulator.exe`.
+
+**Step 6: Test the 6502 emulator**
+
+* Write a test program using the Gforth language to test the 6502 emulator. The test program should demonstrate basic functionality, such as incrementing the program counter, executing opcodes, and jumping to the next instruction.
+
+This plan should give you a good starting point for creating a 6502 emulator in Gforth using OC++ as the harness. Good luck with your project!

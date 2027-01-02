@@ -1,0 +1,80 @@
+﻿--- response ---
+Creating a C89 compiler in Gforth using `opencode` as a harness involves several steps. Below is a detailed guide on how to do it:
+
+1. **Install Gforth**: Ensure that you have Gforth installed on your system. You can download it from the official Gforth website or use the package manager on your operating system.
+
+2. **Set up the environment**: Make sure that the Gforth interpreter is in your system's PATH.
+
+3. **Write the C89 compiler code**: You will need to write a Gforth program that uses `opencode` to compile C89 source files. Below is a basic example of what the code might look like:
+
+```forth
+: compile-c89 ( filename )
+    " gcc -o $1 $1.c -o $2 " run
+    quit ;
+```
+
+4. **Create a harness**: You will also need to create a harness program that uses `compile-c89` to compile C89 source files. Below is a simple example of what the harness might look like:
+
+```forth
+: main ( )
+    " tests " dir make
+    " ./tests " dir cd
+    " compile-c89" source
+    " tests" dir cd
+    " ./tests" dir cd
+    " " dir cd
+    " quit ;
+```
+
+5. **Compile and run the harness**: Save the harness program in a file, for example, `compile-c89-harness.fs`. Then, compile the harness program and run it.
+
+Here is a complete example of what the code might look like:
+
+**tests/compile-c89-harness.fs**
+
+```forth
+: compile-c89 ( filename )
+    " gcc -o $1 $1.c -o $2 " run
+    quit ;
+
+: main ( )
+    " tests " dir make
+    " ./tests " dir cd
+    " compile-c89" source
+    " tests" dir cd
+    " ./tests" dir cd
+    " " dir cd
+    " quit ;
+```
+
+**tests/compile-c89.c**
+
+```c
+#include <stdio.h>
+
+void compile_c89(char *filename) {
+    printf("Compiling %s...\n", filename);
+    // Use gcc to compile the C89 source file
+    system("gcc -o $1 $1.c -o $2");
+}
+
+int main() {
+    compile_c89("tests/example.c");
+    return 0;
+}
+```
+
+**To compile and run the harness**:
+
+1. Save the `compile-c89-harness.fs` and `compile-c89.c` files in the `tests` directory.
+2. Open a terminal and navigate to the `tests` directory.
+3. Compile the harness program:
+   ```sh
+   gforth compile-c89-harness.fs
+   ```
+4. Run the harness program:
+   ```sh
+   ./compile-c89-harness
+   ```
+
+This will compile the `example.c` file in the `tests` directory and run it, using the Gforth compiler. You can modify the `compile_c89` function in the `compile-c89-harness.fs` file to compile different C89 source files.

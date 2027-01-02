@@ -1,0 +1,128 @@
+﻿--- response ---
+ Sure, here's a plan for creating a 6502 emulator using GForth and OpenCode in C:\Users\dirt\tests as the harness. 
+
+1. Set up GForth and OpenCode as required.
+
+2. Create a directory for the emulator in C:\Users\dirt\tests and copy the necessary files into this new directory.
+
+3. Open GForth in a terminal or command prompt.
+
+4. Inside the GForth directory, create a new project by typing "proj :" followed by the desired name.
+
+5. Inside the new project, create a new module named "emu".
+
+6. Inside the "emu" module, add a variable named "cpu_status" to represent the current state of the CPU.
+
+7. Inside the "cpu_status" variable, create a sub-variable named "cycles" to represent the number of cycles the CPU has run.
+
+8. Inside the "cycles" sub-variable, create another sub-variable named "registers" to represent the registers of the CPU.
+
+9. Inside the registers sub-variable, create three variables named "a", "b", and "c" to represent the current values of the registers.
+
+10. Inside the "cpu_status" variable, create another sub-variable named "memory" to represent the memory contents of the CPU.
+
+11. Inside the memory sub-variable, create three variables named "memory[0]", "memory[1]", and "memory[2]" to represent the first 3 memory locations.
+
+12. Write the following GForth code inside the "emu" module:
+
+    ```
+    :cpu_status
+    CPU_STATUS :int
+    CPU_STATUS = 0
+    
+    :cycles
+    CYCLES :int
+    CYCLES = 0
+    
+    :registers
+    REGISTERS :int[]
+    REGISTERS = [0, 0, 0]
+    
+    :memory
+    MEMORY :int[]
+    MEMORY = [0, 0, 0]
+    
+    MODULE :emu
+    MODULE = {
+        "cpu_status": CPU_STATUS,
+        "cycles": CYCLES,
+        "registers": REGISTERS,
+        "memory": MEMORY
+    }
+    ```
+
+13. Save the GForth code and compile it with GForth using the following command:
+
+    ```
+    gforth -o emulator.gfr -i emulator.gfr.gfr -p
+    ```
+
+14. Inside the emulator.gfr directory, copy the "emu.gfr" harness file to C:\Users\dirt\tests.
+
+15. Now, edit the "emu.gfr" file and replace the GForth code with the following C code:
+
+    ```
+    #include "emu.h"
+    
+    int main() {
+        CPU_STATUS cpu_status = 0;
+        CYCLES cycles = 0;
+        REGISTERS registers = {0, 0, 0};
+        MEMORY memory = {0, 0, 0};
+        
+        while (true) {
+            cycles++;
+            if (cycles == 1) {
+                // Read the CPU status
+                cout << "Cycles: " << cpu_status << endl;
+                
+                // Read the memory contents
+                cout << "Registers: ";
+                for (int i = 0; i < 4; i++) {
+                    cout << registers[i] << " ";
+                }
+                cout << endl;
+                
+                // Read the memory contents again to update the registers
+                registers = memory;
+            }
+            
+            // Update the registers with the CPU status and memory contents
+            registers.a = cpu_status;
+            registers.b = registers.c;
+            registers.c = memory.memory[0];
+            registers.d = memory.memory[1];
+            registers.e = memory.memory[2];
+            
+            // Print the updated registers
+            cout << "Registers: ";
+            for (int i = 0; i < 4; i++) {
+                cout << registers[i] << " ";
+            }
+            cout << endl;
+            
+            // Check if we have reached the end of the memory contents
+            if (memory.memory.size() == 3) {
+                // Update the CPU status and memory contents
+                cpu_status = 1;
+                memory = registers;
+                registers = {0, 0, 0};
+            }
+            
+            // Wait for 5 cycles (500 cycles) to simulate operations
+            sleep(500);
+        }
+    }
+    ```
+
+16. Save the C code inside the "emu" module and compile it with GForth using the following command:
+
+    ```
+    gforth -o emulator.c -i emulator.gfr.gfr -p
+    ```
+
+17. Double-check that the emulator.c file is located in C:\Users\dirt\tests\emu and the emulator.gfr.gfr file is located in C:\Users\dirt\tests\emu\emu.gfr.
+
+18. The emulator should now be available in C:\Users\dirt\tests\emu.
+
+19. To save the emulator in another location, save the emulator.c and emulator.gfr.gfr files to C:\Users\dirt\tests\emu and replace the "C:\Users\dirt\tests\emu\emu.gfr.gfr" in the emulator.gfr.gfr file with the desired location.

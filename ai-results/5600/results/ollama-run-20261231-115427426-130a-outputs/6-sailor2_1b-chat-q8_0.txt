@@ -1,0 +1,122 @@
+﻿--- response ---
+### Plan to Build a 6502 Emulator Using Opencode in Gforth
+
+**Objective**: Create a custom emulator for a 6502 processor using Gforth's opencode harness, preserving files in the specified `C:\Users\dirt\tests` directory.
+
+**Project Structure**:
+- **Project Folder**: `6502Emulator.gforth`
+- **Dependencies**: `opencode`, `gcc`, `ld`, `gcc-boost`, `gfortran`, `CMake`, etc.
+
+**Step-by-Step Guide**:
+
+#### 1. **Setup Environment**
+```groovy
+// 6502Emulator.gforth.yaml
+file "tests/"
+```
+
+**Environment Configuration:**
+```groovy
+class DefaultConfig
+  {
+    // Configuration
+    'files': CMakeLists.txt.main.build
+    'target': '6502Emulator'
+    'gfortran': 'gfortran'
+    'opencode': 'opencode'
+    'gcc': 'gcc-boost'
+    'ld': 'ld'
+    'cpp': 'gcc-boost/Include'
+    'cpp': 'gcc-boost/ObjC'
+    'include': CMakeLists.txt.main.include
+}
+```
+
+**Create CMakeLists.txt**:
+```cmake
+CMakeLists.txt
+```groovy
+
+# Set the compiler and linker
+set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_TARGET "6502Emulator")
+set(CMAKE_CXX_FLAGS "-Wextra=full")
+
+# Include the dependencies
+add_executable(6502Emulator gfortran opencode.cmake.o opencode.o)
+
+# Linking
+set(CMAKE_CXX_LINKER_FLAGS "-o 6502Emulator 6502Emulator.gfortran -lopencode -lgcc -lcmake -lcpp -o 6502Emulator 6502Emulator.gfortran")
+
+# Build the executable
+target_link_libraries(6502Emulator 6502Emulator.gfortran 6502Emulator)
+```
+
+**Configure Opencode:**
+```groovy
+// opencode.cmake
+package opencode
+
+// Example: Load the project from a local directory
+import "opencode/CMakeLists.txt"
+
+opencode.CMAKE_CXX_TARGET = "6502Emulator"
+opencode.CMAKE_CXX_FLAGS = "-Wextra=full"
+opencode.CMAKE_CXX_LINKER_FLAGS = "-o $CMAKE_CXX_TARGET 6502Emulator.cmake $CMAKE_CXX_FLAGS -L$CMAKE_CXX_LIBRARIES -lopencode -lcmake -lcpp"
+```
+
+**Build the Project**:
+```groovy
+build 6502Emulator
+```
+
+**2. **Setting Up the Gforth Setup** (Optional but Recommended)**
+```groovy
+setup Gfortran
+set Gfortran
+```
+
+**3. **Configuration for gfortran**:
+```groovy
+set Gfortran "gfortran"
+```
+
+**4. **Compile and Link**:
+```groovy
+gcc -o 6502Emulator 6502Emulator.gfortran
+ld -o 6502Emulator 6502Emulator.gfortran -static -lopencode 6502Emulator.gfortran -lcmake 6502Emulator.gfortran -lcpp 6502Emulator.gfortran
+```
+
+**5. **Running the Emulator**:
+```groovy
+$ gfortran 6502Emulator.gfortran
+$ opencode 6502Emulator.gfortran
+```
+
+**6. **Optional: Save Files to Local Directory**:
+Create a backup of your project to prevent accidental corruption:
+```groovy
+# Backup directory
+mkdir C:\Users\dirt\tests\backup
+
+# Move projects
+cp 6502Emulator.gforth 6502Emulator.gfortran
+
+# Save backup files
+gfortran 6502Emulator.gfortran -w backup/6502Emulator.gfortran -o 6502Emulator.gfortran
+gfortran 6502Emulator.gfortran -o 6502Emulator.gfortran -w backup/6502Emulator.gfortran -o 6502Emulator
+```
+
+**7. **Run Backups**:
+```groovy
+set Gfortran "gfortran"
+setup Gfortran
+gfortran 6502Emulator.gfortran -w backup/6502Emulator.gfortran
+```
+
+**8. **Verify and Deploy**:
+- Ensure that the emulator runs correctly, verifying memory usage, and debugging paths.
+- Update Gforth for its compatibility with the new emulator and opencode setup.
+
+**Conclusion**:
+By following these steps, you'll develop a comprehensive 6502 emulator in Gforth using opencode, saving all files in the specified `C:\Users\dirt\tests` directory. This ensures seamless development, portability, and security by maintaining your original code. Good luck with your project!

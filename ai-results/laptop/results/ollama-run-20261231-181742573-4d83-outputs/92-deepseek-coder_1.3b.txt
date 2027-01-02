@@ -1,0 +1,71 @@
+﻿--- response ---
+Creating a C89 compiler in GForth using opencode as a harness and saving all files in a specified directory is a complex task. Here's a basic outline of how you might accomplish this:
+
+1. **Define your instruction set**: GForth is a low-level language, and it doesn't have a garbage collector. You need to define your own instruction set to handle memory management. You can use a switch statement to handle your instructions.
+
+2. **Parse the source code**: GForth uses a very primitive language model. You need to parse the source code to understand what it means. You can use the `scanf` function to read source code.
+
+3. **Generate the intermediate code**: Once you understand the source code, you need to generate the intermediate code. This is where the GForth interpreter comes in. You can use the `sprintf` function to generate the intermediate code.
+
+4. **Generate the machine code**: After you have generated the intermediate code, you need to translate it into machine code. This is where the assembler comes in. You can use the `assembler` function to generate the machine code.
+
+5. **Run the code**: Finally, you can use the GForth runtime to execute the machine code.
+
+Unfortunately, this is a complex task that requires a good understanding of the GForth language and compiler design. It's not straightforward and may not be practical. It's also important to note that this task is not designed for a beginner. 
+
+You can start by creating a simple GForth interpreter and then work on adding more features to it. You can use the following as a starting point:
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+#define MAX_SOURCE_LENGTH 1024
+#define MAX_INSTRUCTIONS 1024
+
+enum instruction_type {
+    INSTRUCTION_NONE,
+    INSTRUCTION_PRINT,
+    INSTRUCTION_READ,
+};
+
+struct instruction {
+    enum instruction_type type;
+    char source[MAX_SOURCE_LENGTH];
+    int source_length;
+    int line;
+};
+
+int main() {
+    struct instruction instructions[MAX_INSTRUCTIONS];
+    int instruction_count = 0;
+    char source[MAX_SOURCE_LENGTH];
+    int line = 1;
+
+    while (1) {
+        printf("> ");
+        fgets(source, MAX_SOURCE_LENGTH, stdin);
+        if (source[0] == '\n') {
+            line++;
+            continue;
+        }
+        if (source[strlen(source) - 1] == '\n') {
+            source[strlen(source) - 1] = '\0';
+        }
+        struct instruction instruction;
+        instruction.type = INSTRUCTION_NONE;
+        instruction.line = line;
+        if (sscanf(source, "%s", instruction.source) == 1) {
+            instruction.source_length = strlen(instruction.source);
+            instructions[instruction_count++] = instruction;
+        } else {
+            printf("Unknown instruction at line %d: %s\n", line, source);
+        }
+    }
+}
+```
+
+This code reads source code line by line and parses it into instructions. It doesn't handle all possible source code, but it should give you a starting point.
+
+Please note that this is a very basic version of a compiler and doesn't include many features you'd expect in a full compiler, such as error handling, symbol table, and memory management.
+

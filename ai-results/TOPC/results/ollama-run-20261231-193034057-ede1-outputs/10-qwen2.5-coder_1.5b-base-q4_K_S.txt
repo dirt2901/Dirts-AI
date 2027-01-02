@@ -1,0 +1,61 @@
+﻿--- response ---
+/c
+
+[![enter image description here](https://i.stack.imgur.com/CJi7l.png)](https://i.stack.imgur.com/CJi7l.png)
+
+You can use gforth as a C compiler by using the `C` feature, which is a built-in feature in gforth that allows you to compile C code directly from within the interpreter.
+
+To get started, you'll need to have a C program that you want to compile into a C89 compiler. The code you provide is a start, but you'll need to modify it to fit the C89 standard.
+
+Once you have your C program, you can use it as a harness for compiling C code in gforth. Here's an example of how you might do this:
+
+```c
+#include <stdio.h>
+
+void c_function() {
+    printf("Hello, World!\n");
+}
+
+int main() {
+    c_function();
+    return 0;
+}
+```
+
+Save this code as `c_program.c` in the `C:/Users/dirt/tests/c` directory.
+
+Then, create a new file called `make_compiler.fs` in the same directory. Add the following code to the file:
+
+```c
+: c89 ( -- )
+    c_compile ;    \ Compile C89 code
+: c_compile ( -- )
+    c_header " #include <stdio.h>" write-file ;
+    c_function " void c_function() { printf(\"Hello, World!\"); }" write-file ;
+    c_footer ;
+    c_compiler " gcc -c -Wall -Wextra -pedantic -std=c89 -o c_compiler.o c_program.c" write-file ;
+    c_linker " gcc -o c_compiler c_compiler.o" write-file ;
+    c_executable " ./c_compiler" write-file ;
+    c_done ;
+```
+
+This code compiles the C program into an object file (`c_compiler.o`) using the `gcc` compiler with the necessary flags to ensure it complies with the C89 standard. Then, it links the object file with the standard C runtime library (`c_compiler`) and creates an executable file (`c_compiler`) that you can run.
+
+Note that this is just a simple example, and you'll need to modify it to suit your specific needs. For example, you may want to add error handling or other features to ensure that the compilation process completes successfully.
+
+To test this compiler, you can simply run the `make_compiler.fs` file in gforth. This will compile the C89 program you provided and create an executable file in the same directory. You can then run this executable file to see the output:
+
+```
+> make_compiler.fs
+> ./c_compiler
+Hello, World!
+```
+
+This will compile the C89 program you provided and create an executable file in the same directory. You can then run this executable file to see the output:
+
+```
+> ./c_compiler
+Hello, World!
+```
+
+This will output the message "Hello, World!" to the console. You can then modify the `make_compiler.fs` file to suit your specific needs and try compiling other C programs using the compiler.

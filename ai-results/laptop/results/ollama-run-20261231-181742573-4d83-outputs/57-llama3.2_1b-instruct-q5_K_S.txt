@@ -1,0 +1,143 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using `opencode` as a harness and saving all files in `C:/Users/dirt/tests`, you'll need to follow these steps. I'll guide you through it step by step.
+
+**Step 1: Set up a new Gforth project**
+
+1. Open `Gforth` and create a new project. Choose "Project" > "New Project" and select "Standard".
+2. Name your project (e.g., `gforth_test`). Choose a location and a language (C89 in this case).
+
+**Step 2: Create a new source file**
+
+1. Create a new file called `opencode.c` (or any other name you prefer) in the `tests` directory. This will be the entry point of your compiler.
+
+**Step 3: Write the `opencode.c` file**
+
+```c
+#include <gforth.h>
+
+// Define the opencode function
+int opencode(StkElem *st, Opcode *o, int arg1, int arg2) {
+    // Your opencode implementation goes here
+    // For this example, we'll just print the arguments
+    printf("opencode called with arg1 = %d, arg2 = %d\n", arg1, arg2);
+    return 0;
+}
+```
+
+This is a simple example of how you might implement the `opencode` function. In a real compiler, you'd need to handle more complex operations, error checking, and so on.
+
+**Step 4: Create a `main` function**
+
+```c
+int main() {
+    // Call the opencode function
+    int result = opencode(stkElem, op, 0, 0);
+    
+    // Check the result
+    if (result != 0) {
+        // Handle the error
+        printf("Error in opencode!\n");
+        return 1;
+    }
+    
+    // Return a success code
+    return 0;
+}
+```
+
+This `main` function calls the `opencode` function and handles any potential errors.
+
+**Step 5: Compile and link the code**
+
+1. Compile the `opencode.c` file:
+```bash
+gforth -c opencode.c
+```
+
+2. Link the compiled code:
+```bash
+gforth -ltests -o tests-opencode tests-opencode.c
+```
+
+**Step 6: Create an `opencode.h` header file**
+
+```h
+// opencode.h
+#ifndef OPENCODE_H
+#define OPENCODE_H
+
+int opencode(StkElem *st, Opcode *o, int arg1, int arg2);
+
+#endif  // OPENCODE_H
+```
+
+This header file will define the `opencode` function and make it available for use in other parts of the compiler.
+
+**Step 7: Create a `tests-opencode.h` header file**
+
+```h
+// tests-opencode.h
+#ifndef TESTS_OPENCODE_H
+#define TESTS_OPENCODE_H
+
+extern int opencode(StkElem *st, Opcode *o, int arg1, int arg2);
+
+#endif  // TESTS_OPENCODE_H
+```
+
+This header file will make the `opencode` function available for use in other files.
+
+**Step 8: Create a `tests-opencode.c` source file**
+
+```c
+#include <opencode.h>
+#include <stdio.h>
+
+int main() {
+    // Call the opencode function
+    int result = opencode(stkElem, op, 0, 0);
+    
+    // Check the result
+    if (result != 0) {
+        printf("Error in opencode!\n");
+        return 1;
+    }
+    
+    // Return a success code
+    return 0;
+}
+```
+
+This source file includes the `opencode.h` and `tests-opencode.h` header files and calls the `opencode` function.
+
+**Step 9: Create a `.gforth` file**
+
+```gforth
+; Define the opencode program
+ (: opencode program
+
+; Define the main entry point
+ program opencode;
+
+; Implement the opencode function
+ opencode( : stkElem, : op, : arg1, : arg2) do. ;
+  printf("opencode called with arg1 = %d, arg2 = %d\n", arg1, arg2);
+  return. ;
+
+end program
+;
+```
+
+This `.gforth` file defines the `opencode` program, which is the entry point of your compiler.
+
+**Step 10: Compile and run the compiler**
+
+1. Save all the files.
+2. Run `gforth` and choose "New Project" and select "Standard".
+3. Choose the `tests` directory as the project location.
+4. Save the `opencode.c` file in the `tests` directory.
+5. Compile the `opencode.c` file: `gforth -c opencode.c`
+6. Link the compiled code: `gforth -ltests -o tests-opencode tests-opencode.c`
+7. Run the resulting `tests-opencode` program: `gforth tests-opencode`
+
+This should compile and run your `opencode` program, printing the arguments to the console.

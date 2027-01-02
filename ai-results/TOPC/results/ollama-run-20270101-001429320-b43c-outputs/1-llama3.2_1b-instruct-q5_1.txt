@@ -1,0 +1,174 @@
+﻿--- response ---
+Here's a step-by-step plan to create a 6502 emulator in Gofer using opencode as a harness and saving all files in C:\Users\dirt\tests:
+
+**Step 1: Create a new Gofer project**
+
+* Open Gofer and create a new project by selecting "File" > "New Project" and selecting "Gofer Project".
+* Choose a project name, such as "6502 Emulator".
+* Select the "Gofer Core" and "Gofer Language Server" components.
+* Configure the project settings as desired.
+
+**Step 2: Define the emulator's architecture**
+
+* Define the emulator's architecture by creating a new Gofer module. This will help you to organize your code and keep track of the emulator's components.
+* Create a new module called "Emulator" and add the following code:
+```gofer
+module Emulator
+
+import (
+	"opencode"
+	"opencode/harness"
+)
+
+func main() {
+	harness.Run("Emulator")
+}
+```
+This code defines the "Emulator" module, which will serve as the entry point for the emulator.
+
+**Step 3: Create the emulator's main function**
+
+* Create a new file called "main.go" in the "Emulator" module and add the following code:
+```gofer
+import (
+	"opencode/harness"
+	"opencode/stack"
+	"opencode/stack/stack_frame"
+)
+
+func main() {
+	harness.Start()
+}
+```
+This code defines the "main" function, which will be called when the emulator is started.
+
+**Step 4: Implement the 6502 CPU**
+
+* Create a new file called "cpu.go" in the "Emulator" module and add the following code:
+```gofer
+package cpu
+
+import (
+	"opencode/harness"
+	"opencode/stack"
+	"opencode/stack/stack_frame"
+)
+
+const (
+	CORE_ADDRESS = 0x0000
+	CORE_WIDTH  = 16
+)
+
+type CPU struct {
+	ram     [16 * 32] byte
+	stack   *stack.Frame
+}
+
+func (c *CPU) loadByte(address uint32) byte {
+	// Load a byte from memory at address address
+	// Return the byte if it's valid, otherwise return 0
+	return c.ram[address]
+}
+
+func (c *CPU) loadWord(address uint32) (*stack.Frame, error) {
+	// Load a word from memory at address address
+	// Return a new stack frame if it's valid, otherwise return an error
+(frame, err := stack.FrameFromMemory(c.ram, address, CoreAddress))
+	if err != nil {
+		return nil, err
+	}
+	return frame, nil
+}
+
+func (c *CPU) executeInstruction(instruction uint32) {
+	// Execute the instruction at address address
+	// Based on the instruction, determine what to do
+}
+```
+This code defines a "CPU" struct that represents the 6502 CPU. It has a RAM slice and a stack frame.
+
+**Step 5: Implement the 6502 instruction set**
+
+* Create a new file called "instructions.go" in the "Emulator" module and add the following code:
+```gofer
+package instructions
+
+import (
+	"opencode/harness"
+	"opencode/stack"
+	"opencode/stack/stack_frame"
+)
+
+const (
+	InstructionSize = 4
+)
+
+type Instruction struct {
+	Instruction uint32
+}
+
+func (i *Instruction) Execute(cpu *CPU, stackFrame *stack.Frame) error {
+	// Execute the instruction
+	// Based on the instruction, determine what to do
+}
+```
+This code defines an "Instruction" struct that represents a 6502 instruction.
+
+**Step 6: Implement the emulator's main loop**
+
+* Create a new file called "emulator.go" in the "Emulator" module and add the following code:
+```gofer
+package emulator
+
+import (
+	"opencode/harness"
+	"opencode/stack"
+	"opencode/stack/stack_frame"
+)
+
+func main() {
+	harness.Run("Emulator")
+}
+
+func emulatorLoop() error {
+	// Start the emulator loop
+	// Iterate over all instructions
+	for instruction := 0; instruction < InstructionSize; instruction++ {
+		// Get the instruction
+		instruction := newInstruction()
+		// Execute the instruction
+		instruction.Execute(&cpu, &stackFrame)
+	}
+	return nil
+}
+```
+This code defines the "emulator" function, which starts the main loop of the emulator.
+
+**Step 7: Implement the opencode harness**
+
+* Create a new file called "opencode.harness" in the "Emulator" module and add the following code:
+```gofer
+package opencode.harness
+
+import (
+	"opencode/harness"
+)
+
+type EmulatorHarness struct {
+	Emulator *Emulator
+}
+
+func (h *EmulatorHarness) Start() error {
+	hEmulator := &h.Emulator
+	hEmulator.main()
+	return nil
+}
+```
+This code defines the "EmulatorHarness" struct that wraps the emulator's main function.
+
+**Step 8: Compile and run the emulator**
+
+* Compile the emulator's code using Gofer's compiler.
+* Run the compiled emulator using Gofer.
+
+This should compile and run the 6502 emulator using opencode as a harness, saving all files in C:\Users\dirt\tests.

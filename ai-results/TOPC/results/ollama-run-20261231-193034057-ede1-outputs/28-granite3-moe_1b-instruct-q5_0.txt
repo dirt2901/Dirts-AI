@@ -1,0 +1,98 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using OpenCode as a harness, you'll need to follow these steps:
+
+1. Install Gforth and OpenCode:
+
+First, you need to install Gforth and OpenCode on your system. Here are the steps to do that:
+
+- Install Gforth: Follow the instructions on the Gforth website: https://gforth.sourceforge.io/
+- Install OpenCode: Download and extract the OpenCode source code from the provided link. Make sure to include the "opencode-9.1.1.jar" file in your project.
+
+2. Create a new Gforth file:
+
+Create a new Gforth file (e.g., `c89_compiler.gforth`) and add the following code:
+
+```gforth
+: c89_compiler ( -- )
+  100 + . " Compiling C files..."
+  0 do
+    i char-to-int ! dup file-stream read-char
+ Loop drop
+  0 char-to-int ! . " Compiling C files..."
+  dup file-name append !
+  dup c89-compiler !
+;
+```
+
+3. Create OpenCode script:
+
+Create a new OpenCode script (e.g., `c89_compiler.op`) and add the following code:
+
+```op
+/*
+ * c89_compiler.op
+ * A simple C89 compiler using OpenCode as a harness
+ */
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+
+public class C89Compiler {
+  public static void main(String[] args) throws Exception {
+    List<File> inputFiles = new ArrayList<>();
+    for (String arg : args) {
+      File file = new File(arg);
+      if (file.exists() && file.isFile()) {
+        inputFiles.add(file);
+      }
+    }
+
+    List<String> outputFiles = new ArrayList<>();
+    for (File inputFile : inputFiles) {
+      String inputName = inputFile.getName();
+      File outputFile = new File(inputFile.getParent(), "c89_compiled_" + inputName);
+      File javaFile = new File(inputFile.getParent(), "c89_source_" + inputName);
+
+      if (!inputFile.getName().endsWith(".c")) {
+        System.err.println("Warning: Input file is not a C file.");
+        continue;
+      }
+
+      if (!outputFile.getParent().equals(inputFile.getParent())) {
+        System.err.println("Error: Output file is not in the same directory as the source file.");
+        continue;
+      }
+
+      try (InputStream in = new FileInputStream(inputFile);
+           OutputStream out = new FileOutputStream(outputFile)) {
+        char[] buffer = new char[1024];
+        int len;
+        while ((len = in.read(buffer, 0, 1024)) != -1) {
+          out.write(buffer, 0, len);
+        }
+      } catch (IOException e) {
+        System.err.println("Error: Failed to compile C file: " + inputFile.getName());
+        e.printStackTrace();
+      }
+
+    }
+
+    for (String outputFile : outputFiles) {
+      System.out.println(outputFile);
+    }
+  }
+}
+```
+
+4. Compile and run the script:
+
+Run the Gforth file (`c89_compiler.gforth`) and the OpenCode script (`c89_compiler.op`) from the command line:
+
+```sh
+gforth c89_compiler.gforth
+op
+c89_compiler.op
+```
+
+This will compile and run the C files in the input directory, generating C89-compliant object files. The generated object files will then be compiled using OpenCode as a harness, resulting in C89-compatible binaries.

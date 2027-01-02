@@ -1,0 +1,129 @@
+﻿--- response ---
+I do not have the capability to create a c program using c89 or any other programming language. However, here's a general outline of how a c89 compiler could be written using opencode as a harness and save all files in c:/users/dirt/tests:
+
+1. Start by creating a directory "c:/users/dirt/tests" and creating a file "c89.h" in that directory containing the following code:
+
+```c
+#define _CRT_SECURE_NO_WARNINGS
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#include "opencode.h"
+
+#define MAX_BUFFER 2048
+
+int main() {
+    char buffer[MAX_BUFFER];
+    int i, j, num_lines;
+    char line[MAX_BUFFER];
+    FILE *file;
+    if ((file = fopen("input.txt", "r")) == NULL) {
+        fprintf(stderr, "error: cannot open file\n");
+        exit(1);
+    }
+    num_lines = 0;
+    while (fgets(line, MAX_BUFFER, file) != NULL) {
+        num_lines++;
+        for (i = 0; line[i] != '\0'; i++) {
+            if (line[i] == '(' || line[i] == ')' || line[i] == '{' || line[i] == '}' || line[i] == '[' || line[i] == ']' || line[i] == ',' || line[i] == '.' || line[i] == ':' || line[i] == ';' || line[i] == ',' || line[i] == ':' || line[i] == ':' || line[i] == ';') {
+                buffer[num_lines - 1] = line[i];
+            }
+            else {
+                buffer[num_lines] = line[i];
+            }
+        }
+    }
+    fclose(file);
+    if (num_lines == 0) {
+        fprintf(stderr, "error: no lines found\n");
+        exit(1);
+    }
+    printf("lines: %d\n", num_lines);
+    return 0;
+}
+```
+
+in this code, we define two global variables: `MAX_BUFFER` and `num_lines`. We also define a `main` function, which opens the input file `input.txt`, reads each line and checks for the presence of parentheses, brackets, commas, colons, semicolons, and semicolons. If a character is a parentheses, bracket, comma, colon, semicolon, or semicolon, we append it to a buffer at the end of the file. Finally, we calculate the number of lines in the file and print a message to the console.
+
+2. Now, we need to create a `harness` file. This file should contain instructions for the `c89` harness to run your `main` function. Here's an example of a basic harness file:
+
+```c
+#include <stdio.h>
+#include "opencode.h"
+
+void main(int argc, char *argv[]) {
+    harness_begin("input.txt");
+    printf("lines: %d\n", read_lines());
+    harness_end();
+}
+```
+
+in this harness file, we define `harness_begin` and `harness_end`, which are the start and end of the harness. We also define a function `main` and call it as usual.
+
+3. Now, we need to create a `harness_main` function. This function should pass the harness arguments to the `main` function as well as any other arguments that may be needed for the harness to work properly. Here's an example of a basic harness main function:
+
+```c
+int main(int argc, char *argv[]) {
+    harness_main(argc, argv);
+}
+```
+
+in this main function, we define `harness_main` and pass the `argc` and `argv` as arguments to `main`.
+
+4. Next, we need to create a `harness_start` function. This function should pass all harness arguments to the `main` function. Here's an example of a basic harness start function:
+
+```c
+void harness_start(int argc, char *argv[]) {
+    main(argc, argv);
+}
+```
+
+in this start function, we define `harness_start` and pass `argc` and `argv` as arguments to `main`.
+
+5. Now, we need to create a `harness_end` function. This function should call `harness_end_all` and `harness_finish` in the harness. Here's an example of a basic harness end function:
+
+```c
+void harness_end(void) {
+    harness_end_all();
+    harness_finish();
+}
+```
+
+in this end function, we define `harness_end` and `harness_finish` and call them as usual.
+
+6. Now, we need to create a `harness_finish` function. This function should perform any necessary cleanup after the harness has completed. Here's an example of a basic harness finish function:
+
+```c
+void harness_finish(void) {
+    fclose(fh);
+    free(buffer);
+    printf("all done!\n");
+}
+```
+
+in this finish function, we define `harness_finish` and call it as usual.
+
+7. Finally, we need to create a `harness_main` function. This function should pass the harness arguments to the `main` function. Here's an example of a basic harness main function:
+
+```c
+int main(int argc, char *argv[]) {
+    harness_main(argc, argv);
+}
+```
+
+in this main function, we define `harness_main` and pass the `argc` and `argv` as arguments to `main`.
+
+8. Finally, we need to create a `harness_finish_all` function. This function is called after the harness has completed. Here's an example of a basic harness finish_all function:
+
+```c
+void harness_finish_all(void) {
+    free(buffer);
+}
+```
+
+in this finish_all function, we define `harness_finish_all` and call it as usual.
+
+now, you should be able to use the `opencode.h` harness and compile your c89 code.

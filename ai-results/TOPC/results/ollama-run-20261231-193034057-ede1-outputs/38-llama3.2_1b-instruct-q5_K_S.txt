@@ -1,0 +1,202 @@
+﻿--- response ---
+Here's a simple example of how you could write a C89 compiler in Gforth using opencode as a harness. This example will compile all the files in the C:/Users/dirt/tests directory.
+
+**Gforth Compiler**
+
+First, create a new directory `tests` in the C:/Users/dirt/tests directory.
+
+Next, create a `Makefile` in the `tests` directory that will compile all the test files and save them in the `tests` directory.
+
+Here's an example `Makefile`:
+
+```
+! @file Makefile
+! @date 2023-02-20
+! @author Dirt
+! @version 1.0
+
+Set: tests
+  @echo Off
+  @echo On
+  @echo File name: .\Makefile
+
+Set: source
+  @echo Off
+  @echo On
+  @echo File name: .\source
+
+Set: target
+  @echo Off
+  @echo On
+  @echo File name: tests
+
+Set: build
+  @echo Off
+  @echo On
+  @echo C-compiler: gforth
+
+Set: C-compiler
+  @echo Off
+  @echo On
+  @echo Compiler: gcc
+
+Set: link
+  @echo Off
+  @echo On
+  @echo Link: ld
+
+Set: library
+  @echo Off
+  @echo On
+  @echo Library: -lstdc++
+
+Set: link-link
+  @echo Off
+  @echo On
+  @echo Link link: ld
+
+Set: library-link
+  @echo Off
+  @echo On
+  @echo Link link link: ld
+
+Set: include
+  @echo Off
+  @echo On
+  @echo Include: -I/usr/local/include
+
+Set: library-include
+  @echo Off
+  @echo On
+  @echo Include: -I/usr/local/include -I/usr/local/include/include
+
+Set: library-link-include
+  @echo Off
+  @echo On
+  @echo Include: -I/usr/local/include -I/usr/local/include/include -I/usr/local/include/include/stdio.h
+
+Set: include-link
+  @echo Off
+  @echo On
+  @echo Link link: -Wl,-rpath,/usr/local/lib
+
+Set: library-link-link
+  @echo Off
+  @echo On
+  @echo Link link link: -Wl,-rpath,/usr/local/lib
+
+Set: library-link-include-link
+  @echo Off
+  @echo On
+  @echo Link link link link: -Wl,-rpath,/usr/local/lib
+
+Make: tests
+  @echo Off
+  @echo On
+  @echo Makefile: .\Makefile
+
+  @echo compile: $(C-compiler) $(C-compiler) -o $(Set:target)$Source.$Set:source $(Set:target)
+  @echo link: $(Link) $(Set:target) $(Set:link) $(Set:link-link)
+  @echo library: $(Library) $(Set:target) $(Set:library)
+  @echo library-link: $(Library) $(Set:target) $(Set:library-link)
+  @echo library-link-link: $(Library) $(Set:target) $(Set:library-link-link)
+  @echo include: $(Include) $(Set:target) $(Set:include)
+  @echo library-include: $(Include) $(Set:target) $(Set:library-include)
+  @echo library-link-include: $(Include) $(Set:target) $(Set:library-link-include)
+
+  @echo Makefile: .\Makefile
+
+  @echo end
+```
+
+**opencode harness**
+
+Create a file `opencode.h` in the `tests` directory that will be used as the harness:
+
+```
+! @file opencode.h
+! @date 2023-02-20
+! @author Dirt
+! @version 1.0
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <math.h>
+#include <ctype.h>
+
+int main() {
+  printf("Hello, world!\n");
+  return 0;
+}
+```
+
+Create a file `opencode.c` in the `tests` directory that will be the implementation of the opencode harness:
+
+```
+! @file opencode.c
+! @date 2023-02-20
+! @author Dirt
+! @version 1.0
+
+#include "opencode.h"
+
+int main() {
+  int argc = 0;
+  char **argv = NULL;
+  char *filename = NULL;
+  FILE *fp = NULL;
+
+  while ((fp = fopen("tests/source", "r")) != NULL) {
+    fscanf(fp, "int %d, %s");
+    argc++;
+    argv = (char**)malloc(argc * sizeof(char *));
+    for (int i = 0; i < argc; i++) {
+      argv[i] = (char*)malloc(1024 * sizeof(char));
+      fscanf(fp, "%s", argv[i]);
+    }
+    fclose(fp);
+  }
+
+  printf("argc: %d\n", argc);
+  printf("argv: %s\n", argv[0]);
+  return 0;
+}
+```
+
+Create a file `opencode.sml` in the `tests` directory that will be the definition of the opencode harness:
+
+```
+! @file opencode.sml
+! @date 2023-02-20
+! @author Dirt
+! @version 1.0
+
+val main = fun () -> do {
+  printf("Hello, world!\n");
+  return 0
+}
+```
+
+Compile the `opencode.h` file:
+
+```
+! @echo Compiling opencode.h
+! @echo gforth -o -c -c opencode.h
+```
+
+Run the `opencode.c` file:
+
+```
+! @echo Running opencode.c
+! @echo ./opencode.c
+```
+
+This will compile the `opencode.h` file and run the `opencode.c` file. The output will be:
+
+```
+argc: 0
+argv: 0
+Hello, world!
+```

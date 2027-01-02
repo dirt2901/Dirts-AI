@@ -1,0 +1,79 @@
+﻿--- response ---
+Here's a high-level plan to create a 6502 emulator in Gforth using OCPE as a harness, saving all files in C:\Users\dirt\tests:
+
+**Step 1: Set up the Gforth environment**
+
+* Install Gforth and select the "C" language kit.
+* Create a new Gforth project and choose the "C" language kit.
+* Define the path to the C:\Users\dirt\tests directory.
+
+**Step 2: Design the emulator architecture**
+
+* Define a new module for the emulator, e.g. `6502Emulator.gforth`.
+* Create a new object for the emulator, e.g. `Emulator.gforth`.
+* Define the object's methods, e.g. `getInstructionAddress`, `getInstruction`, `decodeInstruction`.
+* Create a new state machine for the emulator, e.g. `EmulatorState.gforth`.
+* Define the state machine's methods, e.g. `enterState`, `exitState`.
+
+**Step 3: Implement the emulator architecture**
+
+* In the `Emulator.gforth`, define a `main` procedure that initializes the emulator, sets up the state machine, and enters the main loop.
+* Use OCPE to write the `main` procedure:
+```gforth
+main : ( ) ;
+  set path to "C:\Users\dirt\tests" ;
+  make object emu "6502 Emulator" ;
+  make object state "Emulator State" ;
+  enter state ;
+  loop until exit ;
+  exit state ;
+```
+* In the `EmulatorState.gforth`, define the `enterState` procedure that initializes the emulator and state machine.
+* In the `Emulator.gforth`, define the `exitState` procedure that saves the current state and exits the emulator.
+
+**Step 4: Implement the instruction decoding**
+
+* In the `EmulatorState.gforth`, define the `decodeInstruction` procedure that decodes the current instruction.
+* Use OCPE to write the `decodeInstruction` procedure:
+```gforth
+decodeInstruction : ( instruction ) ;
+  case instruction of ;
+    "LDA" "STA" ;
+    "STA" "LDA" ;
+    "LDX" "LDY" ;
+    "INC" "DEC" ;
+    "JMP" "JMP" ;
+  endcase ;
+```
+* In the `Emulator.gforth`, define the `decodeInstruction` procedure that decodes the current instruction.
+
+**Step 5: Save and load the emulator**
+
+* In the `EmulatorState.gforth`, define the `saveState` procedure that saves the current state.
+* In the `EmulatorState.gforth`, define the `loadState` procedure that loads the saved state.
+
+**Step 6: Use OCPE to create a test program**
+
+* Create a new test program that uses the emulator:
+```gforth
+test : ( ) ;
+  set path to "C:\Users\dirt\tests" ;
+  make object emu "6502 Emulator" ;
+  run emu ;
+```
+* Compile the test program using the `forth` command:
+```bash
+forth -o test.forth test.gforth
+```
+* Run the test program using the `forth` command:
+```bash
+forth test.forth
+```
+This should launch the emulator and display a test program that prints the ASCII value of each character.
+
+**Step 7: Test and debug the emulator**
+
+* Use Gforth's built-in tools to test and debug the emulator, e.g. `gforth -debug test.gforth` to enable debugging.
+* Use Gforth's built-in tools to analyze the emulator's output, e.g. `gforth -analyze test.gforth` to display the emulator's output in a readable format.
+
+This is a high-level plan, and you may need to modify it to fit your specific requirements. Additionally, you will need to implement the necessary code in the `Emulator.gforth` and `EmulatorState.gforth` modules.

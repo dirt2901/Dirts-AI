@@ -1,0 +1,113 @@
+﻿--- response ---
+1. Open a new folder in your development environment.
+
+2. Create a new directory for your project, and give it a meaningful name (e.g., "6502-emulator-gforth").
+
+3. Navigate to the directory where you saved your C code.
+
+4. Create a new empty C file called "main.c".
+
+5. Add the following lines to the top of the file:
+
+   ```c
+   #include <stdio.h>
+   #include <stdlib.h>
+
+   #include "disasm.h"
+   #include "cpu.h"
+
+   int main()
+   {
+       cpu_t cpu;
+       cpu_init(&cpu);
+       cpu_start(&cpu);
+       cpu_run(&cpu);
+       cpu_stop(&cpu);
+
+       printf("program completed successfully.\n");
+       return 0;
+   }
+   ```
+
+6. Save the file and close it.
+
+7. In the directory where you saved the "main.c" file, create a new empty C file called "disasm.c".
+
+8. Add the following lines to the top of the file:
+
+   ```c
+   #include "disasm.h"
+
+   int disassemble(uint8_t *opcode, int opcount, int *disasm)
+   {
+       disasm[0] = 0x00; // 0x00 is null character
+       disasm[1] = 0xFF;
+       disasm[2] = ':';
+       disasm[3] = ' ';
+       disasm[4] = ' ';
+       disasm[5] = 0x00; // 0x00 is null character
+       disasm[6] = ' ';
+       disasm[7] = 0x00;
+
+       int index = 0;
+       for (int I = 0; I < opcount; i++) {
+           if (opcode[i] == 0xE9) {
+               disasm[index] = 'A';
+               index++;
+           } else if (opcode[i] == 0xEE) {
+               disasm[index] = 'E';
+               index++;
+           } else if (opcode[i] == 0xF7) {
+               disasm[index] = 'F';
+               index++;
+           } else {
+               disasm[index] = opcode[i];
+               index++;
+           }
+       }
+
+       return 1;
+   }
+   ```
+
+9. Save the file and close it.
+
+10. Open a new terminal or command prompt and navigate to the directory where you saved your project.
+
+11. In the terminal, enter the following command to compile the "main.c" and "disasm.c" files into object files:
+
+   ```bash
+   gcc -Wall -o main main.c disasm.c
+   ```
+
+12. If you get an error saying the .c file is not found, make sure the file is in the right directory and try again.
+
+13. In the terminal, enter the following command to link the compiled object files:
+
+   ```bash
+   gcc -o main main.o disasm.o
+   ```
+
+14. Run the program, and the 6502 emulator should be running.
+
+15. To save the emulator to disk, modify the main.c file as follows:
+
+   ```c
+   #include "disasm.h"
+
+   int main()
+   {
+       cpu_t cpu;
+       cpu_init(&cpu);
+       cpu_start(&cpu);
+       cpu_run(&cpu);
+       cpu_stop(&cpu);
+
+       printf("program completed successfully.\n");
+       return 0;
+   }
+   ```
+
+   And save it as "main.c" and run the program again.
+
+   Note: this is just a basic implementation of the emulator, and there are many other ways to optimize and improve its performance.

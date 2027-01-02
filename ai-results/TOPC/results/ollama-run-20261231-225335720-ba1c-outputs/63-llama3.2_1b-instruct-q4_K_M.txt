@@ -1,0 +1,298 @@
+﻿--- response ---
+Here's an example of a simple C89 compiler in Gforth using opencode as a harness. This example includes the standard library, string library, and file I/O functions.
+
+First, create a new directory called "tests" and add the following files to it:
+
+`tests/c89_compiler.gforth`
+
+```forth
+% Code for Gforth compiler
+% This is the main Gforth code file
+% File: c89_compiler.gforth
+
+% Copyright (c) 2023, [Your Name]
+% All rights reserved.
+%
+% This file is distributed under the terms of the GNU General
+% Public License and the BSD License.
+
+% Main entry point for the compiler
+proc main {
+  % Get the source file name from the command line arguments
+  % (optional) - no option to specify the source file name
+  local source_name, source_file;
+  source_name := system("find . -name *.gforth -type f");
+  if not (system(source_name) = 0) {
+    error "Error compiling source file: " ~string(system(source_name, 4)).
+  }
+  source_file := source_name;
+
+  % Open the source file
+  local input_file;
+  input_file := "src/" ~source_file ~".gforth";
+
+  % Create an opencode harness
+  opencode {
+    % Create the output file
+    local output_file;
+    output_file := "build/" ~source_file ~".o";
+
+    % Create the source file
+    local command;
+    command := "gforth -c " ~input_file ~" -o " ~output_file ~"";
+
+    % Run the build command
+    if not (system(command) = 0) {
+      error "Error compiling source file: " ~string(system(command, 4)).
+    }
+
+    % Clean up
+    command := "gforth -c " ~input_file ~" -o";
+    if not (system(command) = 0) {
+      error "Error cleaning up: " ~string(system(command, 4)).
+    }
+  }
+}
+
+proc main_head {
+  % Get the source file name from the command line arguments
+  % (optional) - no option to specify the source file name
+  local source_name, source_file;
+  source_name := system("find . -name *.gforth -type f");
+  if not (system(source_name) = 0) {
+    error "Error compiling source file: " ~string(system(source_name, 4)).
+  }
+  source_file := source_name;
+
+  % Create an opencode harness
+  opencode {
+    % Create the output file
+    local output_file;
+    output_file := "build/" ~source_file ~".o";
+
+    % Create the source file
+    local command;
+    command := "gforth -c " ~input_file ~" -o " ~output_file ~"";
+
+    % Run the build command
+    if not (system(command) = 0) {
+      error "Error compiling source file: " ~string(system(command, 4)).
+    }
+  }
+}
+
+proc main_tbody {
+  % Get the source file name from the command line arguments
+  % (optional) - no option to specify the source file name
+  local source_name, source_file;
+  source_name := system("find . -name *.gforth -type f");
+  if not (system(source_name) = 0) {
+    error "Error compiling source file: " ~string(system(source_name, 4)).
+
+  }
+  source_file := source_name;
+
+  % Create an opencode harness
+  opencode {
+    % Create the output file
+    local output_file;
+    output_file := "build/" ~source_file ~".o";
+
+    % Create the source file
+    local command;
+    command := "gforth -b " ~input_file ~" -o " ~output_file ~"";
+
+    % Run the build command
+    if not (system(command) = 0) {
+      error "Error compiling source file: " ~string(system(command, 4)).
+    }
+  }
+}
+
+main_head;
+main_tbody;
+```
+
+Next, create a new directory called "src" and add the following files to it:
+
+`src/c89_compiler.cpp`
+
+```cpp
+// C89 compiler
+
+#include <iostream>
+#include <string>
+#include <fstream>
+
+// Gforth main entry point
+extern "C" int main(int argc, char** argv) {
+  // Get the source file name from the command line arguments
+  std::string source_file_name;
+  for (int i = 1; i < argc; i++) {
+    if (argv[i].find("--") == 0) {
+      break;
+    }
+    source_file_name = argv[i];
+  }
+
+  // Create an opencode harness
+  std::string output_file_name;
+  opencode {
+    // Create the output file
+    std::string command = "gforth -c " + source_file_name + " -o " + output_file_name + "";
+
+    // Run the build command
+    if (std::filesystem::exists(output_file_name)) {
+      std::cout << "Error: Output file already exists: " << output_file_name << std::endl;
+      return 1;
+    }
+
+    // Run the build command
+    std::cout << "Compiling source file: " << source_file_name << std::endl;
+    std::cout << "Building " << output_file_name << std::endl;
+    std::cout << command << std::endl;
+
+    // Run the build command
+    int result = std::filesystem::system(command);
+    if (result != 0) {
+      std::cout << "Error: " << command << std::endl;
+      return result;
+    }
+  }
+
+  // Clean up
+  std::cout << "Cleaning up: " << output_file_name << std::endl;
+
+  // Run the clean command
+  std::cout << command << std::endl;
+
+  // Run the clean command
+  int result = std::filesystem::system(command);
+  if (result != 0) {
+    std::cout << "Error: " << command << std::endl;
+    return result;
+  }
+
+  return 0;
+}
+```
+
+Next, create a new directory called "tests" and add the following files to it:
+
+`tests/c89_compiler_test.gforth`
+
+```forth
+% Code for Gforth compiler tests
+
+% Copyright (c) 2023, [Your Name]
+% All rights reserved.
+
+% Main entry point for the test
+proc main {
+  % Get the source file name from the command line arguments
+  % (optional) - no option to specify the source file name
+  local source_name, source_file;
+  source_name := system("find . -name *.gforth -type f");
+  if not (system(source_name) = 0) {
+    error "Error compiling source file: " ~string(system(source_name, 4)).
+
+  }
+  source_file := source_name;
+
+  % Create an opencode harness
+  opencode {
+    % Create the output file
+    local output_file;
+    output_file := "build/" ~source_file ~".o";
+
+    % Create the source file
+    local command;
+    command := "gforth -b " ~input_file~ " -o " ~output_file~ ";
+
+    % Run the build command
+    if not (std::filesystem::exists(output_file)) {
+      std::cout << "Error: Output file does not exist: " << output_file << std::endl;
+      return 1;
+    }
+
+    % Run the clean command
+    command := "gforth -b " ~input_file~ " -o";
+    if not (std::filesystem::exists(output_file)) {
+      std::cout << "Error: Output file does not exist: " << output_file << std::endl;
+      return 1;
+    }
+
+    % Run the clean command
+    std::cout << command << std::endl;
+
+    % Run the clean command
+    int result = std::filesystem::system(command);
+    if (result != 0) {
+      std::cout << "Error: " << command << std::endl;
+      return result;
+    }
+  }
+
+  % Test the build command
+  command := "gforth -b " ~input_file~ " -o " ~output_file~ "";
+
+  % Run the build command
+  int result = std::filesystem::system(command);
+  if (result != 0) {
+    std::cout << "Error: " << command << std::endl;
+    return result;
+  }
+
+  return 0;
+}
+```
+
+Create a new file called `main.cpp` in the "tests" directory with the following code:
+
+```cpp
+// Test the c89 compiler
+
+#include <iostream>
+#include <fstream>
+#include <string>
+
+int main(int argc, char** argv) {
+  // Create an opencode harness
+  opencode {
+    // Create the output file
+    std::string command = "gforth -b " + std::filesystem::path(argv[1]).filename().string() + " -o " + std::filesystem::path(argv[1]).filename().string() + ".o";
+
+    // Run the build command
+    int result = std::filesystem::system(command);
+    if (result != 0) {
+      std::cout << "Error: " << command << std::endl;
+      return result;
+    }
+
+    return 0;
+  }
+}
+```
+
+Compile the C89 compiler using the following commands:
+
+```bash
+gforth -c c89_compiler.cpp
+gforth -b c89_compiler.gforth
+gforth -b c89_compiler_test.gforth
+```
+
+Run the C89 compiler tests using the following commands:
+
+```bash
+gforth -c c89_compiler_test.gforth
+gforth -b c89_compiler_test.gforth
+```
+
+Verify that the output files exist and can be compiled using the following commands:
+
+```bash
+ls build/
+```
+
+You should see the output files generated by the C89 compiler.

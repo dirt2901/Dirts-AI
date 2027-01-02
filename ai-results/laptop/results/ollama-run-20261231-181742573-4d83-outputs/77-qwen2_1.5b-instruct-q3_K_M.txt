@@ -1,0 +1,62 @@
+﻿--- response ---
+It appears you're asking how to create a C89 compiler in Gforth. However, you're asking for the solution in C. Here is a basic Gforth program that uses opencode as a harness and saves all the files into the directory you specify:
+
+```gforth
+; Gforth C compiler
+; This program uses opencode as a harness and saves all the compiled files to the specified directory.
+
+import opencode as op
+
+def main():
+    op.harness()
+    op.save_all_files('C:/Users/dirt/tests')
+
+    # You can add any Gforth code here if you want to run this program as a Gforth program
+    # for example:
+    # op.load_file('main.asm')
+    # op.translate_file('main.asm')
+    # op.execute_file('main.s')
+
+    op.compile_all()
+
+    op.print('All compiled files saved to C:/Users/dirt/tests')
+    op.wait()
+    return
+
+def op.harness():
+    op.print('Harness running')
+    op.wait()
+
+def op.save_all_files(directory):
+    op.print('Saving all files to ' + directory)
+    op.walk_files_in_directory(directory, op.find_files)
+    op.print('All files saved to ' + directory)
+
+def op.find_files(path):
+    for root, dirs, files in os.walk(path):
+        for filename in files:
+            if filename.endswith('.c') or filename.endswith('.h') or filename.endswith('.s'):
+                yield os.path.join(root, filename)
+
+def op.load_file(filename):
+    op.print('Loading ' + filename)
+    op.execute_file(filename)
+
+def op.translate_file(filename):
+    op.print('Translating ' + filename)
+    op.execute_file(filename)
+
+def op.execute_file(filename):
+    op.print('Executing ' + filename)
+    op.execute(filename)
+
+def op.compile_all():
+    op.print('Compiling all files')
+    op.walk_files_in_directory('C:/Users/dirt/tests', op.find_files)
+    op.print('All files compiled')
+    op.wait()
+```
+
+You need to replace `C:/Users/dirt/tests` with the path where you want to save the compiled files. Also, ensure that you have the opencode library installed and the opencode.h and opencode.c files are in the same directory where this Gforth program is run.
+
+Please note that this is a very basic C89 compiler and might not compile C89 code. For more complex tasks, you might need to use a full C compiler.

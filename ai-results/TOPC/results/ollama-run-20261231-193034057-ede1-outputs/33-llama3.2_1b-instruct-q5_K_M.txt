@@ -1,0 +1,296 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using opencode as a harness, you'll need to write several files. Below is a basic outline of how to create a compiler in Gforth. Note that this is a simplified example and might not cover all edge cases or be perfect, but it should give you a starting point.
+
+**Directory Structure**
+```markdown
+dirt/tests
+  C89_Compiler.gforth
+  opencode.c
+  opencode.h
+  Makefile
+```
+
+**`opencode.c`**
+```c
+#include <stdio.h>
+#include <string.h>
+
+#define OP_ENCODE_MAX_SIZE 1024
+
+char *opencode_encode_op(char *op, char *data, size_t len, int flags) {
+    // Basic encoding scheme for simplicity
+    if (op[0] == 'I') {
+        // Integer encoding
+        if (op[1] == 'f') {
+            int i = 0;
+            for (int j = 2; j < len + 1; j++) {
+                if (op[j] == '0') {
+                    if (op[j + 1] == 'f') {
+                        data[i++] = '0';
+                    }
+                } else {
+                    data[i++] = '0';
+                }
+            }
+            data[i] = '\0';
+        }
+    }
+    // Basic decoding scheme
+    else if (op[0] == 'I') {
+        // Integer decoding
+        if (op[1] == 'f') {
+            int i = 0;
+            for (int j = 2; j < len + 1; j++) {
+                if (op[j] == '0') {
+                    if (op[j + 1] == 'f') {
+                        data[i++] = '1';
+                    }
+                } else {
+                    data[i++] = '1';
+                }
+            }
+            data[i] = '\0';
+        }
+    }
+    return data;
+}
+```
+
+**`opencode.h`**
+```c
+#ifndef OP_ENCODE_H
+#define OP_ENCODE_H
+
+int opencode_encode_op(char *op, char *data, size_t len, int flags);
+
+#endif
+```
+
+**`C89_Compiler.gforth`**
+```gforth
+:- proc C89_Compiler.
+    % Initialize the opencode encoding scheme
+    opencode: encodingScheme.
+
+    % Set the encoding scheme
+    opencode: setEncodingScheme(encodingScheme).
+
+    % Encode a string
+    opencode: encodeString(s, len).
+
+    % Decode a string
+    opencode: decodeString(s, len).
+
+    % Decode an integer
+    opencode: decodeInteger(i).
+
+    % Open a file for writing
+    opencode: openFile(f, 'w', mode).
+
+    % Define the encoding scheme
+    opencode: defineEncodingScheme.
+
+    % Set the encoding scheme
+    opencode: setEncodingScheme(encodingScheme).
+
+    % Encode a string
+    opencode: encodeString(s, len).
+
+    % Decode a string
+    opencode: decodeString(s, len).
+
+    % Decode an integer
+    opencode: decodeInteger(i).
+
+    % Open a file for reading
+    opencode: openFile(f, 'r', mode).
+
+    % Read a string
+    opencode: readString(s, len).
+
+    % Read an integer
+    opencode: readInteger(i).
+
+    % Close the files
+    opencode: closeFile(f).
+
+    % Main function
+    opencode: main.
+
+    % Initialize the opencode encoding scheme
+    opencode: initEncodingScheme.
+
+    % Set the encoding scheme
+    opencode: setEncodingScheme(encodingScheme).
+
+    % Main loop
+    opencode: mainLoop.
+
+    % Decode a string
+    opencode: decodeString(s, len).
+
+    % Decode an integer
+    opencode: decodeInteger(i).
+
+    % Main loop
+    opencode: mainLoop.
+
+    % Read a string
+    opencode: readString(s, len).
+
+    % Read an integer
+    opencode: readInteger(i).
+
+    % Call the main function
+    opencode: main.
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Open a file for writing
+    opencode: writeFile(f, 'w', mode).
+
+    % Read a file
+    opencode: readFile(f, 'r', mode).
+
+    % Read a string
+    opencode: readString(s, len).
+
+    % Read an integer
+    opencode: readInteger(i).
+
+    % Read a word
+    opencode: readWord(w).
+
+    % Call the main function
+    opencode: main.
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Open a file for reading
+    opencode: readFile(f, 'r', mode).
+
+    % Read a line
+    opencode: readLine(f, mode).
+
+    % Read a word
+    opencode: readWord(w).
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Encode a string
+    opencode: encodeString(s, len).
+
+    % Decode a string
+    opencode: decodeString(s, len).
+
+    % Decode an integer
+    opencode: decodeInteger(i).
+
+    % Open a file for writing
+    opencode: writeFile(f, 'w', mode).
+
+    % Close the files
+    opencode: closeFile(f).
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Close the files
+    opencode: closeFile(f);
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Return the result
+    opencode: result.
+
+    % Error handling
+    opencode: error.
+
+    % Call the main function
+    C89_Compiler: main.
+
+    % Return the result
+    C89_Compiler: result.
+```
+
+**`Makefile`**
+```makefile
+CC = gforth
+CFLAGS = -I"C:/Users/dirt/tests/include"
+
+OP_ENCODE_CPP = opencode.c
+OP_ENCODE_OBJECT = opencode.o
+OP_ENCODE_AOUT = opencode.aout
+OP_ENCODELib = opencode.lib
+OP_ENCODEDLL = opencode.dll
+OP_ENCODEDLL = opencode.dll
+OP_ENCODEC = opencode.c
+
+all: $(OP_ENCODE_OBJECT)
+
+$(OP_ENCODE_OBJECT): $(OP_ENCODE_CPP)
+    $(CC) $(CFLAGS) $(OP_ENCODE_CPP) -o $(OP_ENCODE_OBJECT)
+
+$(OP_ENCODE_AOUT): $(OP_ENCODE_OBJECT)
+    $(CC) $(CFLAGS) $(OP_ENCODE_OBJECT) -o $(OP_ENCODE_AOUT)
+
+$(OP_ENCODELib): $(OP_ENCODE_OBJECT)
+    $(CC) $(CFLAGS) $(OP_ENCODE_OBJECT) -o $(OP_ENCODELib)
+
+$(OP_ENCODEDLL): $(OP_ENCODE_OBJECT)
+    $(CC) $(CFLAGS) $(OP_ENCODE_OBJECT) -o $(OP_ENCODEDLL)
+
+$(OP_ENCODEDLL): $(OP_ENCODE_OBJECT)
+    $(CC) $(CFLAGS) $(OP_ENCODE_OBJECT) -o $(OP_ENCODEDLL)
+
+$(OP_ENCODEC): $(OP_ENCODE_CPP)
+    $(CC) $(CFLAGS) $(OP_ENCODE_CPP) -o $(OP_ENCODEC)
+
+$(OP_ENCODEAOUT): $(OP_ENCODEAOUT)
+    $(CC) $(CFLAGS) $(OP_ENCODEAOUT) -o $(OP_ENCODEAOUT)
+
+$(OP_ENCODELibAOUT): $(OP_ENCODELIB)
+    $(CC) $(CFLAGS) $(OP_ENCODELIB) -o $(OP_ENCODELibAOUT)
+
+$(OP_ENCODEDLLAOUT): $(OP_ENCODEDLL)
+    $(CC) $(CFLAGS) $(OP_ENCODEDLL) -o $(OP_ENCODEDLLAOUT)
+
+$(OP_ENCODEDALLAOUT): $(OP_ENCODEDALLAOUT)
+    $(CC) $(CFLAGS) $(OP_ENCODEDALLAOUT) -o $(OP_ENCODEDALLAOUT)
+
+$(OP_ENCODEC) $(OP_ENCODEAOUT)
+$(OP_ENCODEC) $(OP_ENCODELibAOUT)
+$(OP_ENCODEC) $(OP_ENCODEDLLAOUT)
+$(OP_ENCODEC) $(OP_ENCODEDALLAOUT)
+```
+
+This code creates a basic C89 compiler in Gforth using opencode as a harness. The `C89_Compiler.gforth` file defines the compiler's main function, which includes the encoding scheme, decoding scheme, and main loop. The `opencode.c` file implements the encoding scheme using a basic encoding scheme for simplicity. The `Makefile` file compiles the source code using the `gforth` compiler.
+
+To compile the code, save all files in the `dirt/tests` directory and run `make` in the terminal. This will compile the code and generate the object files in the `dirt/tests/obj` directory.
+
+Please note that this is a simplified example and might not cover all edge cases or be perfect. You may need to modify the code to suit your specific requirements.

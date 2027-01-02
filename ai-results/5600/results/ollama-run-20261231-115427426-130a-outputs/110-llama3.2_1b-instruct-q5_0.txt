@@ -1,0 +1,252 @@
+﻿--- response ---
+Here's a step-by-step plan to make a 6502 emulator in Gforth using Opencode as a harness, saving all files in C:\Users\dirt\tests:
+
+**Pre-requisites:**
+
+* Gforth installed on your system
+* Opencode installed on your system (you can download it from [here](https://opencode.gforth.org/))
+* C:\Users\dirt\tests folder created
+
+**Step 1: Set up the project structure**
+
+* Create a new Gforth project with the following structure:
+```
+myproject/
+myproject/
+main.gforth
+emulator.gforth
+tests/
+test1.c
+test2.c
+...
+```
+**Step 2: Create a new emulator**
+
+* Create a new file `emulator.gforth` with the following contents:
+```gforth
+:-module emulator(6502).
+:-typeclass emulator.
+
+:-defmodule emulator(-module, -data) {
+    %.
+    ;
+    :mode main.
+    :type main.
+    :proc save Emulator::save.
+
+    :proc load Emulator::load.
+    :proc write Emulator::write.
+    :proc read Emulator::read.
+    :proc write-1 Emulator::write-1.
+    :proc read-1 Emulator::read-1.
+    :proc flush Emulator::flush.
+
+    ;
+    :attributes #data.
+    :data #data.
+
+    :method save([]) {
+        %.
+        ;
+        :mode save.
+        :type save.
+        :proc save. {
+            :stream := read-stream.
+            :data := #data.
+            :stream := flush-stream.
+            %.
+            stream write-1 data.
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method load([]) {
+        %.
+        ;
+        :mode load.
+        :type load.
+        :proc load. {
+            :data := read-stream.
+            :stream := flush-stream.
+            %.
+            stream write-1 data.
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method write([]) {
+        %.
+        ;
+        :mode write.
+        :type write.
+        :proc write. {
+            :stream := read-stream.
+            %.
+            stream write-1 #data.
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method read([]) {
+        %.
+        ;
+        :mode read.
+        :type read.
+        :proc read. {
+            :stream := read-stream.
+            %.
+            stream read-1.
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method write-1([]) {
+        %.
+        ;
+        :mode write-1.
+        :type write-1.
+        :proc write-1. {
+            :stream := read-stream.
+            %.
+            stream write-1 #data.
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method read-1([]) {
+        %.
+        ;
+        :mode read-1.
+        :type read-1.
+        :proc read-1. {
+            :stream := read-stream.
+            %.
+            stream read-1.
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method flush([]) {
+        %.
+        ;
+        :mode flush.
+        :type flush.
+        :proc flush. {
+            %.
+            stream flush.
+            %.
+            read-stream.
+        }
+    }.
+
+    :method save([]) {
+        :stream := read-stream.
+        :data := #data.
+        :stream := flush-stream.
+        %.
+        stream write-1 data.
+        %.
+        stream flush.
+        %.
+        read-stream.
+    }.
+}
+```
+**Step 3: Create a new file for the data**
+
+* Create a new file `tests/test1.c` with the following contents:
+```c
+#include <stdio.h>
+
+int main() {
+    int data[256];
+    int i;
+
+    // Initialize the data array
+    for (i = 0; i < 256; i++) {
+        data[i] = i;
+    }
+
+    // Save the data to a file
+    emulator::save(data, 256);
+
+    return 0;
+}
+```
+**Step 4: Create a new file for the data**
+
+* Create a new file `tests/test2.c` with the following contents:
+```c
+#include <stdio.h>
+
+int main() {
+    int data[256];
+    int i;
+
+    // Initialize the data array
+    for (i = 0; i < 256; i++) {
+        data[i] = i;
+    }
+
+    // Save the data to a file
+    emulator::save(data, 256);
+
+    return 0;
+}
+```
+**Step 5: Create a new file for the data**
+
+* Create a new file `tests/test3.c` with the following contents:
+```c
+#include <stdio.h>
+
+int main() {
+    int data[256];
+    int i;
+
+    // Initialize the data array
+    for (i = 0; i < 256; i++) {
+        data[i] = i;
+    }
+
+    // Save the data to a file
+    emulator::save(data, 256);
+
+    return 0;
+}
+```
+**Step 6: Compile the code**
+
+* Compile the code for each test file using Gforth:
+```
+gforth -o tests/test1.c tests/test1.c
+gforth -o tests/test2.c tests/test2.c
+gforth -o tests/test3.c tests/test3.c
+```
+**Step 7: Run the emulator**
+
+* Run the emulator using Gforth:
+```
+gforth emulator.gforth tests/test1.c tests/test2.c tests/test3.c
+```
+The emulator will save the data to a file named `data` in each of the test files. The emulator can then be run to retrieve the data from the file.
+
+Note that this is a simple example of how to create an emulator using Opencode. The actual implementation of the emulator may require more complex algorithms and data structures to accurately simulate the 6502 microprocessor.

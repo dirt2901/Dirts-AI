@@ -1,0 +1,54 @@
+﻿--- response ---
+To create a C89 compiler in Gforth using opencode as a harness, you would need a good understanding of both the Gforth scripting language and C programming language. However, as Gforth is an embedded scripting language, there is no direct way to compile C code directly from Gforth.
+
+Here are some general steps on how you could approach this:
+
+1. First, compile the C code in a separate compiler tool. You can use gcc or other compilers to compile C code into assembly code.
+
+2. Then, create a Gforth script that reads the assembly code, interprets it, and outputs the C equivalent. This will require understanding of the assembly code and its syntax.
+
+3. Finally, integrate the Gforth script into your OpenCode project.
+
+However, keep in mind that this is quite an involved and time-consuming process, and it may not always be feasible. As Gforth is not designed to be a fully-featured compiler, it's not suitable for complex programs like the one you're suggesting. For complex tasks like this, you may want to consider using a higher-level language such as Python or Ruby, which have support for compiling C code into bytecode.
+
+Here's a rough example of how you might approach it using Gforth scripting:
+
+```
+: my_c_compiler
+  gcc -o out.c
+end
+
+: my_c_assembler
+  ./out.c > out.s
+end
+
+: my_c_interpreter
+  gforth out.s
+end
+
+: my_c_generator
+  sed -e 's/.*$/#include<stdio.h>\nint main(){printf("'"$(cat)"'", __FILE__);return 0;}/' < out.c
+end
+```
+
+And finally, integrate the scripts into OpenCode:
+
+```
+# The file is generated from the assembler
+: main
+  run
+
+# The file is the input for the C compiler
+  run "my_c_assembler"
+
+# The generated C program is run in Gforth
+  run "my_c_interpreter"
+
+# The C program is generated
+  run "my_c_generator"
+
+# Run the C program
+  run
+```
+
+Please note that this is just a rough idea, and many things will need to be adjusted according to the specific needs of your project. Also, this would only work if you have the necessary privileges to run the C compiler and assembly code from the Gforth environment.

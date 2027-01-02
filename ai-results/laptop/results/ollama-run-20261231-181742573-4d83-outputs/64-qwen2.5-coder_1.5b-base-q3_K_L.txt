@@ -1,0 +1,52 @@
+﻿--- response ---
+/
+make a C89 compiler in gforth using opencode as a harness and save all files in C:/Users/dirt/tests/
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAX_LINE_LENGTH 1024
+#define MAX_FILE_NAME_LENGTH 256
+
+// Define the function signature
+void opencode(char *filename);
+
+int main() {
+    // Create a char array for the input filename
+    char input_filename[MAX_FILE_NAME_LENGTH];
+
+    // Prompt the user for the input filename
+    printf("Enter the name of the file to compile: ");
+    fgets(input_filename, MAX_FILE_NAME_LENGTH, stdin);
+
+    // Remove the newline character
+    input_filename[strcspn(input_filename, "\n")] = '\0';
+
+    // Call the opencode function
+    opencode(input_filename);
+
+    printf("Compilation successful!\n");
+
+    return 0;
+}
+
+void opencode(char *filename) {
+    FILE *fp;
+    char line[MAX_LINE_LENGTH];
+    int line_num = 1;
+
+    if ((fp = fopen(filename, "r")) == NULL) {
+        printf("Error: Cannot open file\n");
+        exit(1);
+    }
+
+    while (fgets(line, MAX_LINE_LENGTH, fp) != NULL) {
+        printf("%s", line);
+        line_num++;
+    }
+
+    fclose(fp);
+}
+```

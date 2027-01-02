@@ -1,0 +1,52 @@
+﻿--- response ---
+Creating a C89 compiler from scratch in Gforth is quite a complex task, but I'll provide a simplified version of the approach you can take. This example will be a basic compiler for C89 (C version 1.99) and will be saved in a directory named "tests" on your computer. We'll use Gforth as the host language to compile the C89 code.
+
+### Step 1: Set Up Your Development Environment
+
+First, ensure you have Gforth installed on your system. If not, you can download it from the official website: <https://www.gforth.org/>
+
+### Step 2: Create the C89 Compiler
+
+Create a script file in the "tests" directory where you want the compiler to run. Here's a simplified version of how you can set this up:
+
+```forth
+: compile-c89 ( files - )
+    foreach file in files
+        do
+            compiler --c89 - -o $: $% $@: // $* // $*
+        on $@: error "Compiler failed to compile $:" then
+    on files done
+    do
+        echo "Successfully compiled and linked files:"
+        foreach file in files
+            echo $: // $* // $%
+        on files done echo "DONE"
+    on compiler done
+    echo "DONE"
+;
+
+files := "C:/Users/dirt/tests/your/c89/program.c" // Replace with your actual file path
+compile-c89 files
+```
+
+### Step 3: Compile and Link the Program
+
+The script above attempts to compile a C89 program into an executable. We're assuming the C89 program is in the `your/c89/program.c` file, but this is just a placeholder for your actual C89 program.
+
+### Step 4: Save the Project
+
+Save this script in the "tests" directory. Now, when you run this script, it will compile and link the C89 program and save the executable in the same directory.
+
+### Step 5: Test Your Compiler
+
+To test your compiler, you'll need to create a C89 program and save it in the `tests/your/c89/` directory. Then, you can compile and link it using the script above.
+
+### Notes
+
+- **Security:** Always be cautious when compiling and linking C89 programs. You might want to add error handling and more comprehensive checks to ensure your C89 programs compile correctly.
+- **Dependencies:** If your C89 program includes any external libraries or dependencies, you will need to compile and link them with your compiler. You can add this step to your script as well.
+- **File Paths:** Make sure to adjust the file paths to match your specific setup.
+
+This is a basic example to get you started. Depending on your needs, you might want to extend this setup with more features like error messages, linking to libraries, and more.
+
+If you need more advanced features like generating assembly, parsing more C89 syntax, or handling errors better, you might need to dive deeper into the Gforth compiler implementation or use existing Gforth packages that provide more sophisticated C89 compiler features.

@@ -1,0 +1,64 @@
+﻿--- response ---
+Creating a C compiler in Gforth is quite simple, and can be achieved using the opencode harness. Here are the basic steps to create a C compiler in Gforth:
+
+1. Define the C language using opencode.
+2. Compile the C source code using gcc or another C compiler.
+3. Run the compiled program using opencode.
+
+Here's a basic implementation of a C compiler in Gforth using opencode:
+
+```gforth
+; Define C language using opencode
+(opencode, "C") -> {
+  "Hello, World!" ; Example C program
+}
+```
+
+Now, let's proceed with compiling the C source code into an executable.
+
+```gforth
+; Source code
+(code, "file.c") -> {
+  printf("Hello, World!\n"); ; Example C program
+}
+
+; Compile C source code
+(compiler, code) -> {
+  compiler, "gcc -E -" ; Run gcc -E -p to parse the C code
+}
+
+; Run compiled program using opencode
+(op, compiler output) -> {
+  "gcc -E -p | opencode" ; Run gcc -E -p output as executable
+}
+```
+
+To save all files in C:/Users/dirt/tests directory, you can use the following opencode function:
+
+```gforth
+; Save files in specified directory
+(op, directory, filelist) -> {
+  directory, "C:/Users/dirt/tests" ; Specify directory
+  filelist, "file*" ; List of all files in directory
+
+  ; Write filelist to specified directory
+  for i = 0 to length(filelist)-1 do {
+    filelist[i], "^" i "!" ; Append each file to directory
+    i++
+  }
+
+  ; Return directory and filelist
+  return {directory, filelist}
+}
+```
+
+Now you can execute your program by calling the `op` function, like this:
+
+```gforth
+; Call op function to execute compiled program
+(op, compiler output) -> {
+  "gcc -E -p | opencode" ; Run gcc -E -p output as executable
+}
+```
+
+Remember to test your C compiler on all the test files you've saved in the C:/Users/dirt/tests directory.

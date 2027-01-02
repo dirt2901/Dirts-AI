@@ -1,0 +1,82 @@
+﻿--- response ---
+ I need to send a request to a server with a GET parameter in the request URL. The request will be sent like this
+
+```
+http://server?param="value"
+
+```
+
+The value is of course a string
+
+How do I convert this to a `String` in Java? I tried 
+
+```
+String value = request.getParameter("param");
+
+```
+
+But this is always `null` because of the quotes around the value. I want to be able to access the value of the parameter in the request as a string. How do I do that?
+
+To handle a URL parameter with quotes in your Java code, you should first parse the URL string manually or use a library like Apache HttpClient or OkHttp for more robust handling of URLs. Here’s how you can achieve this using Apache HttpClient:
+
+### Using Apache HttpClient
+
+You can create a `HttpGet` object and set the parameter value directly. Here is an example:
+
+```java
+import org.apache.commons.httpclient.HttpClient;
+import org.apache.commons.httpclient.methods.GetMethod;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        HttpClient httpClient = new HttpClient();
+        GetMethod method = new GetMethod("http://server?param='value'");
+
+        int statusCode = httpClient.executeMethod(method);
+
+        if (statusCode == 200) {
+            String response = method.getResponseBodyAsString();
+            System.out.println(response);
+        } else {
+            System.out.println("Error: " + statusCode);
+        }
+    }
+}
+```
+
+### Using OkHttp
+
+If you prefer to use OkHttp, you can create a GET request with the parameter value included in the URL string. Here is an example:
+
+```java
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        OkHttpClient client = new OkHttpClient();
+
+        Request request = new Request.Builder()
+                .url("http://server?param='value'")
+                .build();
+
+        try (Response response = client.newCall(request).execute()) {
+            if (!response.isSuccessful()) throw new IOException("Unexpected code " + response);
+
+            System.out.println(response.body().string());
+        }
+    }
+}
+```
+
+### Handling Quotes in Java
+
+If you need to handle quotes in a more complex scenario, you might want to use a URL parser or write a custom function to safely parse the URL parameters. However, for simple cases like this, the above examples should suffice.
+
+### Summary
+
+- **Apache HttpClient**: Use `HttpGet` and set the parameter value directly in the URL string.
+- **OkHttp**: Use `Request.Builder` to construct the request URL with the parameter value.
+
+Both approaches will help you handle the parameter value correctly, even if it contains quotes.

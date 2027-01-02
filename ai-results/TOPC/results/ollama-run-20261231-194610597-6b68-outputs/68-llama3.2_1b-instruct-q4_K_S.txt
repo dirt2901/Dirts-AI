@@ -1,0 +1,197 @@
+﻿--- response ---
+Here's a step-by-step plan to create a 6502 emulator in Gforth using OpenGCCC as a harness, saving all files in C:\Users\dirt\tests\:
+
+**Step 1: Create a new Gforth project and set up the environment**
+
+*   Download and install Gforth from the official website: <https://www.gforth.org/>
+*   Set up the environment by creating a new Gforth project. You can do this by running the following commands in the Gforth shell:
+    ```
+    set project "my_project"
+    set dir "/path/to/project"
+    open file "project.gforth" create
+    ```
+*   Set up the directory structure: `C:\Users\dirt\tests\`
+*   Create a new C file with a `.gforth` extension, e.g., `main.gforth`:
+    ```gforth
+    ; This is the main file for the 6502 emulator
+    define main (address)
+        ; Define the emulator's address space
+        set address 0x1000
+        ; Define the stack size
+        set stack 0x1000
+    enddefine
+    ```
+*   Create a new C file with a `.c` extension, e.g., `main.c`:
+    ```c
+    #include <stdio.h>
+    #include <stdlib.h>
+    #include <string.h>
+    #include "gforth.h"
+
+    int main (int argc, char *argv[]) {
+        ; Set the emulator's address
+        set address (0x1000);
+        set current (0x1000);
+
+        ; Main program loop
+        while (1) {
+            ; Fetch the instruction
+            fetch();
+
+            ; Decode the instruction
+            decode_instruction (address, current);
+
+            ; Execute the instruction
+            execute_instruction (address, current);
+
+            ; Check for immediate addressing
+            if (is_immediate (address)) {
+                address = load immediate (address);
+            }
+
+            ; Check for immediate values
+            if (is_immediate (current)) {
+                current = load immediate (current);
+            }
+
+            ; Check for register addressing
+            if (is_register (current)) {
+                current = load register (current);
+            }
+
+            ; Check for load/_store instructions
+            if (is_load_store (current)) {
+                current = load_store (current);
+            }
+
+            ; Check for jumps and links
+            if (is_jump (current)) {
+                current = jump (current);
+            }
+
+            ; Check for interrupts
+            if (is_interrupt (current)) {
+                current = interrupt (current);
+            }
+        }
+
+        ; Return 0
+        exit (0);
+    }
+    ```
+*   Save the `main.c` file in the `C:\Users\dirt\tests\` directory.
+*   Use the `gforth` shell to compile the `main.c` file into a `main.o` file:
+    ```bash
+    gforth -o main.o main.c
+    ```
+*   Use the `gforth` shell to create a new Gforth project:
+    ```
+    set project "my_project"
+    set dir "/path/to/project"
+    create project.gforth
+    ```
+*   Add the `main.o` file to the project:
+    ```gforth
+    add file "main.o" to project
+    ```
+*   Compile the Gforth project:
+    ```
+    compile project.gforth
+    ```
+*   Run the compiled Gforth program:
+    ```
+    run project
+    ```
+
+**Step 2: Write the OpenGCCC harness**
+
+*   Save the `main.c` file in the `C:\Users\dirt\tests\` directory.
+*   Create a new file with a `.cc` extension, e.g., `main.cc`:
+    ```cpp
+    #include <gforth.h>
+    #include <stdio.h>
+
+    void main (int argc, char *argv[]) {
+        ; Set the emulator's address
+        set address (0x1000);
+        set current (0x1000);
+
+        ; Main program loop
+        while (1) {
+            ; Fetch the instruction
+            fetch();
+
+            ; Decode the instruction
+            decode_instruction (address, current);
+
+            ; Execute the instruction
+            execute_instruction (address, current);
+
+            ; Check for immediate addressing
+            if (is_immediate (address)) {
+                address = load immediate (address);
+            }
+
+            ; Check for immediate values
+            if (is_immediate (current)) {
+                current = load immediate (current);
+            }
+
+            ; Check for register addressing
+            if (is_register (current)) {
+                current = load register (current);
+            }
+
+            ; Check for load/store instructions
+            if (is_load_store (current)) {
+                current = load_store (current);
+            }
+
+            ; Check for jumps and links
+            if (is_jump (current)) {
+                current = jump (current);
+            }
+
+            ; Check for interrupts
+            if (is_interrupt (current)) {
+                current = interrupt (current);
+            }
+        }
+
+        ; Return 0
+        exit (0);
+    }
+    ```
+*   Save the `main.cc` file in the `C:\Users\dirt\tests\` directory.
+*   Use the `gforth` shell to compile the `main.cc` file into a `main.o` file:
+    ```bash
+    gforth -o main.o main.cc
+    ```
+*   Use the `gforth` shell to create a new Gforth project:
+    ```
+    set project "my_project"
+    set dir "/path/to/project"
+    create project.gforth
+    ```
+*   Add the `main.o` file to the project:
+    ```gforth
+    add file "main.o" to project
+    ```
+*   Compile the Gforth project:
+    ```
+    compile project.gforth
+    ```
+*   Run the compiled Gforth program:
+    ```
+    run project
+    ```
+
+**Step 3: Run the Gforth program**
+
+*   Run the `main` function in the Gforth shell:
+    ```bash
+    run my_project
+    ```
+*   The emulator will display the machine code instructions of the given program. You can modify the program by changing the `main` function in the `main.cc` file.
+
+This is a basic outline of how to create a 6502 emulator in Gforth using OpenGCCC as a harness, saving all files in C:\Users\dirt\tests\:.

@@ -1,0 +1,75 @@
+﻿--- response ---
+Here is an example of a C89 compiler in Gforth using `opencode` as a harness and saving all files in `C:/Users/dirt/tests`:
+
+```c
+#include <Gforth.h>
+
+// Define opencode
+opencode ( Gforth ) ;
+
+// Define the basic language
+op ( makelist ) {
+  op ( list ) {
+    op ( makelist ) ;
+    list ( ) ;
+  } ;
+  list ( ) ;
+  op ( endoflist ) ;
+} ;
+
+// Define the type for a string
+type ( string ) = op ( makestr ) ;
+
+// Define the function to create a string
+func ( makestr ( s ) ) {
+  op ( makestr ) ;
+  s ( ) ;
+} ;
+
+// Define the function to create a character
+func ( makechar ( c ) ) {
+  op ( char ) ;
+  c ( ) ;
+} ;
+
+// Define the function to create a string with a length
+func ( makestr ( n, s ) ) {
+  op ( makestr ) ;
+  setstr ( n, s ) ;
+} ;
+
+// Define the function to create a character with a length
+func ( makechar ( n, c ) ) {
+  op ( char ) ;
+  setchar ( n, c ) ;
+} ;
+
+// Main program
+for ( i = 1 ; i <= 100 ; i++ ) {
+  call makestr ( i, "Hello, world!" ) ;
+  call makechar ( 0, i ) ;
+  call makechar ( 1, i ) ;
+  call makestr ( i, i, i ) ;
+  call makelist ;
+}
+
+// Run the opencode
+call opencode ( ) ;
+```
+
+To compile this code, you'll need to create the following files:
+
+1. `opencode.c` (the C99 compiler)
+2. `opencode.sh` (the Gforth main program)
+3. `tests.c` (files to save in `C:/Users/dirt/tests`)
+
+Here are the steps to compile and run the code:
+
+1. Create the files `opencode.c`, `opencode.sh`, and `tests.c` in the `C:/Users/dirt/tests` directory.
+2. Create the files `opencode` and `opencode.sh` in the same directory.
+3. Copy the files `opencode.c`, `opencode.sh`, and `tests.c` to the `C:/Users/dirt/tests` directory.
+4. Compile the `opencode.c` file using `gforth -o opencode` (assuming `opencode.sh` is not necessary).
+5. Compile the `tests.c` file using `gforth -o tests`.
+6. Run the compiled files using `gforth tests`.
+
+Note: This is a very basic example of a compiler. You'll likely need to add more code to handle errors, implement the `op` and `type` definitions, and create the `opencode` harness.

@@ -1,0 +1,145 @@
+﻿--- response ---
+Here's an example of how you could create a C89 compiler in Gforth using the opencode as a harness and saving all files in `C:/Users/dirt/tests`:
+
+First, create a new Gforth directory and navigate to it:
+
+```
+C:\Users\dirt\tests
+```
+
+Next, create a new file called `opencode.hpp` with the following code:
+
+```cpp
+#ifndef OP Encode_hpp
+#define OP Encode_hpp
+
+#include <Gforth/OpCode.hpp>
+
+namespace opencode {
+
+class OP Encode : public Gforth::OpCode {
+public:
+    OP Encode() : Gforth::OpCode("Encode", "opencode", 0, {}), opcode_(0) {}
+
+    const char* toString() const { return "Encode"; }
+
+    int32_t interpret(std::ostream& os) override {
+        os << "Encode";
+        return 0;
+    }
+
+    OP Encode* createOp() { return new OP Encode(); }
+
+private:
+    int32_t opcode_;
+};
+
+} // namespace opencode
+```
+
+Then, create a new file called `opencode.cc` with the following code:
+
+```cpp
+#include <Gforth/OpCode.hpp>
+#include <iostream>
+#include <memory>
+
+namespace opencode {
+
+class OP Encode : public Gforth::OpCode {
+public:
+    OP Encode() : Gforth::OpCode("Encode", "opencode", 0, {}) {}
+
+    const char* toString() const { return "Encode"; }
+
+    int32_t interpret(std::ostream& os) override {
+        os << "Encode";
+        return 0;
+    }
+
+    OP Encode* createOp() { return new OP Encode(); }
+};
+
+} // namespace opencode
+```
+
+Next, create a new file called `main.cpp` with the following code:
+
+```cpp
+#include <Gforth/OpCode.hpp>
+#include <iostream>
+#include <memory>
+
+namespace opencode {
+
+int32_t main(int32_t argc, char** argv) {
+    std::cout << "Running Encode opencode" << std::endl;
+
+    auto op = opencode::OP Encode::createOp();
+
+    Gforth::run(argc, argv, op, 1, 0, nullptr, 0);
+
+    return 0;
+}
+
+} // namespace opencode
+```
+
+Then, create a new file called `opencode.cpp` with the following code:
+
+```cpp
+#include <Gforth/OpCode.hpp>
+#include <opencode/opencode.hpp>
+
+namespace opencode {
+
+void opencode::init() {
+    // Add opencode op to the code
+    Gforth::Code::pushBack(new Gforth::Code(
+        0x00, // op
+        0x01, // opcode
+        0x02, // opnum
+        {} // oparg
+    ));
+
+    // Add opencode op to the code
+    Gforth::Code::pushBack(new Gforth::Code(
+        0x03, // op
+        0x04, // opcode
+        0x05, // opnum
+        {} // oparg
+    ));
+}
+
+} // namespace opencode
+```
+
+Finally, create a new file called `Makefile` with the following code:
+
+```makefile
+CPPFLAGS = -fno-omit-frame-pointer -fno-keep-frame-addresses -Os -O2
+CXXFLAGS = -fno-omit-frame-pointer -fno-keep-frame-addresses -Os -O2
+LDFLAGS = -O2
+
+default: all
+
+all: main
+
+main: opencode.cpp main.cpp opencode.hpp opencode.opencode.cpp Makefile
+
+%.o: %.cpp
+    $(CXX) $(CXXFLAGS) $(LDFLAGS) -c $< -o $@
+
+%.o: %.cpp opencode.hpp opencode.opencode.cpp
+    $(CXX) $(CXXFLAGS) $(LDFLAGS) -c $< -o $@
+
+run: all
+    $(Gforth) -c main
+
+clean:
+    rm -f *.o *.so *.lib
+```
+
+Then, save all files and run `Make` to compile and run your program. The `Makefile` will automatically build the opencode op and run your program.
+
+Note that this is a basic example and may not compile or run correctly on all platforms or systems. You may need to modify the code to suit your specific requirements.

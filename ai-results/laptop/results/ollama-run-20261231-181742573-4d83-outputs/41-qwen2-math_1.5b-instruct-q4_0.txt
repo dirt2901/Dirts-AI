@@ -1,0 +1,86 @@
+﻿--- response ---
+
+To create a C89 compiler in Gforth and save all files in C:/Users/dirt-testing, follow these steps:
+
+1. **Define the Include Directories**: 
+   Create a file named `include-directories.g` to list the paths to the included files. This file will be used by the build system to locate the necessary files.
+
+   ```g
+   #!/bin/gforth
+   Define include-directories.g:
+
+   : include-directories ( path )
+     cat path include.g
+     close path
+     exit
+   EndDef;
+   ```
+
+2. **Add Include Directories to System Options**: 
+   Add the path to the included files to the system options. This ensures that the Gforth build system knows where to find the files.
+
+   ```g
+   .: include-directories.g ( included )
+   ```
+
+3. **Set Up the Build Path**: 
+   Set the build path to include the paths to the included files.
+
+   ```g
+   Define buildPath ( )
+     Set Path $userInclude directories
+   EndDef;
+   ```
+
+4. **Compile the Files**: 
+   compile the necessary files to generate the object files. Here, we assume the files to be compiled are `main.g` and `test.g`.
+
+   ```g
+   Define main ( )
+     load main.g
+     exit
+   EndDef;
+
+   Define test ( )
+     load test.g
+     exit
+   EndDef;
+   ```
+
+5. **Link the Main Object**: 
+   Compile and link the main object to create a shared library.
+
+   ```g
+   main.g: load main
+   test.g: load test
+   ```
+
+6. **Link the Shared Library**: 
+   Compile and link the shared library to create the final object.
+
+   ```g
+   main: load main shared
+   test: load test shared
+   ```
+
+7. **Build the Final Object**: 
+   Use the build system to create the final object.
+
+   ```g
+   Define build ( )
+     load buildPath
+     gforth -o final_obj final.g
+   EndDef;
+   ```
+
+8. **Run the Final Object**: 
+   Finally, run the final object to execute the compiled code.
+
+   ```g
+   final.g: run
+   ```
+
+### Conclusion:
+Following these steps will compile the C89 code using Gforth and save all files in the specified location. The final object will be created and ready for execution.
+
+$$\boxed{\text{Final Object Created}}$$

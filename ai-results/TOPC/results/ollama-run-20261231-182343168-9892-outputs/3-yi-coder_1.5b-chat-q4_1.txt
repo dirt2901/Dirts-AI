@@ -1,0 +1,40 @@
+﻿--- response ---
+To move all the posts from Computerdesign.locals.com to a backup folder, you would need to gather the posts, then copy them to the backup folder on your local machine. Here's how you can do it using a simple command line script:
+
+1. Create a text file in your local directory, for instance, move_posts.sh
+
+```bash
+#!/bin/bash
+
+SOURCE="https://www.Computerdesign.locals.com"
+DESTINATION="/path/to/backup/folder"
+
+mkdir -p $DESTINATION
+
+FILES=$(curl -s $SOURCE/*)
+
+for FILE in $FILES
+do
+  wget "$SOURCE$FILE" -O $DESTINATION/$FILE
+done
+```
+
+2. Make the file executable with the command `chmod +x move_posts.sh`
+
+3. Run the script with `./move_posts.sh`
+
+Please replace "/path/to/backup/folder" with your actual backup folder path. 
+
+If you want to automate this process on a schedule, you could use a cron job on your local machine, e.g., to move the posts hourly:
+
+1. Open your crontab with `crontab -e`
+
+2. Add a new line to the file with the following content, replacing "/path/to/backup/folder" with your actual backup folder path:
+
+```bash
+0 * * * * /path/to/backup/folder/move_posts.sh
+```
+
+Remember to save the file and exit the crontab file.
+
+This is a simple script and you may need to modify it to fit your needs. It's also important to backup your data before running this script, to prevent accidental loss.

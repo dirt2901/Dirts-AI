@@ -1,0 +1,98 @@
+﻿--- response ---
+To create a Rosir2 emulator in Gforth using opcode as a harness, follow these steps:
+
+1. Install Gforth on your local machine or network if you intend to host the emulator.
+2. Install the required development tools, such as GCC, for compiling the source code.
+3. Download and install the Rosir2 interpreter source code from its GitHub repository: <https://github.com/robin-hood/robin/tree/master/src>
+4. Clone the Gforth source code repository: <https://github.com/gfplusplus/gf>
+5. Install the required dependencies, such as libffi and libldap, by running the command `pip install libffi libldap -U pip`
+6. Create a new directory to hold the project, e.g., "gforth-rosir2-emulator"
+7. Navigate to the project directory in your terminal and create a new file called "rosir2.c" inside the "gforth-rosir2-emulator" directory.
+8. Copy and paste the following code into the "rosir2.c" file, making sure to comment out any unnecessary functions:
+```c
+#include <stdint.h>
+
+#include <gforth.h>
+
+static void rosr2_load(uint8_t *const opcode, uint16_t len)
+{
+    /* This function is responsible for loading opcode into the Rosir2 memory area */
+}
+
+static void rosr2_execute(uint8_t *const opcode, uint16_t len)
+{
+    /* This function is responsible for executing the opcode sequence */
+}
+
+static void rosr2_store(uint8_t *const opcode, uint16_t len)
+{
+    /* This function is responsible for storing opcode into the Rosir2 memory area */
+}
+
+static void rosr2_parse(uint8_t *const opcode, uint8_t *const len, uint8_t *const filename)
+{
+    /* This function is responsible for parsing opcode from the filename */
+}
+
+int main()
+{
+    GFORTRAN_ENV();
+    GFORTRAN_INLUCODE();
+
+    /* Initialize the Rosir2 interpreter */
+    rosr2_load = rosr2_execute;
+    rosr2_store = rosr BROWSE;
+    rosr2_parse = GFORTRAN_PARSE;
+    GFORTRAN_INIT();
+
+    FILE *const filename = fopen(filename, "r");
+    if (filename == NULL)
+    {
+        printf("Error: Unable to open file\n");
+        return -1;
+    }
+
+    char *const filename_buffer = malloc(sizeof(char) * strlen(filename));
+    strcpy(filename_buffer, filename);
+    FILE *const file = fopen(filename_buffer, "r");
+    if (file == NULL)
+    {
+        printf("Error: Unable to open file\n");
+        return -1;
+    }
+
+    uint8_t opcode[100];
+    uint16_t len = 0;
+
+    while (fgets(line, 256, file) != NULL)
+    {
+        /* Parse the opcode line */
+        len += strlen(line);
+        if (len < 100)
+        {
+            printf("Error: Insufficient data in line\n");
+            return -1;
+        }
+        opcode[len] = line[0];
+
+        /* Execute the opcode */
+        rosr2_execute(&opcode[0], len);
+        len -= opcode[0];
+    }
+
+    /* Close the file */
+    fclose(file);
+
+    /* Shut down the Gforth environment */
+    GFORTRAN_TERM();
+    GFORTRAN_END();
+
+    return 0;
+}
+```
+9. Compile the Rosir2 interpreter source code into a shared library using GCC by running the command `gcc -shared -o rosr2.so robin.c`
+10. Build the Gforth source code by running the command `pip install gforth -k build`
+11. Run the Rosir2 emulator by executing the compiled shared library in Gforth using the following command: `gfor [path_to_rosir2_emulator]\rosir2.c`
+12. The emulator should now be running and executing Rosir2 bytecode saved in the file specified in the command.
+
+Note that the Rosir2 interpreter should be compiled and installed on your local machine or network where you are running the emulator.

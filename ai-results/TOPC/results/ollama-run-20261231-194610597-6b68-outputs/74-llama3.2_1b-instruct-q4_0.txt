@@ -1,0 +1,163 @@
+﻿--- response ---
+Here's a step-by-step plan to create a 6502 emulator in Gforth using OCODE as a harness to save all files in C:\Users\dirt\tests:
+
+**Step 1: Set up the project structure**
+
+Create a new directory for your project and create the following subdirectories:
+* `src`
+* `test`
+* `src/test`
+* `docs`
+* `src/test/doc`
+* `src/test/test.rst`
+
+**Step 2: Create the emulator's C source code**
+
+Create a new file `emulator.c` in the `src` subdirectory and add the following code:
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+// Define the 6502 instruction set
+typedef enum {
+    ADD,
+    SUB,
+    MUL,
+    DIV,
+    JUMP,
+    JNZ,
+    JMP,
+    LT,
+    LEQ,
+    GEQ,
+    GTEQ
+} Instruction;
+
+// Define the 6502 opcode table
+static const Instruction opcode_table[] = {
+    { ADD, 0x1A, 0x02, 0x04, 0x08, 0x0C, 0x0E, 0x0A },
+    { SUB, 0x1A, 0x03, 0x07, 0x0F, 0x0D, 0x0F, 0x03 },
+    { MUL, 0x1A, 0x04, 0x0C, 0x0E, 0x0C, 0x08, 0x0A },
+    { DIV, 0x1A, 0x05, 0x0D, 0x0E, 0x0D, 0x0A, 0x05 },
+    { JUMP, 0x1A, 0x06, 0x0E, 0x0F, 0x0F, 0x0E, 0x06 },
+    { JNZ, 0x1A, 0x07, 0x0F, 0x0F, 0x0F, 0x0F, 0x07 },
+    { JMP, 0x1A, 0x08, 0x0F, 0x0F, 0x0F, 0x08, 0x08 },
+    { LT, 0x1A, 0x09, 0x0F, 0x0F, 0x0F, 0x0F, 0x09 },
+    { LEQ, 0x1A, 0x0A, 0x0F, 0x0F, 0x0F, 0x0A, 0x0A },
+    { GEQ, 0x1A, 0x0B, 0x0F, 0x0F, 0x0F, 0x0B, 0x0B },
+    { GTEQ, 0x1A, 0x0C, 0x0F, 0x0F, 0x0F, 0x0C, 0x0C },
+};
+
+// Define the instruction parsing function
+static inline Instruction parse_instruction(void *state, int opcode, int inst_num, int pc)
+{
+    if (opcode != 0x1A) return 0; // Invalid opcode
+    return opcode_table[inst_num];
+}
+
+// Define the instruction execution function
+static inline void (*execute_instruction)(void *, Instruction, int, int))(parse_instruction);
+
+// Load the 6502 instruction set into the emulator
+static inline void init_instruction_set(void)
+{
+    // Define the instruction set
+    for (int i = 0; i < 10; i++) {
+        Instruction inst = parse_instruction(state, 0x1A + i, 0, pc);
+        execute_instruction(state, &inst, 0, pc + 2);
+    }
+}
+
+// Save the emulator's state to a file
+static inline void save_state(void *state, const char *filename, int size)
+{
+    // Save the state
+    printf("%s\n", filename);
+    fflush(stdout);
+    // Save the state to a file
+    fopen(filename, "wb"); // Replace with your file system
+    fwrite(state, 1, size, stdout);
+    fclose(filedir);
+}
+
+// Load the emulator's state from a file
+static inline int load_state(void *state, const char *filename, int size)
+{
+    // Load the state
+    return fscanf(stdin, "%% %s\n", filename, &state);
+}
+
+// Main function
+int main(void)
+{
+    // Initialize the emulator
+    init_instruction_set(state);
+
+    // Load a test file
+    load_state(state, "tests/testfile.bin", 4096);
+
+    // Save the emulator's state to the file
+    save_state(state, "tests/testfile.bin", 4096);
+
+    // Return 0 to indicate success
+    return 0;
+}
+```
+
+**Step 3: Write the test code**
+
+Create a new file `test/testfile.bin` in the `tests` subdirectory and add the following code:
+```c
+#include <stdio.h>
+
+int main()
+{
+    int pc = 0;
+    while (1) {
+        Instruction inst = parse_instruction(state, 0x1A + pc, 0, pc);
+        if (inst == ADD) pc++;
+        else {
+            pc++;
+            if (pc > 4096) {
+                printf("Error: Maximum stack size exceeded.\n");
+                return 1;
+            }
+        }
+        execute_instruction(state, &inst, 0, pc);
+    }
+    return 0;
+}
+```
+
+**Step 4: Create the Gforth manual**
+
+Create a new file `test/doc/testfile.rst` in the `docs` subdirectory and add the following code:
+```gforth
+help test/testfile.bin
+
+testfile.bin:
+  "Test file for 6502 emulator"
+  4096 bytes
+  tests/testfile.bin
+
+testfile.bin:
+  "Load a test file and save the emulator's state to the file"
+  load testfile.bin
+  save testfile.bin
+
+testfile.bin:
+  "Save the emulator's state to a file"
+  save testfile.bin
+```
+
+**Step 5: Compile and run the emulator**
+
+Compile the Gforth code using the following command:
+```
+gforth -fhost -o emulator.c
+```
+Run the emulator using the following command:
+```
+./emulator.c
+```
+The emulator should print out the test code, and then save the state of the emulator to the file `testfile.bin`.
