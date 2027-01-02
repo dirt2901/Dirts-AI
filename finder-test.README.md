@@ -15,14 +15,17 @@ bootstrap/restore process as `installer-test`:
    guest terminal. The guest then:
    - downloads and runs the installer into the normal default Finder folder
      with the default-yes prerequisite flag;
-   - downloads the served `finder.py` payload into the install folder and
-     verifies `finder.py` and the installed launcher are present;
+   - downloads the served `finder.py` and `test_finder_features.py` payloads into
+     the install folder and verifies the launcher/payload presence;
    - runs **`finder --version`**, **`finder doctor`**, **`finder --help`**,
      and **`finder smoke-test`** through the installed launcher
      (`finder.cmd` on Windows, `finder.sh` / `finder.bsd` / `finder.mac` on
      POSIX);
+   - runs all 8 tests in `test_finder_features.py` with `python -m unittest -v`
+     from the install folder, capturing the complete unittest log;
    - uploads installer exit code, marker details, `finder.py` presence, command
-     exit codes, first output lines, and timestamps.
+     exit codes, unittest exit code/counts/log, first output lines, and
+     timestamps.
 6. Records outcome JSON, summary CSV/JSON, log, and VMConnect screenshots under
    `finder-test-results\<timestamp>\`.
 7. Stops the VM, restores the pre-test checkpoint, verifies `State=Off` and the
@@ -34,9 +37,13 @@ A VM passes only when all of these are true:
 - `install.json` exists with `product: "Finder"`;
 - `finder.py` exists in the install folder;
 - `--version`, `doctor`, `--help`, and `smoke-test` each exit `0` through the
-  installed launcher.
+  installed launcher;
+- all 8 tests in `test_finder_features.py` pass (`Ran 8 tests` / `OK`, exit 0,
+  no failures/errors/skips).
 
-Finder is restored to the pre-test snapshot regardless of pass/fail.
+The complete unittest output for each VM is saved as
+`outcomes\<VM>-unittest.log` beside the per-VM `outcome.json`. Finder is
+restored to the pre-test snapshot regardless of pass/fail.
 
 `finder.py` is currently a smoke-test scaffold implementing `--version`,
 `--help`, `doctor`, and `smoke-test`; `finder-test` serves this local file as
@@ -86,7 +93,7 @@ the results folder.
 - Elevated PowerShell (or `finder-test.bat`, which requests elevation).
 - Host Python 3.7+ for the embedded HTTP result server.
 - Working Default Switch networking/login in each guest.
-- `finder.py` present beside `finder-test.ps1`; the test serves it in the HTTP
-  payload and copies it into the install folder after the installer runs. (Mac
-  is not a Hyper-V guest; `install.mac` and `finder.mac` wrap the shared POSIX
-  scripts.)
+- `finder.py` and `test_finder_features.py` present beside `finder-test.ps1`;
+  the test serves them in the HTTP payload and copies them into the install
+  folder after the installer runs. (Mac is not a Hyper-V guest; `install.mac`
+  and `finder.mac` wrap the shared POSIX scripts.)

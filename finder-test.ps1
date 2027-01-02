@@ -409,12 +409,23 @@ try {
 } catch {
     Write-Host ('FINDER_TEST: finder.py payload failed: ' + $_.Exception.Message)
 }
-$Finished = (Get-Date).ToUniversalTime().ToString('o')
+Write-Host 'FINDER_TEST: fetching test_finder_features.py payload...'
+$PayloadTests = Join-Path $Work 'test_finder_features.py'
+try {
+    Invoke-WebRequest -UseBasicParsing -Uri "$Base/test_finder_features.py" -OutFile $PayloadTests -TimeoutSec 60
+    if ((Test-Path -LiteralPath $PayloadTests -PathType Leaf) -and (Test-Path -LiteralPath $Target -PathType Container)) {
+        Copy-Item -LiteralPath $PayloadTests -Destination (Join-Path $Target 'test_finder_features.py') -Force
+    }
+} catch {
+    Write-Host ('FINDER_TEST: test payload failed: ' + $_.Exception.Message)
+}
 $MarkerPath = Join-Path $Target 'install.json'
 $MarkerPresent = 0
 $MarkerProduct = ''
 $MarkerPython = ''
 $MarkerFossil = ''
+$MarkerPythonPath = ''
+$MarkerFossilPath = ''
 $FileCount = ''
 if (Test-Path -LiteralPath $MarkerPath -PathType Leaf) {
     $MarkerPresent = 1
@@ -423,6 +434,8 @@ if (Test-Path -LiteralPath $MarkerPath -PathType Leaf) {
         $MarkerProduct = [string]$m.product
         $MarkerPython = [string]$m.python_version
         $MarkerFossil = [string]$m.fossil_version
+        $MarkerPythonPath = [string]$m.python_path
+        $MarkerFossilPath = [string]$m.fossil_path
         if ($m.files) { $FileCount = [string]@($m.files).Count }
     } catch { }
 }
@@ -473,6 +486,50 @@ if ($FinderPyPresent -eq 1) {
     $HelpOut = Get-FirstLine $HelpRaw
     $SmokeOut = Get-FirstLine $SmokeRaw
 }
+$PythonExe = ''
+if ($MarkerPythonPath -and (Test-Path -LiteralPath $MarkerPythonPath -PathType Leaf)) {
+    $PythonExe = $MarkerPythonPath
+}
+if (-not $PythonExe) {
+    foreach ($pyName in @('python', 'python3')) {
+        $pyCmd = Get-Command $pyName -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($pyCmd -and $pyCmd.Source -and (Test-Path -LiteralPath $pyCmd.Source -PathType Leaf)) { $PythonExe = $pyCmd.Source; break }
+    }
+}
+if (-not $PythonExe) {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($pyLauncher -and $pyLauncher.Source) { $PythonExe = $pyLauncher.Source }
+}
+$UnittestExit = 127
+$UnittestLogB64 = ''
+$TestPayloadPath = Join-Path $Target 'test_finder_features.py'
+if ($FinderPyPresent -eq 1 -and (Test-Path -LiteralPath $TestPayloadPath -PathType Leaf) -and $PythonExe) {
+    if ($MarkerFossilPath -and (Test-Path -LiteralPath $MarkerFossilPath -PathType Leaf)) {
+        $env:FINDER_FOSSIL = $MarkerFossilPath
+    }
+    Write-Host 'FINDER_TEST: running test_finder_features.py...'
+    Push-Location $Target
+    try {
+        if ($PythonExe -like '*\py.exe' -or $PythonExe -like '*\py') {
+            $UnittestRaw = @(& $PythonExe -3 -m unittest -v test_finder_features.py 2>&1 | ForEach-Object { [string]$_ })
+        } else {
+            $UnittestRaw = @(& $PythonExe -m unittest -v test_finder_features.py 2>&1 | ForEach-Object { [string]$_ })
+        }
+        $UnittestExit = $LASTEXITCODE
+        if ($null -eq $UnittestExit) { $UnittestExit = 0 }
+    } catch {
+        $UnittestRaw = @('ERROR running unittest: ' + $_.Exception.Message)
+        $UnittestExit = 127
+    } finally {
+        Pop-Location
+    }
+    $UnittestText = ($UnittestRaw -join "`n") + "`n"
+    $UnittestLogB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($UnittestText))
+} else {
+    $UnittestText = "unittest not run: finder.py/test payload/Python missing in $Target`n"
+    $UnittestLogB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($UnittestText))
+}
+$Finished = (Get-Date).ToUniversalTime().ToString('o')
 $Report = @(
     "vm=$VmName",
     "guest_os=$GuestOs",
@@ -494,6 +551,8 @@ $Report = @(
     "help_out=$HelpOut",
     "smoke_exit=$SmokeExit",
     "smoke_out=$SmokeOut",
+    "unittest_exit=$UnittestExit",
+    "unittest_log_b64=$UnittestLogB64",
     "started_at=$Started",
     "finished_at=$Finished"
 ) -join "`n"
@@ -515,7 +574,7 @@ if (-not $Posted) {
 }
 if ($Posted) { Write-Host 'FINDER_TEST: result uploaded' }
 else { Write-Host 'FINDER_TEST: result upload failed' }
-Write-Host "FINDER_TEST: installer_exit=$InstallerCode finder_py_present=$FinderPyPresent version_exit=$VersionExit doctor_exit=$DoctorExit help_exit=$HelpExit smoke_exit=$SmokeExit"
+Write-Host "FINDER_TEST: installer_exit=$InstallerCode finder_py_present=$FinderPyPresent version_exit=$VersionExit doctor_exit=$DoctorExit help_exit=$HelpExit smoke_exit=$SmokeExit unittest_exit=$UnittestExit"
 '@
 
 $script:BootShTemplate = @'
@@ -565,6 +624,20 @@ fi
 if [ "$FINDER_DOWNLOAD_FAILED" -eq 0 ] && [ -f "$WORK/finder.py" ] && [ -d "$TARGET" ]; then
     cp "$WORK/finder.py" "$TARGET/finder.py" || true
 fi
+echo "FINDER_TEST: fetching test_finder_features.py payload..."
+TEST_DOWNLOAD_FAILED=0
+if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$BASE/test_finder_features.py" -o "$WORK/test_finder_features.py" || TEST_DOWNLOAD_FAILED=1
+elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$WORK/test_finder_features.py" "$BASE/test_finder_features.py" || TEST_DOWNLOAD_FAILED=1
+elif command -v fetch >/dev/null 2>&1; then
+    fetch -q -o "$WORK/test_finder_features.py" "$BASE/test_finder_features.py" || TEST_DOWNLOAD_FAILED=1
+else
+    TEST_DOWNLOAD_FAILED=1
+fi
+if [ "$TEST_DOWNLOAD_FAILED" -eq 0 ] && [ -f "$WORK/test_finder_features.py" ] && [ -d "$TARGET" ]; then
+    cp "$WORK/test_finder_features.py" "$TARGET/test_finder_features.py" || true
+fi
 MARKER_PATH="$TARGET/install.json"
 MARKER_PRESENT=0
 MARKER_PRODUCT=''
@@ -582,6 +655,8 @@ if [ -f "$MARKER_PATH" ]; then
     MARKER_FOSSIL=$(marker_value fossil_version)
     FILE_COUNT=$(awk '/"files"[[:space:]]*:/{f=1;next} f&&/^[[:space:]]*\]/{f=0} f&&/"/{c++} END{print c+0}' "$MARKER_PATH" 2>/dev/null || true)
 fi
+MARKER_PYTHON_PATH=$(marker_value python_path)
+MARKER_FOSSIL_PATH=$(marker_value fossil_path)
 FINDER_PY_PRESENT=0
 [ -f "$TARGET/finder.py" ] && FINDER_PY_PRESENT=1
 LAUNCHER=''
@@ -631,6 +706,40 @@ if [ "$FINDER_PY_PRESENT" -eq 1 ]; then
 else
     echo "FINDER_TEST: finder.py is missing in $TARGET"
 fi
+UNITTEST_EXIT=127
+UNITTEST_LOG_B64=''
+PYTHON_BIN=''
+if [ -n "${MARKER_PYTHON_PATH:-}" ] && [ -x "$MARKER_PYTHON_PATH" ]; then
+    PYTHON_BIN="$MARKER_PYTHON_PATH"
+fi
+if [ -z "$PYTHON_BIN" ]; then
+    for py_name in python3 python; do
+        py_candidate=$(command -v "$py_name" 2>/dev/null || true)
+        if [ -n "$py_candidate" ] && [ -x "$py_candidate" ]; then
+            PYTHON_BIN="$py_candidate"
+            break
+        fi
+    done
+fi
+TEST_PAYLOAD_PATH="$TARGET/test_finder_features.py"
+if [ "$FINDER_PY_PRESENT" -eq 1 ] && [ -f "$TEST_PAYLOAD_PATH" ] && [ -n "$PYTHON_BIN" ]; then
+    if [ -n "${MARKER_FOSSIL_PATH:-}" ] && [ -x "$MARKER_FOSSIL_PATH" ]; then
+        export FINDER_FOSSIL="$MARKER_FOSSIL_PATH"
+    fi
+    echo "FINDER_TEST: running test_finder_features.py..."
+    (cd "$TARGET" && "$PYTHON_BIN" -m unittest -v test_finder_features.py) > "$WORK/unittest.log" 2>&1
+    UNITTEST_EXIT=$?
+    echo "--- unittest output ---"
+    cat "$WORK/unittest.log"
+else
+    echo "FINDER_TEST: unittest not run (finder.py/test payload/Python missing)"
+    printf 'unittest not run: payload or Python missing\n' > "$WORK/unittest.log"
+fi
+if command -v base64 >/dev/null 2>&1; then
+    UNITTEST_LOG_B64=$(base64 "$WORK/unittest.log" 2>/dev/null | tr -d '\r\n')
+elif [ -n "$PYTHON_BIN" ]; then
+    UNITTEST_LOG_B64=$("$PYTHON_BIN" -c 'import base64,sys; print(base64.b64encode(open(sys.argv[1],"rb").read()).decode())' "$WORK/unittest.log" 2>/dev/null || true)
+fi
 FINISHED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 {
     printf 'vm=%s\n' "$VM"
@@ -653,6 +762,8 @@ FINISHED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
     printf 'help_out=%s\n' "$HELP_OUT"
     printf 'smoke_exit=%s\n' "$SMOKE_EXIT"
     printf 'smoke_out=%s\n' "$SMOKE_OUT"
+    printf 'unittest_exit=%s\n' "$UNITTEST_EXIT"
+    printf 'unittest_log_b64=%s\n' "$UNITTEST_LOG_B64"
     printf 'started_at=%s\n' "$STARTED"
     printf 'finished_at=%s\n' "$FINISHED"
 } > "$REPORT"
@@ -683,16 +794,16 @@ if [ "$UPLOADED" -eq 1 ]; then
 else
     echo "FINDER_TEST: result upload failed"
 fi
-echo "FINDER_TEST: installer_exit=$CODE finder_py_present=$FINDER_PY_PRESENT version_exit=$VERSION_EXIT doctor_exit=$DOCTOR_EXIT help_exit=$HELP_EXIT smoke_exit=$SMOKE_EXIT"
+echo "FINDER_TEST: installer_exit=$CODE finder_py_present=$FINDER_PY_PRESENT version_exit=$VERSION_EXIT doctor_exit=$DOCTOR_EXIT help_exit=$HELP_EXIT smoke_exit=$SMOKE_EXIT unittest_exit=$UNITTEST_EXIT"
 '@
 
 function Write-HttpHostFiles {
     param([string]$HttpRoot, [string]$HostIp, [int]$Port, [object[]]$Vms)
     $base = "http://${HostIp}:${Port}"
-    foreach ($name in @('install.ps1', 'install.cmd', 'install.bat', 'install.sh', 'install.mac', 'finder.py')) {
+    foreach ($name in @('install.ps1', 'install.cmd', 'install.bat', 'install.sh', 'install.mac', 'finder.py', 'test_finder_features.py')) {
         $src = Join-Path $PSScriptRoot $name
         if (-not (Test-Path -LiteralPath $src -PathType Leaf)) {
-            if ($name -in @('install.ps1', 'install.sh', 'finder.py')) { throw ("Missing payload/installer file: {0}" -f $src) }
+            if ($name -in @('install.ps1', 'install.sh', 'finder.py', 'test_finder_features.py')) { throw ("Missing payload/installer file: {0}" -f $src) }
             continue
         }
         Copy-Item -LiteralPath $src -Destination (Join-Path $HttpRoot $name) -Force
@@ -1094,6 +1205,22 @@ function ConvertTo-NullableInt {
     try { return [int]([string]$Value).Trim() } catch { return $null }
 }
 
+function Read-UnittestLogInfo {
+    param([string]$LogText)
+    $tests = 0; $failures = 0; $errors = 0; $skipped = 0; $ok = $false
+    if ($LogText -match 'Ran (\d+) tests?') { $tests = [int]$Matches[1] }
+    if ($LogText -match 'FAILED \((.*?)\)') {
+        $detail = $Matches[1]
+        if ($detail -match 'failures=(\d+)') { $failures = [int]$Matches[1] }
+        if ($detail -match 'errors=(\d+)') { $errors = [int]$Matches[1] }
+        if ($detail -match 'skipped=(\d+)') { $skipped = [int]$Matches[1] }
+    } elseif ($LogText -match '(?m)^OK(?:\s*\(skipped=(\d+)\))?\s*$') {
+        $ok = $true
+        if ($Matches.Count -ge 1 -and $Matches[1]) { $skipped = [int]$Matches[1] }
+    }
+    return [pscustomobject]@{ TestsRun = $tests; Failures = $failures; Errors = $errors; Skipped = $skipped; Ok = $ok }
+}
+
 function Wait-ForInstallerResult {
     param([string]$VmName, [int]$TimeoutSec)
     $incomingFile = Join-Path $script:IncomingDir ($VmName + '.txt')
@@ -1123,7 +1250,7 @@ function Wait-ForInstallerResult {
 # SelfTest / DryRun
 # ---------------------------------------------------------------------------
 function Assert-InstallerFilesPresent {
-    $required = @('install.ps1', 'install.cmd', 'install.bat', 'install.sh', 'install.mac', 'finder.py')
+    $required = @('install.ps1', 'install.cmd', 'install.bat', 'install.sh', 'install.mac', 'finder.py', 'test_finder_features.py')
     foreach ($name in $required) {
         $path = Join-Path $PSScriptRoot $name
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw ("Missing test payload/installer file next to finder-test.ps1: {0}" -f $path) }
@@ -1144,7 +1271,7 @@ function Invoke-DryRun {
     Write-Host ("Result root     : {0}" -f $(if ($WorkRoot) { $WorkRoot } else { Join-Path $PSScriptRoot 'finder-test-results' }))
     Write-Host ("HTTP port       : {0}" -f $Port)
     Write-Host ''
-    Write-Host 'Planned VM run (install, place finder.py payload, run --version / doctor / --help / smoke-test):'
+    Write-Host 'Planned VM run (install, place finder.py + test payload, run --version/doctor/--help/smoke-test and all 8 unittest tests):'
     foreach ($vm in $vms) {
         Write-Host ("  {0,-8} {1,-8} installer={2} target={3}" -f $vm.Name, $vm.GuestOs, $vm.Installer, $vm.Target)
     }
@@ -1175,6 +1302,8 @@ function Invoke-SelfTest {
         if ($ps1.Content.Length -lt 100 -or $localPs1.Length -lt 100) { throw 'install.ps1 was not served correctly' }
         $finderPyResp = Invoke-WebRequest -UseBasicParsing -Uri ("http://127.0.0.1:{0}/finder.py" -f $freePort) -TimeoutSec 5
         if ($finderPyResp.Content -notmatch 'smoke-test' -or $finderPyResp.Content -notmatch 'FINDER_VERSION') { throw 'finder.py payload was not served correctly' }
+        $testsResp = Invoke-WebRequest -UseBasicParsing -Uri ("http://127.0.0.1:{0}/test_finder_features.py" -f $freePort) -TimeoutSec 5
+        if ($testsResp.Content -notmatch 'class FinderFeatureTests' -or $testsResp.Content -notmatch 'test_menu_flows_and_esc') { throw 'test_finder_features.py payload was not served correctly' }
         foreach ($vm in $vms) {
             $bootName = if ($vm.GuestOs -eq 'windows') { "boot-{0}.ps1" -f $vm.Name } else { "boot-{0}.sh" -f $vm.Name }
             $bootResp = Invoke-WebRequest -UseBasicParsing -Uri ("http://127.0.0.1:{0}/{1}" -f $freePort, $bootName) -TimeoutSec 5
@@ -1188,6 +1317,8 @@ function Invoke-SelfTest {
             if ($bootResp.Content -notmatch 'smoke-test') { throw ("{0} missing smoke-test check" -f $bootName) }
             if ($bootResp.Content -notmatch 'finder\.py') { throw ("{0} missing finder.py check" -f $bootName) }
             if ($bootResp.Content -notmatch 'finder\.py. payload|fetching finder\.py payload') { throw ("{0} missing finder.py payload copy" -f $bootName) }
+            if ($bootResp.Content -notmatch 'test_finder_features\.py') { throw ("{0} missing test_finder_features.py payload/test run" -f $bootName) }
+            if ($bootResp.Content -notmatch 'unittest') { throw ("{0} missing unittest run" -f $bootName) }
             if ($vm.GuestOs -eq 'windows') {
                 if ($bootResp.Content -notmatch 'powershell\.exe.*-Yes') { throw ("{0} missing installer -Yes argument" -f $bootName) }
             } else {
@@ -1196,17 +1327,24 @@ function Invoke-SelfTest {
             }
         }
 
-        $sample = "vm=Win11`nguest_os=windows`ninstaller=install.ps1`ntarget=C:\Temp\Finder`ninstaller_exit_code=0`nmarker_present=1`nmarker_product=Finder`npython_version=3.12.4`nfossil_version=2.28`nfile_count=13`nfinder_py_present=1`nlauncher=C:\Temp\Finder\finder.cmd`nversion_exit=0`nversion_out=Finder 0.1.0`ndoctor_exit=0`ndoctor_out=OK`nhelp_exit=0`nhelp_out=Usage`nsmoke_exit=0`nsmoke_out=Smoke test: PASS`nstarted_at=2026-01-01T00:00:00Z`nfinished_at=2026-01-01T00:00:05Z`n"
+        $sampleLog = "Ran 8 tests in 0.123s`n`nOK`n"
+        $sampleLogB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sampleLog))
+        $sampleInfo = Read-UnittestLogInfo -LogText $sampleLog
+        if ($sampleInfo.TestsRun -ne 8 -or -not $sampleInfo.Ok -or $sampleInfo.Failures -ne 0) { throw 'unittest log parser mismatch' }
+        $sample = "vm=Win11`nguest_os=windows`ninstaller=install.ps1`ntarget=C:\Temp\Finder`ninstaller_exit_code=0`nmarker_present=1`nmarker_product=Finder`npython_version=3.12.4`nfossil_version=2.28`nfile_count=13`nfinder_py_present=1`nlauncher=C:\Temp\Finder\finder.cmd`nversion_exit=0`nversion_out=Finder 0.1.0`ndoctor_exit=0`ndoctor_out=OK`nhelp_exit=0`nhelp_out=Usage`nsmoke_exit=0`nsmoke_out=Smoke test: PASS`nunittest_exit=0`nunittest_log_b64=$sampleLogB64`nstarted_at=2026-01-01T00:00:00Z`nfinished_at=2026-01-01T00:00:05Z`n"
         Invoke-WebRequest -UseBasicParsing -Method Post -Uri ("http://127.0.0.1:{0}/result/Win11" -f $freePort) -ContentType 'text/plain' -Body $sample -TimeoutSec 5 | Out-Null
         $reportPost = Read-InstallerReport -Path (Join-Path $incoming 'Win11.txt')
-        if ($reportPost['installer_exit_code'] -ne '0' -or $reportPost['finder_py_present'] -ne '1' -or $reportPost['version_exit'] -ne '0' -or $reportPost['doctor_exit'] -ne '0' -or $reportPost['help_exit'] -ne '0' -or $reportPost['smoke_exit'] -ne '0') { throw 'POST report parser mismatch' }
+        if ($reportPost['installer_exit_code'] -ne '0' -or $reportPost['finder_py_present'] -ne '1' -or $reportPost['version_exit'] -ne '0' -or $reportPost['doctor_exit'] -ne '0' -or $reportPost['help_exit'] -ne '0' -or $reportPost['smoke_exit'] -ne '0' -or $reportPost['unittest_exit'] -ne '0') { throw 'POST report parser mismatch' }
+        if (-not $reportPost['unittest_log_b64']) { throw 'POST report missing unittest_log_b64' }
+        $decodedLog = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($reportPost['unittest_log_b64']))
+        if ($decodedLog -notmatch 'Ran 8 tests') { throw 'unittest log base64 decode mismatch' }
         $sample2 = $sample.Replace('vm=Win11', 'vm=Linux')
         $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sample2)).TrimEnd('=').Replace('+','-').Replace('/','_')
         Invoke-WebRequest -UseBasicParsing -Uri ("http://127.0.0.1:{0}/result/Linux?data={1}" -f $freePort, $b64) -TimeoutSec 5 | Out-Null
         $reportGet = Read-InstallerReport -Path (Join-Path $incoming 'Linux.txt')
-        if ($reportGet['vm'] -ne 'Linux' -or $reportGet['marker_product'] -ne 'Finder' -or $reportGet['installer_exit_code'] -ne '0') { throw 'GET report parser mismatch' }
+        if ($reportGet['vm'] -ne 'Linux' -or $reportGet['marker_product'] -ne 'Finder' -or $reportGet['installer_exit_code'] -ne '0' -or $reportGet['unittest_exit'] -ne '0') { throw 'GET report parser mismatch' }
         Write-Host ''
-        Write-Host 'SelfTest PASS: server, file serving, POST/GET result upload, Finder install/run bootstrap scripts, and report parser are working.' -ForegroundColor Green
+        Write-Host 'SelfTest PASS: server, file serving, POST/GET result upload, Finder install/run + unittest bootstrap scripts, and report/log parser are working.' -ForegroundColor Green
     } finally {
         if ($proc) { Stop-EndpointServer -Proc $proc -NoFirewall }
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
@@ -1264,6 +1402,8 @@ function Invoke-RealRun {
                 finder_py_present = $null; launcher = ''
                 version_exit = $null; doctor_exit = $null; help_exit = $null; smoke_exit = $null
                 version_out = ''; doctor_out = ''; help_out = ''; smoke_out = ''
+                unittest_exit = $null; unittest_tests_run = 0; unittest_failures = 0
+                unittest_errors = 0; unittest_skipped = 0; unittest_log = ''
                 python_version = ''; fossil_version = ''; file_count = ''
                 snapshot = $snapName; snapshot_created = $false; restore = 'not_needed'
                 started_at = ''; finished_at = ''; duration_seconds = $null
@@ -1342,11 +1482,34 @@ function Invoke-RealRun {
                         if ($report.Contains('python_version')) { $vmResult.python_version = [string]$report['python_version'] }
                         if ($report.Contains('fossil_version')) { $vmResult.fossil_version = [string]$report['fossil_version'] }
                         if ($report.Contains('file_count')) { $vmResult.file_count = [string]$report['file_count'] }
-                        $checksOk = ($installerExit -eq 0 -and $markerPresent -and $vmResult.marker_product -eq 'Finder' -and $finderPyPresent -and $versionExit -eq 0 -and $doctorExit -eq 0 -and $helpExit -eq 0 -and $smokeExit -eq 0)
+                        $unittestExit = ConvertTo-NullableInt $report['unittest_exit']
+                        $unittestLogPath = Join-Path $script:OutcomesDir ($vm.Name + '-unittest.log')
+                        $unittestLogText = ''
+                        if ($report.Contains('unittest_log_b64') -and $report['unittest_log_b64']) {
+                            try {
+                                $unittestBytes = [Convert]::FromBase64String([string]$report['unittest_log_b64'])
+                                $unittestLogText = [Text.Encoding]::UTF8.GetString($unittestBytes)
+                            } catch {
+                                $unittestLogText = ("Could not decode unittest log: {0}`n" -f $_.Exception.Message)
+                            }
+                        }
+                        if (-not $unittestLogText) {
+                            $unittestLogText = "No unittest log was uploaded by the guest.`n"
+                        }
+                        Write-Utf8NoBom -Path $unittestLogPath -Text $unittestLogText
+                        $unittestInfo = Read-UnittestLogInfo -LogText $unittestLogText
+                        $vmResult.unittest_exit = $unittestExit
+                        $vmResult.unittest_tests_run = $unittestInfo.TestsRun
+                        $vmResult.unittest_failures = $unittestInfo.Failures
+                        $vmResult.unittest_errors = $unittestInfo.Errors
+                        $vmResult.unittest_skipped = $unittestInfo.Skipped
+                        $vmResult.unittest_log = $unittestLogPath
+                        $unittestOk = ($unittestExit -eq 0 -and $unittestInfo.TestsRun -eq 8 -and $unittestInfo.Failures -eq 0 -and $unittestInfo.Errors -eq 0 -and $unittestInfo.Skipped -eq 0)
+                        $checksOk = ($installerExit -eq 0 -and $markerPresent -and $vmResult.marker_product -eq 'Finder' -and $finderPyPresent -and $versionExit -eq 0 -and $doctorExit -eq 0 -and $helpExit -eq 0 -and $smokeExit -eq 0 -and $unittestOk)
                         if ($checksOk) {
                             $vmResult.status = 'pass'
-                            $vmResult.notes = 'Installer exited 0, finder.py payload is present, and --version, doctor, --help, and smoke-test exited 0 through the installed launcher.'
-                            Write-Log ("{0}: finder test PASS (installer=0, python={1}, fossil={2}, version=0, doctor=0, help=0, smoke-test=0)" -f $vm.Name, $vmResult.python_version, $vmResult.fossil_version) 'PASS'
+                            $vmResult.notes = 'Installer exited 0, finder.py payload is present, --version/doctor/--help/smoke-test exited 0, and all 8 unittest tests passed.'
+                            Write-Log ("{0}: finder test PASS (installer=0, python={1}, fossil={2}, finder=OK, unittest={3}/8 OK)" -f $vm.Name, $vmResult.python_version, $vmResult.fossil_version, $unittestInfo.TestsRun) 'PASS'
                         } else {
                             $vmResult.status = 'fail'
                             $reasons = @()
@@ -1358,7 +1521,12 @@ function Invoke-RealRun {
                             if ($doctorExit -ne 0) { $reasons += ("doctor_exit={0}" -f $doctorExit) }
                             if ($helpExit -ne 0) { $reasons += ("help_exit={0}" -f $helpExit) }
                             if ($smokeExit -ne 0) { $reasons += ("smoke_exit={0}" -f $smokeExit) }
-                            $vmResult.notes = 'Finder install/run checks failed: ' + ($reasons -join ', ')
+                            if ($unittestExit -ne 0) { $reasons += ("unittest_exit={0}" -f $unittestExit) }
+                            if ($unittestInfo.TestsRun -ne 8) { $reasons += ("unittest_tests_run={0}" -f $unittestInfo.TestsRun) }
+                            if ($unittestInfo.Failures -ne 0) { $reasons += ("unittest_failures={0}" -f $unittestInfo.Failures) }
+                            if ($unittestInfo.Errors -ne 0) { $reasons += ("unittest_errors={0}" -f $unittestInfo.Errors) }
+                            if ($unittestInfo.Skipped -ne 0) { $reasons += ("unittest_skipped={0}" -f $unittestInfo.Skipped) }
+                            $vmResult.notes = 'Finder install/run/test checks failed: ' + ($reasons -join ', ')
                             Write-Log ("{0}: finder test FAIL ({1})" -f $vm.Name, $vmResult.notes) 'ERROR'
                         }
                     }
@@ -1401,6 +1569,9 @@ function Invoke-RealRun {
             marker_present = $_.marker_present; marker_product = $_.marker_product
             finder_py_present = $_.finder_py_present
             version_exit = $_.version_exit; doctor_exit = $_.doctor_exit; help_exit = $_.help_exit; smoke_exit = $_.smoke_exit
+            unittest_exit = $_.unittest_exit; unittest_tests_run = $_.unittest_tests_run
+            unittest_failures = $_.unittest_failures; unittest_errors = $_.unittest_errors
+            unittest_skipped = $_.unittest_skipped; unittest_log = $_.unittest_log
             python_version = $_.python_version; fossil_version = $_.fossil_version
             file_count = $_.file_count; restore = $_.restore; snapshot = $_.snapshot
             started_at = $_.started_at; finished_at = $_.finished_at; duration_seconds = $_.duration_seconds
@@ -1423,7 +1594,7 @@ function Invoke-RealRun {
     Write-Host ''
     Write-Host '================ finder-test summary ================' -ForegroundColor Cyan
     if ($summaryRows.Count -gt 0) {
-        $summaryRows | Select-Object vm, status, installer_exit_code, finder_py_present, version_exit, doctor_exit, help_exit, smoke_exit, restore | Format-Table -AutoSize | Out-String | Write-Host
+        $summaryRows | Select-Object vm, status, installer_exit_code, finder_py_present, version_exit, doctor_exit, help_exit, smoke_exit, unittest_exit, unittest_tests_run, unittest_failures, unittest_errors, restore | Format-Table -AutoSize | Out-String | Write-Host
     }
     Write-Host ("Outcome folder : {0}" -f $script:RunDir)
     Write-Host ("Summary        : {0}" -f $jsonPath)

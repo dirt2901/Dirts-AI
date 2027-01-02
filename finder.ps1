@@ -212,161 +212,6 @@ function Get-InstallerCommand {
     return ('powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"' -f $Installer)
 }
 
-function Read-MenuKey {
-    $esc = [string][char]27
-    if (-not [Console]::IsInputRedirected) {
-        try {
-            $keyInfo = [Console]::ReadKey($true)
-            if ($keyInfo.Key -eq [ConsoleKey]::Escape) { return $esc }
-            return [string]$keyInfo.KeyChar
-        } catch { }
-    }
-    $line = Read-Answer -Prompt ''
-    if ($null -eq $line) { return $null }
-    if ($line -eq $esc -or $line -eq 'q' -or $line -eq 'Q' -or $line -eq 'quit') { return $esc }
-    if ($line.Length -eq 0) { return '' }
-    return [string]$line[0]
-}
-
-function Invoke-FinderMenuCommand {
-    param([string[]]$CommandArgs)
-    & $script:PythonExe $script:FinderPyPath @CommandArgs
-    $code = $LASTEXITCODE
-    if ($null -eq $code) { $code = 0 }
-    if ($code -ne 0) {
-        Write-Host ('Command exited with status {0}.' -f $code) -ForegroundColor Yellow
-    }
-}
-
-function Show-FinderMenu {
-    $esc = [string][char]27
-    while ($true) {
-        Write-Host ''
-        Write-Host '=== Finder ===' -ForegroundColor Cyan
-        Write-Host '  1) Open Finder web page        (open)'
-        Write-Host '  2) Check for changes / rescan  (scan)'
-        Write-Host '  3) Find files                  (find)'
-        Write-Host '  4) Show latest changes         (changes)'
-        Write-Host '  5) Find duplicates             (duplicates)'
-        Write-Host '  6) Show status                 (status)'
-        Write-Host '  7) Add a folder                (add)'
-        Write-Host '  8) Remove a folder             (remove)'
-        Write-Host '  9) Run doctor                  (doctor)'
-        Write-Host '  h) Show history                (history)'
-        Write-Host '  ?) Show all Finder commands    (--help)'
-        Write-Host ' Esc) Exit'
-        Write-Host -NoNewline 'Select 1-9, h, ?, or Esc: '
-        $key = Read-MenuKey
-        Write-Host ''
-        if ($null -eq $key) {
-            Write-Host 'Exiting.'
-            return
-        }
-        if ($key -eq $esc) {
-            Write-Host 'Exiting.'
-            return
-        }
-        $norm = $key.ToLowerInvariant()
-        switch ($norm) {
-            'q' { Write-Host 'Exiting.'; return }
-            'quit' { Write-Host 'Exiting.'; return }
-            '1' { Invoke-FinderMenuCommand -CommandArgs @('open') }
-            'o' { Invoke-FinderMenuCommand -CommandArgs @('open') }
-            '2' { Invoke-FinderMenuCommand -CommandArgs @('scan') }
-            's' { Invoke-FinderMenuCommand -CommandArgs @('scan') }
-            '3' {
-                $query = Read-Answer -Prompt 'Search query (blank cancels): '
-                if ($null -eq $query) {
-                    Write-Host ''
-                    Write-Host 'Exiting.'
-                    return
-                }
-                if ($query -ne '') {
-                    Invoke-FinderMenuCommand -CommandArgs @('find', $query)
-                } else {
-                    Write-Host 'Cancelled.'
-                }
-            }
-            'f' {
-                $query = Read-Answer -Prompt 'Search query (blank cancels): '
-                if ($null -eq $query) {
-                    Write-Host ''
-                    Write-Host 'Exiting.'
-                    return
-                }
-                if ($query -ne '') {
-                    Invoke-FinderMenuCommand -CommandArgs @('find', $query)
-                } else {
-                    Write-Host 'Cancelled.'
-                }
-            }
-            '4' { Invoke-FinderMenuCommand -CommandArgs @('changes') }
-            'c' { Invoke-FinderMenuCommand -CommandArgs @('changes') }
-            '5' { Invoke-FinderMenuCommand -CommandArgs @('duplicates') }
-            'd' { Invoke-FinderMenuCommand -CommandArgs @('duplicates') }
-            '6' { Invoke-FinderMenuCommand -CommandArgs @('status') }
-            't' { Invoke-FinderMenuCommand -CommandArgs @('status') }
-            '7' {
-                $folder = Read-Answer -Prompt 'Folder path to add: '
-                if ($null -eq $folder) {
-                    Write-Host ''
-                    Write-Host 'Exiting.'
-                    return
-                }
-                if ($folder -ne '') {
-                    Invoke-FinderMenuCommand -CommandArgs @('add', $folder)
-                } else {
-                    Write-Host 'Cancelled.'
-                }
-            }
-            'a' {
-                $folder = Read-Answer -Prompt 'Folder path to add: '
-                if ($null -eq $folder) {
-                    Write-Host ''
-                    Write-Host 'Exiting.'
-                    return
-                }
-                if ($folder -ne '') {
-                    Invoke-FinderMenuCommand -CommandArgs @('add', $folder)
-                } else {
-                    Write-Host 'Cancelled.'
-                }
-            }
-            '8' {
-                $target = Read-Answer -Prompt 'Folder path or root id to remove: '
-                if ($null -eq $target) {
-                    Write-Host ''
-                    Write-Host 'Exiting.'
-                    return
-                }
-                if ($target -ne '') {
-                    Invoke-FinderMenuCommand -CommandArgs @('remove', $target)
-                } else {
-                    Write-Host 'Cancelled.'
-                }
-            }
-            'r' {
-                $target = Read-Answer -Prompt 'Folder path or root id to remove: '
-                if ($null -eq $target) {
-                    Write-Host ''
-                    Write-Host 'Exiting.'
-                    return
-                }
-                if ($target -ne '') {
-                    Invoke-FinderMenuCommand -CommandArgs @('remove', $target)
-                } else {
-                    Write-Host 'Cancelled.'
-                }
-            }
-            '9' { Invoke-FinderMenuCommand -CommandArgs @('doctor') }
-            'h' { Invoke-FinderMenuCommand -CommandArgs @('history') }
-            '?' { Invoke-FinderMenuCommand -CommandArgs @('--help') }
-            '' { }
-            default { Write-Host ('Unknown option: {0}' -f $key) -ForegroundColor Yellow }
-        }
-    }
-}
-
 # ---------------------------------------------------------------------------
 # Startup checks: prerequisites + Finder operational test
 # ---------------------------------------------------------------------------
@@ -462,7 +307,12 @@ if ($args.Count -gt 0) {
 }
 
 Write-Host 'Finder operational check: OK'
-$script:PythonExe = $python.Path
-$script:FinderPyPath = $FinderPy
-Show-FinderMenu
-exit 0
+try {
+    & $python.Path $FinderPy menu
+    $menuCode = $LASTEXITCODE
+} catch {
+    Write-Host ('ERROR: could not start Finder menu: {0}' -f $_.Exception.Message) -ForegroundColor Red
+    exit 1
+}
+if ($null -eq $menuCode) { $menuCode = 0 }
+exit $menuCode
